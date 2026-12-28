@@ -39,6 +39,17 @@ enum Como {
     Puesta { texto: String, gusto: Option<Gusto> },
 }
 
+impl Como {
+    fn sin_modelo(mut self) -> Self {
+        match &mut self {
+            Self::Propone(propuesta) => propuesta.modelo = None,
+            Self::Puesta { gusto, .. } => *gusto = None,
+            _ => {}
+        }
+        self
+    }
+}
+
 #[derive(Default)]
 pub struct Preparador {
     como: Como,
@@ -48,6 +59,8 @@ pub struct Preparador {
     ya_va_con: Option<(String, Option<String>)>,
     /// Lo que se pidió antes ya no interesa.
     vez: u64,
+    /// Va a ir a otra IA que cuando se pidió: el texto vale igual, pero el modelo era de la de antes.
+    para_otra: bool,
 }
 
 impl EventEmitter<AvisoPreparador> for Preparador {}
@@ -75,7 +88,7 @@ impl Preparador {
     pub fn pide(&mut self, borrador: Borrador, cx: &mut Context<Self>) {
         let Borrador { escrito, antes, sabe, ya_va_con } = borrador;
         self.vez += 1;
-        (self.sabe, self.ya_va_con) = (sabe, ya_va_con);
+        (self.sabe, self.ya_va_con, self.para_otra) = (sabe, ya_va_con, false);
         cx.notify();
         if let Some(porque) = no_se_puede(&escrito) {
             self.como = Como::NoPuede(porque.into());
@@ -101,6 +114,9 @@ impl Preparador {
                         ),
                         Err(porque) => Como::NoPuede(porque),
                     };
+                    if este.para_otra {
+                        este.como = std::mem::take(&mut este.como).sin_modelo();
+                    }
                     cx.notify();
                 }
             })
@@ -112,6 +128,13 @@ impl Preparador {
     /// Ya está puesta. Se guarda lo que había para poder volver.
     pub fn ha_puesto(&mut self, texto: String, gusto: Option<Gusto>, cx: &mut Context<Self>) {
         self.como = Como::Puesta { texto, gusto };
+        cx.notify();
+    }
+
+    /// Se ha elegido otra IA: lo que proponga de texto sigue valiendo, y el modelo no.
+    pub fn olvida_el_modelo(&mut self, cx: &mut Context<Self>) {
+        self.para_otra = true;
+        self.como = std::mem::take(&mut self.como).sin_modelo();
         cx.notify();
     }
 
@@ -237,7 +260,19 @@ fn los_botones(este: &Entity<Preparador>, otro: Option<String>) -> Div {
 
 #[cfg(test)]
 mod pruebas {
-    use super::{Ayuda, LARGA, se_ofrece, ya_es_ese};
+    use super::{Ayuda, Como, LARGA, Propuesta, se_ofrece, ya_es_ese};
+    use crate::guardado::Gusto;
+    use crate::ias::Ia;
+
+    #[test]
+    fn al_elegir_otra_ia_se_queda_el_texto_y_no_el_modelo() {
+        let propuesta = Propuesta { texto: "Quita el helado".into(), modelo: Some(("opus".into(), None)), porque: String::new(), falta: vec![] };
+        let Como::Propone(queda) = Como::Propone(propuesta).sin_modelo() else { panic!() };
+        assert_eq!((queda.texto.as_str(), queda.modelo), ("Quita el helado", None));
+        // Volver a lo suyo no le cambia el modelo a la que ya no va.
+        let puesta = Como::Puesta { texto: "a ver".into(), gusto: Some(Gusto::de_serie(Ia::Claude)) };
+        assert!(matches!(puesta.sin_modelo(), Como::Puesta { gusto: None, texto } if texto == "a ver"));
+    }
 
     #[test]
     fn el_que_ya_esta_puesto_no_es_un_cambio() {

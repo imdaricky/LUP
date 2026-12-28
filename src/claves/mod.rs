@@ -96,16 +96,23 @@ pub enum Cobro {
     EnCasa,
     /// Va con algo que se puso fuera de Lup, y no se sabe con qué. Mejor avisar de más.
     PuedeCobrar,
+    /// Su IA lo dirá al contestar, y aún no ha contestado.
+    NoSeSabe,
 }
 
 impl Cobro {
+    /// Si a alguien le puede costar dinero, aparte de lo que ya paga por su cuenta.
+    pub fn puede_costar(self) -> bool {
+        matches!(self, Self::PorUso | Self::PuedeCobrar)
+    }
+
     /// Lo que se lee a la derecha. De lo que corre en casa no hay nada que decir.
     pub fn dicho(self) -> &'static str {
         match self {
             Self::Cuenta => "Tu cuenta",
             Self::PorUso => "Por uso",
             Self::Gratis => "Gratis",
-            Self::EnCasa => "",
+            Self::EnCasa | Self::NoSeSabe => "",
             Self::PuedeCobrar => "Puede cobrar",
         }
     }
@@ -302,7 +309,7 @@ impl Claves {
 
     /// Lo mismo en una palabra, y también cuando no se paga por uso. `sabe` es lo que ha dicho ella.
     pub fn cobro(ia: Ia, clave_de: Option<&str>, modelo: Option<&str>, sabe: &Capacidades, cx: &App) -> Cobro {
-        cobro(ia, clave_de, modelo, sabe.cobra == Some(true), Self::puestos(cx), en_windows)
+        cobro(ia, clave_de, modelo, sabe.cobra, Self::puestos(cx), en_windows)
     }
 
     /// Por qué a un hilo con clave no le contestan: no vale, o se ha acabado el saldo.
@@ -391,7 +398,8 @@ fn formas(ia: Ia, cobra: bool, puestos: &[Puesto], de_windows: Option<&str>) -> 
 }
 
 /// Los que da gratis OpenCode, como los llama él (mirado en su página el 28 de diciembre de 2026). Los demás suyos van
-/// con saldo.
+/// con saldo. Los «:free» de OpenRouter no cuentan: OpenCode pone los títulos con otro modelo del mismo sitio, que puede
+/// ser de pago.
 fn es_gratis(modelo: &str) -> bool {
     modelo.strip_prefix("opencode/").is_some_and(|suyo| suyo.ends_with("-free") || suyo == "big-pickle")
 }
@@ -399,11 +407,16 @@ fn es_gratis(modelo: &str) -> bool {
 /// Programas que corren modelos en el ordenador de la persona, como los llama OpenCode.
 const DE_CASA: [&str; 3] = ["ollama", "lmstudio", "llama.cpp"];
 
+/// Los que Ollama enseña con los demás, pero corren en sus máquinas y no en este ordenador.
+fn corre_fuera(modelo: &str) -> bool {
+    modelo.to_ascii_lowercase().ends_with("cloud")
+}
+
 fn cobro(
     ia: Ia,
     clave_de: Option<&str>,
     modelo: Option<&str>,
-    cobra: bool,
+    cobra: Option<bool>,
     puestos: &[Puesto],
     en_windows: impl Fn(&str) -> bool,
 ) -> Cobro {
@@ -413,10 +426,13 @@ fn cobro(
     };
     // Sin saber con qué modelo va OpenCode, solo se sabe que puede.
     let se_sabe = ia != Ia::OpenCode || modelo.is_some();
-    if se_sabe && por_uso(ia, clave_de, modelo, cobra, puestos, &en_windows).is_some() {
+    if se_sabe && por_uso(ia, clave_de, modelo, cobra == Some(true), puestos, &en_windows).is_some() {
         return Cobro::PorUso;
     }
-    let suyo = |id: &str| if en_casa(id) { Cobro::EnCasa } else { Cobro::PuedeCobrar };
+    let suyo = |id: &str| match en_casa(id) && !modelo.is_some_and(corre_fuera) {
+        true => Cobro::EnCasa,
+        false => Cobro::PuedeCobrar,
+    };
     // Estas dos usan la clave que haya en Windows sin decirlo.
     let con_la_de_windows = match ia {
         Ia::Grok => en_windows("XAI_API_KEY"),
@@ -433,6 +449,7 @@ fn cobro(
         },
         (None, Ia::OpenCode, None) => Cobro::PuedeCobrar,
         _ if con_la_de_windows => Cobro::PuedeCobrar,
+        (None, Ia::Claude | Ia::Codex, _) if cobra.is_none() => Cobro::NoSeSabe,
         _ => Cobro::Cuenta,
     }
 }
@@ -534,11 +551,17 @@ mod pruebas {
     #[test]
     fn de_cada_modelo_se_dice_como_se_paga_y_si_no_se_sabe_que_puede_cobrar() {
         let puestos = [puesto("openrouter", Some("••••1234")), puesto("ollama", None)];
-        let con = |ia, clave_de, modelo| cobro(ia, clave_de, modelo, false, &puestos, |una| matches!(una, "GROQ_API_KEY" | "XAI_API_KEY"));
+        let con = |ia, clave_de, modelo| cobro(ia, clave_de, modelo, Some(false), &puestos, |una| matches!(una, "GROQ_API_KEY" | "XAI_API_KEY"));
         assert_eq!(con(Ia::Claude, None, Some("opus")), Cobro::Cuenta);
-        assert_eq!(cobro(Ia::Codex, None, Some("gpt"), true, &[], |_| false), Cobro::PorUso, "lleva una clave en sus ajustes");
+        assert_eq!(cobro(Ia::Codex, None, Some("gpt"), Some(true), &[], |_| false), Cobro::PorUso, "lleva una clave en sus ajustes");
+        // Las dos que lo dicen, hasta que lo digan: prometer que va con la cuenta podría ser mentira.
+        for ia in [Ia::Claude, Ia::Codex] {
+            assert_eq!(cobro(ia, None, Some("uno"), None, &[], |_| false), Cobro::NoSeSabe);
+        }
+        assert_eq!(cobro(Ia::Copilot, None, Some("uno"), None, &[], |_| false), Cobro::Cuenta, "esta no lo dice nunca");
         assert_eq!(con(Ia::Claude, Some("openrouter"), None), Cobro::PorUso);
         assert_eq!(con(Ia::Claude, Some("ollama"), Some("qwen")), Cobro::EnCasa);
+        assert_eq!(con(Ia::Codex, Some("ollama"), Some("glm-5:cloud")), Cobro::PuedeCobrar);
         assert_eq!(con(Ia::Claude, Some("groq"), None), Cobro::PuedeCobrar, "la han quitado: no se sabe");
         // En OpenCode depende del modelo.
         for (modelo, como) in [
@@ -546,12 +569,16 @@ mod pruebas {
             ("groq/pan", Cobro::PorUso),
             ("ollama/qwen", Cobro::EnCasa),
             ("lmstudio/qwen", Cobro::EnCasa),
+            // Ollama los sirve desde aquí, pero corren en sus máquinas y con su cuenta.
+            ("ollama/gpt-oss:120b-cloud", Cobro::PuedeCobrar),
+            ("ollama/glm-5:cloud", Cobro::PuedeCobrar),
             ("opencode/deepseek-v4.1-flash-free", Cobro::Gratis),
             ("opencode/big-pickle", Cobro::Gratis),
             ("opencode/gpt-6", Cobro::PuedeCobrar),
             ("opencode/freedom", Cobro::PuedeCobrar),
             // Que se llame así en otro sitio no quiere decir que sea gratis.
             ("mistral/pan-free", Cobro::PuedeCobrar),
+            ("openrouter/z-ai/glm:free", Cobro::PorUso),
             ("github-copilot/gpt-6", Cobro::Cuenta),
         ] {
             assert_eq!(con(Ia::OpenCode, None, Some(modelo)), como, "{modelo}");

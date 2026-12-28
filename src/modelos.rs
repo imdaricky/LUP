@@ -146,16 +146,23 @@ impl Uso {
         Some(Regla { modelo: modelo.nombre.clone(), pasos, en, a_mano: self.gusto.esfuerzo.is_some() })
     }
 
+    /// Cuánto piensa. De uno sin abrir no se sabe cuánto puede, pero sí lo que se le va a pedir.
+    fn cuanto(&self, sabe: &Capacidades) -> Option<&'static Nivel> {
+        if let Some(regla) = self.regla(sabe) {
+            return Some(regla.pasos[regla.en?]);
+        }
+        let sin_abrir = busca(self.va_con(sabe)?, sabe)?.sin_abrir;
+        self.gusto.esfuerzo.as_deref().filter(|_| sin_abrir).and_then(puesto).map(|nivel| &NIVELES[nivel])
+    }
+
     /// Cuánto piensa, en una palabra: «Max». Nada, si no se sabe o con ese modelo no se elige.
     pub fn nivel(&self, sabe: &Capacidades) -> Option<&'static str> {
-        let regla = self.regla(sabe)?;
-        Some(regla.pasos[regla.en?].nombre)
+        self.cuanto(sabe).map(|nivel| nivel.nombre)
     }
 
     /// «Opus 5.6, y piensa mucho», hasta donde se sepa.
     pub fn dicho(&self, sabe: &Capacidades) -> Option<String> {
-        let nivel = self.regla(sabe).and_then(|regla| Some(regla.pasos[regla.en?]));
-        Some(y_piensa(self.nombre(sabe)?, nivel))
+        Some(y_piensa(self.nombre(sabe)?, self.cuanto(sabe)))
     }
 }
 
@@ -254,6 +261,11 @@ mod pruebas {
         let con = |cual: &str| Uso::sin_empezar(Gusto { modelo: Some(cual.into()), ..Gusto::de_serie(Ia::OpenCode) });
         assert_eq!(con("grande").regla(&sabe).unwrap().pasos.len(), 2);
         assert_eq!(con("rapido").regla(&sabe), None, "ni que se elige ni que no");
+        // Pero si la persona ya le ha dicho cuánto, se le va a pedir, y eso sí se dice.
+        let mut a_mano = con("rapido");
+        assert_eq!(a_mano.nivel(&sabe), None);
+        a_mano.gusto.esfuerzo = Some("max".into());
+        assert_eq!((a_mano.nivel(&sabe), a_mano.dicho(&sabe).as_deref()), (Some("Max"), Some("rapido, y piensa todo lo que puede")));
         // Al ponerlo lo dice, y al volver al otro no se olvida.
         sabe.junta(Capacidades { modelos: vec![modelo("grande", &[], true), modelo("rapido", &["max"], false)], ..Default::default() });
         assert_eq!(con("rapido").regla(&sabe).unwrap().pasos.len(), 1);

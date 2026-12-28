@@ -1,0 +1,36 @@
+# Uno que se paga por uso, elegido entre los de todas las IA, vale para un hilo: el siguiente vuelve al de tu cuenta. Y de
+# una en la que no se sabe si se ha entrado, los modelos no se piden solos: se ofrece verlos.
+cuentas {"puestas":["claude","copilot","opencode"],"dentro":["claude"]}
+claude de mentira
+proveedores {"puestos":["openrouter","deepseek"]}
+hasta label:"Opus 5.6"
+pausa 900
+click label:"Opus 5.6"
+pausa 3500
+type copilot
+pausa 500
+screenshot 01-aun-sin-preguntarle.png
+key down
+key enter
+pausa 3000
+screenshot 02-ya-los-ha-dicho.png
+key escape
+pausa 400
+click label:"Opus 5.6"
+pausa 700
+type flash
+pausa 500
+screenshot 03-buscando.png
+key enter
+pausa 800
+screenshot 04-elegido-por-uso.png
+type di listo
+key enter
+pausa 3000
+screenshot 05-en-el-hilo.png
+ha pedido
+key secondary-n
+pausa 1500
+find label:"Opus 5.6"
+screenshot 06-el-siguiente-con-tu-cuenta.png
+cierra

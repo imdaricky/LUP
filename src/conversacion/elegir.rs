@@ -186,6 +186,7 @@ impl Conversacion {
             AvisoSelector::Marca(_)
             | AvisoSelector::Carpeta(_)
             | AvisoSelector::OtraCarpeta
+            | AvisoSelector::Pregunta(_)
             | AvisoSelector::Cierra => {}
         }
         self.cierra_el_selector(window, cx);

@@ -16,6 +16,8 @@ click label:"Comparar con otro"
 pausa 400
 type copilot
 pausa 400
+# Debajo del suyo y de «Ver los modelos de Copilot».
+key down
 key down
 key enter
 pausa 400

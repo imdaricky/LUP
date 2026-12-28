@@ -20,6 +20,11 @@ const A_LA_VISTA: usize = 5;
 /// Los que corren aquí van juntos, los sirva el programa que los sirva.
 const DE_AQUI: &str = "En tu ordenador";
 
+/// Lo dice el nombre de Ollama. Sus modelos de aquí ya van aparte, y de los que quedan sería mentira.
+fn sin_decir_donde(quien: &str) -> &str {
+    quien.trim_end_matches(", en tu ordenador")
+}
+
 /// Una IA de este ordenador, con lo que se sabe de ella.
 pub(super) struct Fuente {
     pub uso: Uso,
@@ -88,7 +93,7 @@ fn de_opencode(modelo: &Modelo) -> (String, String) {
         "" => quien.unwrap_or(casa_de(Ia::OpenCode)),
         id => quien.unwrap_or(id),
     };
-    (quien.into(), cual.into())
+    (sin_decir_donde(quien).into(), cual.into())
 }
 
 /// Todos los que se pueden elegir, casa por casa: delante, la del que se lleva; al final, los de este ordenador.
@@ -129,7 +134,7 @@ fn la_casa<'a>(casas: &'a mut Vec<Casa>, nombre: &str) -> &'a mut Casa {
 /// Añade a cada casa lo que da esta IA.
 fn pon_los_de(fuente: &Fuente, mira: &Mira, cobro: &impl Fn(&Fuente, Option<&str>) -> Cobro, casas: &mut Vec<Casa>) {
     let (ia, nombre, sabe) = (fuente.ia(), fuente.ia().nombre(), &fuente.sabe);
-    let suya = fuente.con_la_de.as_deref().unwrap_or_else(|| casa_de(ia));
+    let suya = fuente.con_la_de.as_deref().map_or_else(|| casa_de(ia), sin_decir_donde);
     let (marcado, es_la_que_cambia) = (fuente.uso.marcado(sabe), mira.cambia == Some(ia));
     let mut pon = |quien: &str, cual: &str, icono: IconName, detalle: String, valor: Option<String>, antiguo: bool, paga: Cobro| {
         let marcada = es_la_que_cambia && marcado == valor;
@@ -180,8 +185,13 @@ fn pon_los_de(fuente: &Fuente, mira: &Mira, cobro: &impl Fn(&Fuente, Option<&str
         let fila = Fila::nueva(IconName::Download, format!("Hay un {nombre} más nuevo"), "Puede traer modelos nuevos", Some(pide));
         la_casa(casas, suya).ademas.push(fila.con_valor("Poner al día"));
     }
+    let se_ofrece_preguntar = sin_saber && fuente.cuenta.por_preguntar && !fuente.cuenta.falta_entrar && !fuente.cuenta.preguntando;
+    if se_ofrece_preguntar {
+        let (nombre, pide) = (format!("Ver los modelos de {nombre}"), AvisoSelector::Pregunta(ia));
+        la_casa(casas, suya).ademas.push(Fila::nueva(IconName::Ellipsis, nombre, "Se abre un momento para que los diga", Some(pide)));
+    }
     let nota = match (sin_saber, ia) {
-        (true, _) if fuente.cuenta.falta_entrar => None,
+        (true, _) if fuente.cuenta.falta_entrar || se_ofrece_preguntar => None,
         (true, _) if fuente.cuenta.preguntando => Some(format!("Preguntando a {nombre} qué modelos tiene…")),
         (true, _) => Some(format!("{nombre} aún no ha dicho qué modelos tiene.")),
         (false, Ia::Antigravity) => Some(format!("Cuáles da {nombre} lo decide Google, según tu plan.")),
@@ -213,7 +223,8 @@ fn a_la_vista(casa: Casa, mira: &Mira) -> Option<(i32, Grupo)> {
         }
     }
     if faltan > 0 {
-        let mas = Fila::nueva(IconName::Ellipsis, format!("Más de {nombre}"), "También se pueden buscar", None);
+        let dicho = if nombre == DE_AQUI { "Más en tu ordenador".into() } else { format!("Más de {nombre}") };
+        let mas = Fila::nueva(IconName::Ellipsis, dicho, "También se pueden buscar", None);
         filas.push(mas.con_valor(faltan.to_string()));
     }
     filas.extend(ademas);
@@ -227,6 +238,7 @@ mod pruebas {
     use crate::guardado::Gusto;
     use crate::motor::DeSiempre;
     use crate::selector::pruebas::se_ve;
+    use crate::selector::{Senas, con_sus_senas, el_primero, por_cual_va};
 
     fn modelo(valor: &str, nombre: &str) -> Modelo {
         Modelo { valor: valor.into(), nombre: nombre.into(), ..Default::default() }
@@ -269,8 +281,10 @@ mod pruebas {
         match modelo.and_then(|modelo| modelo.split_once('/')) {
             _ if fuente.uso.gusto.clave_de.is_some() => Cobro::PorUso,
             Some(("opencode", _)) => Cobro::Gratis,
+            Some(("ollama", cual)) if cual.ends_with("cloud") => Cobro::PuedeCobrar,
             Some(("ollama", _)) => Cobro::EnCasa,
             Some(_) => Cobro::PorUso,
+            None if fuente.sabe.modelos.is_empty() => Cobro::NoSeSabe,
             None => Cobro::Cuenta,
         }
     }
@@ -350,6 +364,10 @@ mod pruebas {
         assert_eq!(de(&HashSet::from(["Anthropic".into()])), de(&HashSet::new()));
         assert_eq!(de(&HashSet::from(["OpenRouter".into()])), "OpenRouter: M0, M1, M2, M3, M4, M5, M6, M7, M8*");
         assert_eq!(se_ve(&cambiando(Ia::Claude, &fuentes, "m7")), ["OpenRouter: M7 (Por uso)"], "buscando salen todos");
+        let de_aqui: Vec<(String, String)> = (0..7).map(|n| (format!("ollama/m{n}"), format!("Ollama / m{n}"))).collect();
+        let de_aqui: Vec<(&str, &str)> = de_aqui.iter().map(|(valor, nombre)| (valor.as_str(), nombre.as_str())).collect();
+        let vistos = se_ve(&cambiando(Ia::Claude, &[claude(), fuente(Ia::OpenCode, "ollama/m0", &de_aqui)], ""));
+        assert_eq!(vistos[1], "En tu ordenador: m0, m1, m2, m3, m4, Más en tu ordenador (2)");
         // Los de antes no se ven aunque quepan.
         let mut con_viejo = claude();
         Arc::make_mut(&mut con_viejo.sabe).modelos.push(Modelo { antiguo: true, ..modelo("claude-opus-5", "Opus 5") });
@@ -362,7 +380,7 @@ mod pruebas {
     fn de_la_que_aun_no_ha_dicho_nada_se_puede_elegir_el_suyo() {
         let nada = |ia, cuenta| Fuente { cuenta, ..fuente(ia, "", &[]) };
         let vistos = cambiando(Ia::Claude, &[claude(), nada(Ia::Codex, Cuenta { preguntando: true, ..Default::default() })], "");
-        assert_eq!(se_ve(&vistos)[1], "OpenAI: Codex, el de siempre (Tu cuenta)");
+        assert_eq!(se_ve(&vistos)[1], "OpenAI: Codex, el de siempre", "cómo se paga aún no lo ha dicho");
         assert_eq!(vistos[1].nota.as_deref(), Some("Preguntando a Codex qué modelos tiene…"));
         assert_eq!(cambiando(Ia::Claude, &[nada(Ia::Codex, Cuenta::default())], "")[0].nota.as_deref(), Some("Codex aún no ha dicho qué modelos tiene."));
         // Sin haber entrado, lo que toca es entrar.
@@ -371,7 +389,59 @@ mod pruebas {
         assert_eq!((se_ve(&vistos)[1].as_str(), &vistos[1].nota), ("OpenAI: Entrar en Codex (Entrar)", &None));
         assert_eq!(vistos[1].filas[0].pide, Some(AvisoSelector::Conecta(Some(Ia::Codex), Some(Paso::Entra))));
         // La que se lleva sale marcada aunque falte entrar.
-        assert_eq!(se_ve(&cambiando(Ia::Codex, &[nada(Ia::Codex, fuera)], ""))[0], "OpenAI: Codex, el de siempre* (Tu cuenta), Entrar en Codex (Entrar)");
+        assert_eq!(se_ve(&cambiando(Ia::Codex, &[nada(Ia::Codex, fuera)], ""))[0], "OpenAI: Codex, el de siempre*, Entrar en Codex (Entrar)");
+        // Si no se sabe si se ha entrado, no se le pregunta sin permiso: se ofrece.
+        let sin_preguntar = Cuenta { por_preguntar: true, ..Default::default() };
+        let vistos = cambiando(Ia::Claude, &[claude(), nada(Ia::Copilot, sin_preguntar)], "");
+        assert_eq!((se_ve(&vistos)[1].as_str(), &vistos[1].nota), ("GitHub Copilot: Copilot, el de siempre, Ver los modelos de Copilot", &None));
+        assert_eq!(vistos[1].filas[1].pide, Some(AvisoSelector::Pregunta(Ia::Copilot)));
+        // Preguntándole ya, o si ya los ha dicho, no.
+        let vistos = cambiando(Ia::Claude, &[nada(Ia::Copilot, Cuenta { preguntando: true, ..sin_preguntar })], "");
+        assert_eq!(se_ve(&vistos), ["GitHub Copilot: Copilot, el de siempre"]);
+        let vistos = cambiando(Ia::Claude, &[Fuente { cuenta: sin_preguntar, ..codex() }], "");
+        assert_eq!(se_ve(&vistos), ["OpenAI: GPT 6 (Tu cuenta), GPT 6 Mini (Tu cuenta)"]);
+    }
+
+    #[test]
+    fn el_renglon_por_el_que_se_va_es_el_mismo_aunque_lleguen_otros_por_encima() {
+        let nada = |ia| fuente(ia, "", &[]);
+        let en = |vistos: &[Grupo], cual: &Senas| por_cual_va(vistos, Some(cual), false);
+        let deepseek = Senas::Modelo(Ia::OpenCode, Some("deepseek/deepseek-flash".into()));
+        let antes = cambiando(Ia::Claude, &[claude(), nada(Ia::Codex), opencode()], "");
+        let despues = cambiando(Ia::Claude, &[claude(), codex(), opencode()], "");
+        assert_eq!(en(&despues, &deepseek), en(&antes, &deepseek) + 1, "Codex ha dicho uno más");
+        for vistos in [&antes, &despues] {
+            assert_eq!(con_sus_senas(vistos).nth(en(vistos, &deepseek)).unwrap().1.renglon.nombre, "DeepSeek V4.1 Flash");
+        }
+        // Si ya no está, se vuelve al que se lleva.
+        let sin_ellos = cambiando(Ia::Claude, &[claude(), codex()], "");
+        assert_eq!(con_sus_senas(&sin_ellos).nth(en(&sin_ellos, &deepseek)).unwrap().1.renglon.marcado, Some(true));
+    }
+
+    #[test]
+    fn buscando_se_queda_en_el_que_salio_primero_aunque_llegue_otro_que_case_mejor() {
+        let mini = fuente(Ia::Codex, "", &[("gpt-6-flash-mini", "GPT 6 Flash Mini")]);
+        let antes = cambiando(Ia::Claude, &[claude(), mini], "flash");
+        let elegido = el_primero(&antes).unwrap();
+        let mini = fuente(Ia::Codex, "", &[("gpt-6-flash-mini", "GPT 6 Flash Mini")]);
+        let grok = fuente(Ia::Grok, "", &[("flash", "Flash")]);
+        let despues = cambiando(Ia::Claude, &[claude(), mini, grok], "flash");
+        assert_eq!(despues[0].filas[0].renglon.nombre, "Flash");
+        assert_eq!(con_sus_senas(&despues).nth(por_cual_va(&despues, Some(&elegido), true)).unwrap().1.renglon.nombre, "GPT 6 Flash Mini");
+        // Lo que se ofrece cuando no hay ninguno no se queda: en cuanto llega uno, va delante.
+        let nadie = [super::super::si_no_esta(false, vec![super::super::usar_tu_clave()], None)];
+        assert_eq!(el_primero(&nadie), None);
+    }
+
+    #[test]
+    fn de_ollama_los_que_no_corren_aqui_no_se_dicen_de_este_ordenador() {
+        let fuentes = [claude(), fuente(Ia::OpenCode, "", &[
+            ("ollama/qwen3", "Ollama, en tu ordenador / qwen3"),
+            ("ollama/glm-5:cloud", "Ollama, en tu ordenador / glm-5:cloud"),
+        ])];
+        let vistos = se_ve(&cambiando(Ia::Claude, &fuentes, ""));
+        assert!(vistos.contains(&"Ollama: glm-5:cloud (Puede cobrar)".to_string()), "{vistos:?}");
+        assert_eq!(vistos.last().unwrap(), "En tu ordenador: qwen3");
     }
 
     #[test]

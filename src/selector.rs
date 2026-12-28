@@ -78,24 +78,6 @@ impl Para {
         }
     }
 
-    /// Los modelos, si aún no se saben.
-    fn pide_lo_que_falta(&self, cx: &mut App) {
-        match self {
-            // En un chat ya lo dice ella sola.
-            Para::Modelo { uso, carpeta } => Listas::pide(uso.gusto.ia, carpeta, false, cx),
-            Para::Todos { usos, cambia, carpeta: Some(carpeta), .. } => {
-                for uso in usos {
-                    let ia = uso.gusto.ia;
-                    // Preguntarle a una en la que no se ha entrado puede abrirle el navegador a quien no lo ha pedido.
-                    if *cambia == Some(ia) || !falta_entrar(uso, cx) {
-                        Listas::pide(ia, carpeta, true, cx);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
     /// Lo que se lee en el cuadro de buscar. En los modos no lo hay: son pocos y se ven de una vez.
     fn pista(&self) -> Option<&'static str> {
         match self {
@@ -128,6 +110,8 @@ pub enum AvisoSelector {
     Modo(&'static str),
     Carpeta(PathBuf),
     OtraCarpeta,
+    /// Preguntarle a esa qué modelos tiene. Lo hace la lista misma: a quien la ha abierto no le llega.
+    Pregunta(Ia),
     Cierra,
 }
 
@@ -164,6 +148,53 @@ struct Grupo {
     filas: Vec<Fila>,
     /// Lo que hay que saber de esos renglones, debajo.
     nota: Option<String>,
+}
+
+/// Qué renglón es, y no en qué puesto está: con la lista abierta van llegando los modelos de otras IA y los de debajo se
+/// mueven. Por el puesto, Intro elegiría otro.
+#[derive(Debug, Clone, PartialEq)]
+enum Senas {
+    /// Sin lo que piensa, que cambia con la regla y el renglón sigue siendo el mismo.
+    Modelo(Ia, Option<String>),
+    Paga(Option<String>),
+    /// El de «Más», de ese grupo.
+    Mas(String),
+    /// Con su grupo: «Claves» se ofrece en más de uno.
+    Otro(String, AvisoSelector),
+}
+
+impl Senas {
+    fn de(grupo: &str, fila: &Fila) -> Self {
+        match &fila.pide {
+            None => Self::Mas(grupo.into()),
+            Some(AvisoSelector::Modelo(gusto)) => Self::Modelo(gusto.ia, gusto.modelo.clone()),
+            Some(AvisoSelector::Paga(gusto)) => Self::Paga(gusto.clave_de.clone()),
+            Some(otro) => Self::Otro(grupo.into(), otro.clone()),
+        }
+    }
+}
+
+/// Todos los renglones, de arriba abajo, con sus señas.
+fn con_sus_senas(grupos: &[Grupo]) -> impl Iterator<Item = (Senas, &Fila)> {
+    grupos.iter().flat_map(|grupo| grupo.filas.iter().map(|fila| (Senas::de(&grupo.nombre, fila), fila)))
+}
+
+/// En qué puesto está ahora el renglón por el que se va. Si no se ha movido nadie, o ese ya no está, es el marcado;
+/// buscando, el primero.
+fn por_cual_va(grupos: &[Grupo], en: Option<&Senas>, buscando: bool) -> usize {
+    let ese = en.and_then(|en| con_sus_senas(grupos).position(|(senas, _)| senas == *en));
+    let marcado = || {
+        // Lo que se viene a cambiar es el modelo, y no con qué se paga ni los programas de más abajo.
+        let es_otra_cosa = |fila: &Fila| matches!(fila.pide, Some(AvisoSelector::Paga(_) | AvisoSelector::Marca(_)));
+        con_sus_senas(grupos).position(|(_, fila)| fila.renglon.marcado == Some(true) && !es_otra_cosa(fila))
+    };
+    ese.or_else(|| if buscando { None } else { marcado() }).unwrap_or(0)
+}
+
+/// El primero de lo que se busca, si es un modelo: se sigue yendo por él aunque luego llegue uno que case mejor. Lo que
+/// se ofrece cuando no hay ninguno, no: ahí sí se quiere el que llegue.
+fn el_primero(grupos: &[Grupo]) -> Option<Senas> {
+    con_sus_senas(grupos).next().map(|(senas, _)| senas).filter(|senas| matches!(senas, Senas::Modelo(..)))
 }
 
 /// Lo que se ve con lo que se lleva escrito. `todos` enseña también los modelos de antes.
@@ -204,6 +235,8 @@ struct Cuenta {
     falta_entrar: bool,
     /// Se le está preguntando ahora mismo.
     preguntando: bool,
+    /// No se le ha preguntado, porque no se sabe si se ha entrado y eso podría abrir el navegador sin que nadie lo pida.
+    por_preguntar: bool,
 }
 
 /// Añade a los modelos lo que haya que hacer para que salgan todos. Buscando, no: se busca un modelo.
@@ -248,6 +281,17 @@ fn usar_tu_clave() -> Fila {
 /// Con una clave no hace falta entrar en ninguna cuenta.
 fn falta_entrar(uso: &Uso, cx: &App) -> bool {
     uso.gusto.clave_de.is_none() && Cuentas::como_esta(uso.gusto.ia, cx) == Situacion::FaltaEntrar
+}
+
+/// Si se le puede preguntar sin que lo pida nadie. No todas dicen si se ha entrado; si ya ha dicho sus modelos, es que sí.
+fn se_le_puede_preguntar(uso: &Uso, carpeta: &Path, cx: &App) -> bool {
+    let ia = uso.gusto.ia;
+    uso.gusto.clave_de.is_some()
+        || match Cuentas::como_esta(ia, cx) {
+            Situacion::Lista => true,
+            Situacion::NoSeSabe => !propias_de(ia, Some(carpeta), cx).modelos.is_empty(),
+            _ => false,
+        }
 }
 
 /// Lo que se hace si el que se busca no está. Sale siempre, aunque no case con lo escrito.
@@ -458,10 +502,10 @@ pub struct Selector {
     busca: Option<Entity<InputState>>,
     /// De quién es el teclado: del cuadro de buscar o, si no lo hay, de la hoja.
     foco: FocusHandle,
-    /// Por qué renglón se va, contando desde arriba. `None` hasta que se mueve de donde sale.
-    en: Option<usize>,
-    /// El programa que se acaba de poner o quitar: se sigue en su renglón, aunque los de encima ya sean otros.
-    en_el_de: Option<Ia>,
+    /// Por qué renglón se va. `None` hasta que se mueve de donde sale.
+    en: Option<Senas>,
+    /// A las que ya se les ha preguntado por sus modelos: una vez cada una mientras está abierta.
+    preguntadas: HashSet<Ia>,
     /// Los grupos de los que se ha pedido verlo todo.
     abiertas: HashSet<String>,
     percha: Percha,
@@ -489,17 +533,18 @@ impl Focusable for Selector {
 impl Selector {
     /// Con `pide` ya buscado.
     pub fn nuevo(para: Para, pide: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        para.pide_lo_que_falta(cx);
         Cuentas::mira_si_hay_nuevas(cx);
+        // Recién abierto Lup aún no se sabe qué IA hay, ni si se ha entrado, ni qué dijeron la última vez: según se sabe,
+        // se les puede preguntar.
+        let ya_se_sabe_mas = |este: &mut Self, cx: &mut Context<Self>| {
+            este.pide_lo_que_falta(cx);
+            cx.notify();
+        };
         let mut oyen = vec![
-            cx.observe_global::<Cuentas>(|_, cx| cx.notify()),
-            cx.observe_global::<Listas>(|_, cx| cx.notify()),
+            cx.observe_global::<Cuentas>(ya_se_sabe_mas),
+            cx.observe_global::<Listas>(ya_se_sabe_mas),
             cx.observe_global::<Claves>(|_, cx| cx.notify()),
-            // Recién abierto Lup aún no se sabe qué IA hay, y hasta entonces no se les puede preguntar.
-            cx.observe_global::<Instaladas>(|este, cx| {
-                este.para.pide_lo_que_falta(cx);
-                cx.notify();
-            }),
+            cx.observe_global::<Instaladas>(ya_se_sabe_mas),
         ];
         let busca = para.pista().map(|pista| cx.new(|cx| InputState::new(window, cx).placeholder(pista)));
         if let Some(busca) = &busca {
@@ -508,7 +553,7 @@ impl Selector {
             }
             oyen.push(cx.subscribe(busca, |este, _, suceso: &InputEvent, cx| {
                 if let InputEvent::Change = suceso {
-                    (este.en, este.en_el_de) = (None, None);
+                    este.en = el_primero(&este.grupos(cx)).filter(|_| este.buscando(cx));
                     este.corre.scroll_to_item(0);
                     cx.notify();
                 }
@@ -521,12 +566,12 @@ impl Selector {
         let (percha, corre) = (Percha::default(), ScrollHandle::new());
         let esfuerzo = cx.new(|_| Esfuerzo::nuevo());
         oyen.push(cx.subscribe(&esfuerzo, |este, _, esfuerzo::Pide(nivel), cx| este.pide_nivel(nivel, cx)));
-        Self {
+        let mut este = Self {
             para,
             busca,
             foco,
             en: None,
-            en_el_de: None,
+            preguntadas: HashSet::new(),
             abiertas: HashSet::new(),
             percha,
             corre,
@@ -535,6 +580,39 @@ impl Selector {
             esfuerzo,
             nuevas: Cuentas::con_version_nueva(cx),
             _oyen: oyen,
+        };
+        este.pide_lo_que_falta(cx);
+        este.en = el_primero(&este.grupos(cx)).filter(|_| este.buscando(cx));
+        este
+    }
+
+    /// Los modelos, si aún no se saben.
+    fn pide_lo_que_falta(&mut self, cx: &mut Context<Self>) {
+        match &self.para {
+            // En un chat ya lo dice ella sola.
+            Para::Modelo { uso, carpeta } => Listas::pide(uso.gusto.ia, carpeta, false, cx),
+            Para::Todos { usos, cambia, carpeta: Some(carpeta), .. } if Instaladas::se_sabe(cx) => {
+                for uso in usos {
+                    let ia = uso.gusto.ia;
+                    if *cambia != Some(ia) && !se_le_puede_preguntar(uso, carpeta, cx) {
+                        // Lo que dijera la última vez sí se trae: para eso no hace falta abrirla.
+                        Listas::pide(ia, carpeta, false, cx);
+                    } else if self.preguntadas.insert(ia) {
+                        Listas::pide(ia, carpeta, true, cx);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Lo ha pedido la persona.
+    fn pregunta(&mut self, ia: Ia, cx: &mut Context<Self>) {
+        if let Para::Todos { carpeta: Some(carpeta), .. } = &self.para {
+            self.preguntadas.insert(ia);
+            Listas::pide(ia, carpeta, true, cx);
+            // Su renglón se va: se sigue en el de la misma IA que está encima.
+            self.en = Some(Senas::Modelo(ia, None));
         }
     }
 
@@ -573,6 +651,7 @@ impl Selector {
             nueva: self.nuevas.contains(&ia) && Cuentas::hay_nueva(ia, cx),
             falta_entrar: falta_entrar(uso, cx),
             preguntando: carpeta.is_some_and(|carpeta| Listas::preguntando(ia, carpeta, cx)),
+            por_preguntar: carpeta.is_some() && !self.preguntadas.contains(&ia),
         }
     }
 
@@ -652,20 +731,8 @@ impl Selector {
         Some(Regla { modelo: modelos::quien_y_cual(uso.gusto.ia, &regla.modelo).1.to_string(), ..regla })
     }
 
-    /// Por cuál se va: al abrirse, el marcado; buscando, el primero.
     fn elegido(&self, grupos: &[Grupo], cx: &App) -> usize {
-        let mut avisos = grupos.iter().flat_map(|grupo| &grupo.filas).map(|fila| &fila.pide);
-        let el_de = self.en_el_de.and_then(|ia| avisos.position(|pide| *pide == Some(AvisoSelector::Marca(ia))));
-        if let Some(sitio) = el_de {
-            return sitio;
-        }
-        let marcado = || {
-            // Lo que se viene a cambiar es el modelo, y no con qué se paga ni los programas de más abajo.
-            let es_otra_cosa = |fila: &Fila| matches!(fila.pide, Some(AvisoSelector::Paga(_) | AvisoSelector::Marca(_)));
-            let mut filas = grupos.iter().flat_map(|grupo| &grupo.filas);
-            filas.position(|fila| fila.renglon.marcado == Some(true) && !es_otra_cosa(fila))
-        };
-        self.en.or_else(|| if self.buscando(cx) { None } else { marcado() }).unwrap_or(0)
+        por_cual_va(grupos, self.en.as_ref(), self.buscando(cx))
     }
 
     fn buscando(&self, cx: &App) -> bool {
@@ -678,28 +745,38 @@ impl Selector {
         let cuantos: usize = grupos.iter().map(|grupo| grupo.filas.len()).sum();
         if cuantos > 0 {
             let en = (self.elegido(&grupos, cx) as isize + paso).rem_euclid(cuantos as isize) as usize;
-            (self.en, self.en_el_de) = (Some(en), None);
+            self.en = con_sus_senas(&grupos).nth(en).map(|(senas, _)| senas);
             self.corre.scroll_to_item(entre_todo(&grupos, en));
             cx.notify();
         }
     }
 
-    fn elige(&mut self, en: usize, cx: &mut Context<Self>) {
-        let de_todos = |grupo: Grupo| grupo.filas.into_iter().map(move |fila| (grupo.nombre.clone(), fila));
-        let Some((grupo, fila)) = self.grupos(cx).into_iter().flat_map(de_todos).nth(en) else { return };
-        self.en = Some(en);
-        self.en_el_de = if let Some(AvisoSelector::Marca(ia)) = &fila.pide { Some(*ia) } else { None };
-        match fila.pide {
+    fn elige(&mut self, senas: Senas, cx: &mut Context<Self>) {
+        let grupos = self.grupos(cx);
+        let ese = con_sus_senas(&grupos).enumerate().find(|(_, (suyas, _))| *suyas == senas);
+        let Some((en, pide)) = ese.map(|(en, (_, fila))| (en, fila.pide.clone())) else { return };
+        self.en = Some(senas.clone());
+        match pide {
+            Some(AvisoSelector::Pregunta(ia)) => self.pregunta(ia, cx),
             Some(aviso) => cx.emit(aviso),
-            None => _ = self.abiertas.insert(grupo),
+            None => {
+                if let Senas::Mas(grupo) = senas {
+                    self.abiertas.insert(grupo);
+                }
+                // Se sigue en el primero de los que salen en su sitio.
+                self.en = con_sus_senas(&self.grupos(cx)).nth(en).map(|(senas, _)| senas);
+            }
         }
         cx.notify();
     }
 
     fn elige_en_el_que_va(&mut self, cx: &mut Context<Self>) {
         cx.stop_propagation();
-        let en = self.elegido(&self.grupos(cx), cx);
-        self.elige(en, cx);
+        let grupos = self.grupos(cx);
+        let senas = con_sus_senas(&grupos).nth(self.elegido(&grupos, cx)).map(|(senas, _)| senas);
+        if let Some(senas) = senas {
+            self.elige(senas, cx);
+        }
     }
 
     /// Las flechas de los lados mueven la regla. Buscando, o si no la hay, son del cursor, como en cualquier texto.
@@ -838,7 +915,7 @@ impl Selector {
         for grupo in grupos {
             filas.push(cabecera(grupo.nombre.clone(), cx).into_any_element());
             for fila in &grupo.filas {
-                filas.push(self.pinta_fila(en, fila, en == elegido, cx));
+                filas.push(self.pinta_fila(en, Senas::de(&grupo.nombre, fila), fila, en == elegido, cx));
                 en += 1;
             }
             filas.extend(grupo.nota.clone().map(|dicho| nota(dicho, cx).into_any_element()));
@@ -854,7 +931,7 @@ impl Selector {
             .children(nada)
     }
 
-    fn pinta_fila(&self, en: usize, fila: &Fila, elegida: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn pinta_fila(&self, en: usize, senas: Senas, fila: &Fila, elegida: bool, cx: &mut Context<Self>) -> AnyElement {
         let renglon = match fila.pide {
             // Lo que se le permite hay que leerlo entero antes de elegir.
             Some(AvisoSelector::Modo(_)) => fila.renglon.pinta_explicado(elegida, cx),
@@ -862,17 +939,18 @@ impl Selector {
             Some(AvisoSelector::Carpeta(_)) => fila.renglon.pinta(elegida, cx).text_ellipsis_start(),
             _ => fila.renglon.pinta(elegida, cx),
         };
+        let al_pasar = senas.clone();
         renglon
             .id(("fila", en))
             .pulsable(fila.renglon.nombre.clone())
             .cursor_pointer()
             .on_mouse_move(cx.listener(move |este, _, _, cx| {
-                if este.en != Some(en) || este.en_el_de.is_some() {
-                    (este.en, este.en_el_de) = (Some(en), None);
+                if este.en.as_ref() != Some(&al_pasar) {
+                    este.en = Some(al_pasar.clone());
                     cx.notify();
                 }
             }))
-            .on_click(cx.listener(move |este, _, _, cx| este.elige(en, cx)))
+            .on_click(cx.listener(move |este, _, _, cx| este.elige(senas.clone(), cx)))
             .into_any_element()
     }
 
@@ -902,7 +980,10 @@ impl Selector {
 mod pruebas {
     use std::path::PathBuf;
 
-    use super::{AvisoSelector, Cuenta, Fila, Grupo, Para, con_lo_que_se_paga, con_su_cuenta, entre_todo, grupos};
+    use super::{
+        AvisoSelector, Cuenta, Fila, Grupo, Para, con_lo_que_se_paga, con_su_cuenta, con_sus_senas, entre_todo, grupos,
+        por_cual_va, usar_tu_clave,
+    };
     use crate::claves::Forma;
     use crate::conversacion::modos;
     use crate::cuentas::Paso;
@@ -1008,9 +1089,26 @@ mod pruebas {
         assert_eq!(se_ve(&vistos)[1..], ["Seguir con otra IA: Codex, Antigravity"]);
         assert_eq!(vistos[1].filas[0].pide, Some(AvisoSelector::SigueCon(Ia::Codex)));
         assert_eq!(grupos(&con(None), &sabe(), &[Ia::Claude], "", false).len(), 1);
-        // Al empezar no hay chat que seguir.
-        let al_empezar = Para::Todos { usos: vec![], cambia: Some(Ia::Claude), elegidas: vec![Ia::Claude], carpeta: None };
-        assert!(grupos(&al_empezar, &sabe(), &hay, "", false).is_empty());
+    }
+
+    #[test]
+    fn se_puede_bajar_por_todos_los_renglones_aunque_dos_pidan_lo_mismo() {
+        let claves = |nombre: &str| Grupo { nombre: nombre.into(), filas: vec![usar_tu_clave()], nota: None };
+        let vistos = [claves("Con qué se paga Claude"), claves("Si no está")];
+        for en in 0..2 {
+            let senas = con_sus_senas(&vistos).nth(en).unwrap().0;
+            assert_eq!(por_cual_va(&vistos, Some(&senas), false), en);
+        }
+    }
+
+    #[test]
+    fn mover_la_regla_no_cambia_de_renglon() {
+        let con_nivel = |nivel: &str| {
+            let gusto = Gusto { modelo: Some("haiku".into()), esfuerzo: Some(nivel.into()), ..Gusto::de_serie(Ia::Claude) };
+            grupos(&Para::Modelo { uso: Uso::sin_empezar(gusto), carpeta: PathBuf::new() }, &sabe(), &[], "", false)
+        };
+        let senas = con_sus_senas(&con_nivel("low")).nth(1).unwrap().0;
+        assert_eq!(por_cual_va(&con_nivel("high"), Some(&senas), false), 1);
     }
 
     #[test]
@@ -1043,7 +1141,7 @@ mod pruebas {
         assert_eq!(ultima.pide, Some(AvisoSelector::Conecta(Some(Ia::Claude), Some(Paso::PonAlDia))));
 
         // Sin haber entrado no dice sus modelos: lo que toca es entrar, no esperar.
-        let fuera = con_ella(&para, &Capacidades::default(), Cuenta { nueva: true, falta_entrar: true, preguntando: true });
+        let fuera = con_ella(&para, &Capacidades::default(), Cuenta { nueva: true, falta_entrar: true, preguntando: true, ..nada });
         assert_eq!(se_ve(&fuera)[0], "Modelos de Claude: El de siempre*, Entrar en Claude (Entrar)");
         assert_eq!(fuera[0].nota, None);
         let pregunta = con_ella(&para, &Capacidades::default(), Cuenta { preguntando: true, ..nada });

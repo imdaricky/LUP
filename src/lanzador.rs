@@ -18,7 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::ayuda::{Ayuda, Preparador};
-use crate::claves::Claves;
+use crate::claves::{Claves, Cobro};
 use crate::conversacion::{
     Adjunto, Recado, Tecla, a_la_izquierda, boton_de_modo, invita, modo_con, modo_para, modos_de, recupera,
 };
@@ -37,7 +37,7 @@ use crate::selector::{AvisoSelector, Cual, Para, Percha, Selector, colgador};
 use crate::sugerencias::{Contexto, Elegido, Sugerencias, nombra, nombrado, pon_aparte};
 use crate::tema::ConTintes as _;
 use copias::AlEmpezar;
-use pago::por_uso_en_macizo;
+use pago::{Relevo, en_macizo};
 
 /// Pone o quita la IA número tal de la fila, contando desde la izquierda.
 #[derive(Clone, PartialEq, Action)]
@@ -83,6 +83,8 @@ pub struct Lanzador {
     antes_del_lobo: Option<Gusto>,
     /// Lo que había elegido en cada una antes de pagar con una clave, que también vale para un hilo y no más.
     antes_de_la_clave: Vec<Gusto>,
+    /// Los programas que se han elegido con un modelo que puede cobrar, y a cuál le han quitado el sitio. Lo mismo.
+    relevos: Vec<Relevo>,
     /// La lista de uno de los botones, mientras está abierta.
     selector: Option<(Entity<Selector>, Subscription)>,
     /// Dónde está el cuadro de escribir: esa lista sale de su borde y no se pasa de sus lados, y según lo ancho que
@@ -199,6 +201,7 @@ impl Lanzador {
             preparador,
             antes_del_lobo: None,
             antes_de_la_clave: vec![],
+            relevos: vec![],
         }
     }
 
@@ -377,9 +380,12 @@ impl Lanzador {
     fn elige(&mut self, ia: Ia, window: &mut Window, cx: &mut Context<Self>) {
         if self.elegidas.contains(&ia) {
             self.elegidas.retain(|otra| *otra != ia);
+            self.relevos.retain(|relevo| relevo.entra != ia);
+            self.deja_de_ir(ia, cx);
         } else {
             self.elegidas.push(ia);
         }
+        self.preparador.update(cx, |preparador, cx| preparador.olvida_el_modelo(cx));
         // Puede haberse ido el botón del que colgaba la lista.
         if self.abierta(cx).is_some_and(|cual| !self.tiene_boton(cual, cx)) {
             self.cierra(window, cx);
@@ -391,7 +397,11 @@ impl Lanzador {
 
     /// Recién conectada, se empieza con ella.
     pub fn solo_con(&mut self, ia: Ia, cx: &mut Context<Self>) {
-        self.elegidas = vec![ia];
+        for sale in std::mem::replace(&mut self.elegidas, vec![ia]).into_iter().filter(|sale| *sale != ia) {
+            self.deja_de_ir(sale, cx);
+        }
+        self.relevos.clear();
+        self.preparador.update(cx, |preparador, cx| preparador.olvida_el_modelo(cx));
         self.pide_listas(cx);
         cx.emit(AvisoLanzador::Gustos);
         cx.notify();
@@ -518,7 +528,7 @@ impl Lanzador {
             AvisoSelector::Carpeta(ruta) => cx.emit(AvisoLanzador::Proyecto(ruta.clone())),
             AvisoSelector::OtraCarpeta => cx.emit(AvisoLanzador::OtraCarpeta),
             // Seguir con otra solo se ofrece en un chat.
-            AvisoSelector::SigueCon(_) | AvisoSelector::Cierra => {}
+            AvisoSelector::SigueCon(_) | AvisoSelector::Pregunta(_) | AvisoSelector::Cierra => {}
         }
         self.cierra(window, cx);
     }
@@ -530,14 +540,33 @@ impl Lanzador {
             Some(Cual::Modelo(ia)) => Some(ia),
             _ => None,
         };
-        pon_en_su_sitio(&mut self.elegidas, cambia, gusto.ia);
-        self.pide_listas(cx);
+        self.apunta_el_relevo(cambia, gusto, cx);
+        if cambia != Some(gusto.ia) {
+            if let Some(sale) = cambia {
+                self.deja_de_ir(sale, cx);
+            }
+            pon_en_su_sitio(&mut self.elegidas, cambia, gusto.ia);
+            self.preparador.update(cx, |preparador, cx| preparador.olvida_el_modelo(cx));
+            self.pide_listas(cx);
+        }
         self.elige_gusto(gusto, cx);
+    }
+
+    /// Se quita a esa. Lo que valía para un hilo se acaba aquí: si se la vuelve a elegir, es con lo suyo.
+    fn deja_de_ir(&mut self, ia: Ia, cx: &mut Context<Self>) {
+        // En este orden: el lobo pudo proponer cuando ya iba con una clave.
+        if self.antes_del_lobo.as_ref().is_some_and(|antes| antes.ia == ia) {
+            self.vuelve_del_lobo(cx);
+        }
+        if let Some(ya) = self.antes_de_la_clave.iter().position(|antes| antes.ia == ia) {
+            let antes = self.antes_de_la_clave.remove(ya);
+            self.pon_gusto(&antes, cx);
+        }
     }
 
     /// Lo elige la persona: se queda para la próxima vez, aunque antes hubiera puesto otro el lobo.
     fn elige_gusto(&mut self, gusto: &Gusto, cx: &mut Context<Self>) {
-        self.antes_del_lobo = None;
+        self.antes_del_lobo.take_if(|antes| antes.ia == gusto.ia);
         self.pon_gusto(gusto, cx);
     }
 
@@ -570,11 +599,13 @@ impl Lanzador {
     /// Uno de los elegidos: su modelo, que abre la lista para cambiarlo. Con varios, cada uno se puede quitar.
     fn uno(&self, n: usize, ia: Ia, varios: bool, cx: &mut Context<Self>) -> AnyElement {
         const ESQUINA: Pixels = px(7.);
-        let (percha, por_uso, sabe) = (self.percha(Some(ia), cx), self.por_uso(ia, cx), self.sabe(ia, cx));
+        let (percha, sabe) = (self.percha(Some(ia), cx), self.sabe(ia, cx));
+        let (por_uso, cobro) = (self.por_uso(ia, cx), self.cobro(&Gusto::de(ia, &self.gustos), cx));
+        let puede = || (cobro == Cobro::PuedeCobrar).then(|| "Puede que se pague por uso: va con algo que se puso fuera de Lup".to_string());
         let uso = self.uso(ia);
         let letrero = self.letrero_de(ia, cx);
         let casa = Casa::de(ia, uso.va(&sabe).map(|(modelo, _)| modelo).or(uso.gusto.modelo.clone()).as_deref());
-        let explica = por_uso.clone().unwrap_or_else(|| format!("Va con {}. Cambiar el modelo y cuánto piensa", ia.nombre()));
+        let explica = por_uso.or_else(puede).unwrap_or_else(|| format!("Va con {}. Cambiar el modelo y cuánto piensa", ia.nombre()));
         let modelo = Button::new(("modelo-de", n))
             .primary()
             .rounded(ButtonRounded::None)
@@ -583,7 +614,7 @@ impl Lanzador {
             .child(casa.logo(14., cx.t().pano()))
             .child(letrero.clone())
             .children(uso.nivel(&sabe).map(|nivel| div().opacity(0.6).child(nivel)))
-            .children(por_uso.is_some().then(|| por_uso_en_macizo(cx)))
+            .children(cobro.puede_costar().then(|| en_macizo(cobro.dicho(), cx)))
             .child(Icon::new(IconName::ChevronDown).size(px(13.)))
             .accessibility_label(letrero.clone())
             .aria_expanded(percha.is_some())

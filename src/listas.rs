@@ -61,6 +61,7 @@ impl Listas {
                 cuando: ahora(),
                 programa: programa.as_deref().and_then(de_cuando),
                 claves,
+                version: VERSION,
                 sabe: Arc::unwrap_or_clone(sabe),
             };
             guarda(&guardado::sitio(), quien.0, &guardada)
@@ -212,8 +213,14 @@ struct Guardada {
     /// Qué proveedores había puestos, si le importa.
     #[serde(default)]
     claves: String,
+    /// Cómo lo entendía el Lup que lo guardó. Sin decirlo, es de antes de que se apuntara.
+    #[serde(default)]
+    version: u32,
     sabe: Capacidades,
 }
+
+/// Se sube cuando lo que guardó un Lup de antes ya no se entiende igual.
+const VERSION: u32 = 1;
 
 impl Guardada {
     /// Con otros proveedores puestos puede empezar con otro modelo, y ese puede que cobre: hasta que lo diga, no se sabe.
@@ -223,7 +230,18 @@ impl Guardada {
     }
 
     fn vale(&self, programa: Option<u64>, claves: &str, ahora: u64) -> bool {
-        self.programa == programa && self.claves == claves && !self.sabe.modelos.is_empty() && es_de_hoy(self.cuando, ahora)
+        let de_ahora = self.version == VERSION && es_de_hoy(self.cuando, ahora);
+        de_ahora && self.programa == programa && self.claves == claves && !self.sabe.modelos.is_empty()
+    }
+
+    /// Antes se apuntaba en todos los modelos lo que solo decía del que estaba puesto. Eso se olvida: ya lo dirá.
+    fn al_dia(mut self, ia: Ia) -> Self {
+        if self.version == 0 && matches!(ia.ficha().habla, Habla::Comun(_)) {
+            for modelo in &mut self.sabe.modelos {
+                (modelo.esfuerzos, modelo.sin_abrir) = (vec![], true);
+            }
+        }
+        self
     }
 }
 
@@ -252,7 +270,7 @@ fn guarda(sitio: &Path, ia: Ia, guardada: &Guardada) -> anyhow::Result<()> {
 
 fn lee(sitio: &Path, quien: &Quien) -> Option<Guardada> {
     match guardado::lee_json::<Guardada>(&ruta(sitio, quien)) {
-        Lectura::Bien(guardada) if guardada.carpeta == quien.1 => Some(guardada),
+        Lectura::Bien(guardada) if guardada.carpeta == quien.1 => Some(guardada.al_dia(quien.0)),
         _ => None,
     }
 }
@@ -260,7 +278,7 @@ fn lee(sitio: &Path, quien: &Quien) -> Option<Guardada> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
-    use crate::motor::{Agente, DeQuien, DeSiempre, OrdenDeIa};
+    use crate::motor::{Agente, DeQuien, DeSiempre, Modelo, OrdenDeIa};
 
     fn sabe(orden: &str) -> Capacidades {
         let orden = OrdenDeIa { nombre: orden.into(), de: DeQuien::Proyecto, ..Default::default() };
@@ -277,7 +295,7 @@ mod pruebas {
         );
         assert_eq!(lee(&sitio, &una), None);
         let dicho = |quien: &Quien, orden: &str, cuando| {
-            Guardada { carpeta: quien.1.clone(), cuando, programa: Some(1), claves: String::new(), sabe: sabe(orden) }
+            Guardada { carpeta: quien.1.clone(), cuando, programa: Some(1), claves: String::new(), version: VERSION, sabe: sabe(orden) }
         };
         guarda(&sitio, una.0, &dicho(&una, "de-una", 7)).unwrap();
         guarda(&sitio, otra.0, &dicho(&otra, "de-otra", 8)).unwrap();
@@ -294,23 +312,48 @@ mod pruebas {
     #[test]
     fn al_poner_al_dia_el_programa_lo_que_dijo_ya_no_vale() {
         let con_modelos = Capacidades { modelos: vec![Default::default()], ..sabe("una") };
-        let dicho = Guardada { carpeta: "C:\\pan".into(), cuando: 1_000, programa: Some(50), claves: "groq".into(), sabe: con_modelos };
+        let dicho = Guardada { carpeta: "C:\\pan".into(), cuando: 1_000, programa: Some(50), claves: "groq".into(), version: VERSION, sabe: con_modelos };
         assert!(dicho.vale(Some(50), "groq", 1_100));
         assert!(!dicho.vale(Some(51), "groq", 1_100), "con el programa cambiado se le vuelve a preguntar");
         assert!(!dicho.vale(Some(50), "groq mistral", 1_100), "y con otro proveedor puesto, también");
         // Lo que guardó un Lup de antes no dice de cuándo era.
         assert!(!Guardada { programa: None, ..dicho }.vale(Some(50), "groq", 1_100));
         // Y sin modelos no hay nada que dar por bueno.
-        let vacia = Guardada { carpeta: "C:\\pan".into(), cuando: 1_000, programa: Some(50), claves: String::new(), sabe: sabe("una") };
+        let vacia = Guardada { carpeta: "C:\\pan".into(), cuando: 1_000, programa: Some(50), claves: String::new(), version: VERSION, sabe: sabe("una") };
         assert!(!vacia.vale(Some(50), "", 1_100));
     }
 
     #[test]
     fn con_otras_claves_puestas_no_se_sabe_cual_es_el_de_siempre() {
         let con_uno = Capacidades { de_siempre: Some(DeSiempre { modelo: "m".into(), esfuerzo: None }), ..sabe("una") };
-        let dicho = |claves: &str| Guardada { carpeta: "C:\\pan".into(), cuando: 1, programa: None, claves: claves.into(), sabe: con_uno.clone() };
+        let dicho = |claves: &str| Guardada { carpeta: "C:\\pan".into(), cuando: 1, programa: None, claves: claves.into(), version: VERSION, sabe: con_uno.clone() };
         assert_eq!(dicho("groq").con("groq"), con_uno);
         assert_eq!(dicho("groq").con("groq mistral"), sabe("una"));
+    }
+
+    #[test]
+    fn lo_que_guardo_un_lup_de_antes_no_dice_cuanto_piensa_cada_modelo() {
+        let sitio = std::env::temp_dir().join(format!("lup-listas-de-antes-{}", std::process::id()));
+        let de = |ia: Ia| {
+            // Tal como lo dejaba: sin versión, y con lo del que estaba puesto apuntado en los dos.
+            let modelo = |valor: &str| serde_json::json!({"valor": valor, "nombre": valor, "detalle": "", "esfuerzos": ["low", "high"], "antiguo": false});
+            let sabe = serde_json::json!({"modelos": [modelo("grande"), modelo("rapido")]});
+            let quien = (ia, PathBuf::from("C:\\pan"));
+            let dicho = serde_json::json!({"carpeta": quien.1, "cuando": 1_000, "programa": 50, "claves": "", "sabe": sabe});
+            guardado::escribe_json(&ruta(&sitio, &quien), &dicho).unwrap();
+            lee(&sitio, &quien).unwrap()
+        };
+        let de_opencode = de(Ia::OpenCode);
+        assert!(!de_opencode.vale(Some(50), "", 1_100), "se le vuelve a preguntar");
+        assert!(de_opencode.sabe.modelos.iter().all(|modelo| modelo.sin_abrir && modelo.esfuerzos.is_empty()));
+        // Al preguntarle, no vuelve lo de antes.
+        let mut sabe = de_opencode.sabe;
+        let modelo = |valor: &str, sin_abrir| Modelo { valor: valor.into(), sin_abrir, ..Default::default() };
+        sabe.junta(Capacidades { modelos: vec![modelo("grande", false), modelo("rapido", true)], ..Default::default() });
+        assert_eq!(sabe.modelos, [modelo("grande", false), modelo("rapido", true)]);
+        // Claude sí lo dice de cada uno.
+        assert!(de(Ia::Claude).sabe.modelos.iter().all(|modelo| !modelo.sin_abrir && modelo.esfuerzos.len() == 2));
+        std::fs::remove_dir_all(sitio).ok();
     }
 
     #[test]

@@ -1,0 +1,33 @@
+# Lo que propone el lobo es para la IA que iba a ir: si luego se elige otra, se queda el texto y no el modelo. Y a la de
+# antes no se le queda puesto el que propuso.
+cuentas {"puestas":["claude","opencode"],"dentro":["claude"]}
+claude de mentira
+proveedores {"puestos":["deepseek"]}
+hasta label:"Opus 5.6"
+pausa 900
+key secondary-k
+pausa 400
+type El lobo te ayuda
+pausa 300
+key enter
+pausa 900
+click id:"con-peticion"
+pausa 500
+key escape
+pausa 500
+type a ver la carta de la web hay que ponerla igual que la de la tienda o sea quita el helado que ya no se vende y el pan de calabaza arriba en carta.md
+pausa 500
+click label:"Ordenar lo escrito con el lobo. No se manda nada"
+pausa 2700
+screenshot 01-propone.png
+click label:"Opus 5.6"
+pausa 3000
+type flash
+pausa 500
+key enter
+pausa 800
+screenshot 02-con-otra-solo-el-texto.png
+click id:"usa-la-del-lobo"
+pausa 700
+screenshot 03-puesta-y-con-el-mismo-modelo.png
+cierra

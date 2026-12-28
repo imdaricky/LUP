@@ -131,6 +131,7 @@ impl Lanzador {
         self.preparador.update(cx, |preparador, cx| preparador.olvida(cx));
         self.vuelve_del_lobo(cx);
         self.vuelve_a_la_cuenta(cx);
+        self.vuelven_las_de_siempre(cx);
         cx.notify();
     }
 

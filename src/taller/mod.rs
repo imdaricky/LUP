@@ -985,7 +985,7 @@ impl Taller {
             AvisoLanzador::Claves => self.abre_las_claves(window, cx),
             AvisoLanzador::Gustos => {
                 let lanzador = lanzador.read(cx);
-                self.memoria.preferidas = lanzador.elegidas.clone();
+                self.memoria.preferidas = lanzador.elegidas_para_guardar();
                 self.memoria.gustos = lanzador.gustos_para_guardar();
                 self.memoria.modo = lanzador.modo.clone();
                 self.memoria.sin_copias = lanzador.copias.sin_ellas;
