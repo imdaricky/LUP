@@ -6,6 +6,7 @@
 
 pub mod antes;
 pub mod copia;
+pub mod diario;
 pub mod programa;
 pub mod punto;
 pub mod vuelve;

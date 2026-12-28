@@ -9,17 +9,23 @@ use gpui_kit::{FocusHandle, Image, ImageFormat};
 
 use super::super::Adjunto;
 use super::Que;
+use crate::charla::Pieza;
 use crate::guardado::HiloGuardado;
 use crate::historial;
+use crate::motor::herramienta::{Clase, describe};
 use crate::piezas::ruta_corta;
 use crate::volver::copia::Copia;
+use crate::volver::diario::los_que_nombra;
 use crate::volver::programa::{AQuien, NoVuelve};
-use crate::volver::punto::{self, Hecho, Punto};
-use crate::volver::vuelve::{Archivo, Vuelto, que_volveria};
+use crate::volver::punto::{self, Hecho, Punto, mismo};
+use crate::volver::vuelve::{Archivo, Quien, Vuelto, los_de_lup, que_volveria};
 use crate::volver::{Corte, Tramo};
 
 pub const YA_NO: &str = "Ese mensaje ya no está en lo que guarda Claude: no se puede seguir desde ahí.";
 const SIN_COPIAS: &str = "Los archivos se quedan como están: Claude no guarda cómo estaban en ese mensaje.";
+const SIN_APUNTAR: &str = "Los archivos se quedan como están: Lup ya no tiene apuntado cómo estaban en ese mensaje.";
+const YA_ESTAN: &str = "Los archivos ya están como entonces.";
+const NO_SE_SABE: &str = "Los archivos se quedan como están: no se sabe cómo estaban en ese mensaje.";
 const SIN_CAMBIOS: &str = "Desde ese mensaje no ha cambiado ningún archivo con sus herramientas.";
 
 pub struct Plan {
@@ -33,10 +39,12 @@ pub struct Plan {
     pub antes: Vec<Tramo>,
     pub imagenes: Vec<Adjunto>,
     pub archivos: Vec<Archivo>,
-    /// A quién pedir que vuelvan. Sin nadie, no hay archivos que devolver, y se dice por qué.
-    pub a_quien: Option<AQuien>,
+    /// Quién los devuelve. Sin nadie, no hay archivos que devolver, y se dice por qué.
+    pub quien: Option<Quien>,
     pub sin_archivos: Option<String>,
     pub hecho: Hecho,
+    /// La IA no sabe olvidar solo el final: empieza otra conversación, y lo de antes se le cuenta por escrito.
+    pub se_le_cuenta: bool,
     /// De los que han cambiado después, los que la persona quiere que vuelvan igualmente.
     pub tambien: HashSet<PathBuf>,
     /// Lo que está desplegado: un archivo, o lo que no se deshace.
@@ -58,18 +66,41 @@ impl Plan {
             antes: hilo.antes.clone(),
             imagenes: vec![],
             archivos: vec![],
-            a_quien: None,
+            quien: None,
             sin_archivos: Some(format!(
                 "Los archivos se quedan como están: {} no sabe devolverlos.",
                 hilo.ia.nombre()
             )),
             hecho: Hecho::default(),
+            se_le_cuenta: false,
             tambien: HashSet::new(),
             abierto: None,
             ve_lo_hecho: false,
             foco: None,
             desde: None,
         }
+    }
+
+    /// Con lo que Lup ha ido apuntando. `piezas` es lo hablado desde ese mensaje: si ahí consta un archivo que en lo
+    /// apuntado no está, es que no se pudo apuntar, y hay que decirlo.
+    pub fn con_lo_apuntado(self, punto: Option<Punto>, copias: &Path, piezas: &[Pieza], proyecto: &Path) -> Self {
+        let Some(punto) = punto else { return Self { sin_archivos: Some(SIN_APUNTAR.into()), ..self } };
+        let (archivos, no) = los_de_lup(&punto.archivos, copias);
+        let mut hecho = punto.hecho;
+        hecho.archivos.extend(no);
+        for ruta in los_que_ha_cambiado(piezas, proyecto) {
+            let consta = punto.archivos.iter().map(|uno| &uno.ruta).chain(&hecho.archivos).any(|otra| mismo(otra, &ruta));
+            if !consta {
+                hecho.archivos.push(ruta);
+            }
+        }
+        let sin_archivos = match (archivos.is_empty(), punto.archivos.is_empty(), hecho.archivos.is_empty()) {
+            (false, ..) => None,
+            (_, _, false) => Some(NO_SE_SABE),
+            (_, false, _) => Some(YA_ESTAN),
+            _ => Some(SIN_CAMBIOS),
+        };
+        Self { archivos, hecho, quien: Some(Quien::Lup), sin_archivos: sin_archivos.map(Into::into), ..self }
     }
 
     /// Los que no vuelven: alguien los ha cambiado después, y la persona no ha dicho que sí.
@@ -95,16 +126,16 @@ impl Plan {
                 )
             });
         }
-        let no_han_vuelto: Vec<PathBuf> =
-            self.archivos.iter().map(|archivo| archivo.ruta.clone()).filter(|ruta| !vuelto.archivos.contains(ruta)).collect();
+        let suyos = self.archivos.iter().map(|archivo| &archivo.ruta).chain(&self.hecho.archivos);
+        let no_han_vuelto: Vec<PathBuf> = suyos.filter(|ruta| !vuelto.archivos.contains(ruta)).cloned().collect();
         let mut dice = vec![];
         if !no_han_vuelto.is_empty() {
             dice.push(format!("Estos siguen como quedaron después: {}.", enumera(&no_han_vuelto, proyecto, 20)));
-        } else if self.a_quien.is_none() {
+        } else if self.quien.is_none() {
             // Sin copias no se sabe cuáles eran.
             dice.push("Los archivos no han vuelto atrás: siguen como quedaron después.".into());
         }
-        if !self.hecho.nada() {
+        if !self.hecho.solo_archivos() {
             dice.push("Lo que se hizo con órdenes de consola, con agentes o en otros programas sigue hecho.".into());
         }
         (!dice.is_empty()).then(|| {
@@ -130,6 +161,16 @@ fn enumera(rutas: &[PathBuf], proyecto: &Path, tope: usize) -> String {
 /// Para una frase: «carta.md, pan.rs y 4 más».
 pub fn nombres(rutas: &[PathBuf], proyecto: &Path) -> String {
     enumera(rutas, proyecto, 3)
+}
+
+/// Los que dice haber cambiado, y le ha salido bien.
+fn los_que_ha_cambiado(piezas: &[Pieza], proyecto: &Path) -> Vec<PathBuf> {
+    let suyos = piezas.iter().filter_map(|pieza| match pieza {
+        Pieza::Paso(paso) if paso.resultado.as_ref().is_some_and(|fin| !fin.error) => Some(paso),
+        _ => None,
+    });
+    let edita = suyos.filter(|paso| describe(&paso.nombre, &paso.entrada).clase == Clase::Edicion);
+    edita.flat_map(|paso| los_que_nombra(&paso.entrada, proyecto)).collect()
 }
 
 /// En cuál de sus conversaciones está ese mensaje, las que hay antes de esa, y lo que apuntó Claude de él.
@@ -181,7 +222,7 @@ pub fn piensa(hilo: &HiloGuardado, numero: &str, texto: String, se_van: usize, c
                 archivo.otra_mano &= !dejados.iter().find_map(|copia| copia.sigue_igual(&archivo.ruta)).unwrap_or(false);
             }
             plan.sin_archivos = plan.archivos.is_empty().then(|| SIN_CAMBIOS.into());
-            plan.a_quien = Some(a_quien);
+            plan.quien = Some(Quien::Claude(a_quien));
         }
         Err(NoVuelve::SinCopias) => plan.sin_archivos = Some(SIN_COPIAS.into()),
         Err(NoVuelve::Falla(porque)) => {
@@ -202,7 +243,7 @@ mod pruebas {
         let hilo = serde_json::from_value(hilo).unwrap();
         let mut plan = Plan::sin_archivos("m1".into(), "Haz pan".into(), 1, Corte::default(), &hilo);
         plan.archivos = ["a.md", "b.md"].map(|nombre| Archivo::de_mentira(&format!("C:\\pan\\{nombre}"), nombre == "b.md")).into();
-        plan.a_quien = Some(AQuien { claude: "".into(), proyecto: "C:\\pan".into(), sesion: "a".into(), numero: "m1".into() });
+        plan.quien = Some(Quien::Lup);
         plan
     }
 
@@ -233,8 +274,33 @@ mod pruebas {
         plan.hecho.ordenes.push("npm i".into());
         assert!(plan.nota(Que::Todo, &vuelto(&["a.md", "b.md"]), proyecto).unwrap().contains("órdenes de consola"));
         // Sin saber cuáles eran, se dice que ninguno ha vuelto.
-        (plan.archivos, plan.a_quien) = (vec![], None);
+        (plan.archivos, plan.quien) = (vec![], None);
         assert!(plan.nota(Que::Hablado, &vuelto(&[]), proyecto).unwrap().contains("Los archivos no han vuelto atrás"));
+    }
+
+    #[test]
+    fn lo_que_no_se_pudo_apuntar_se_dice() {
+        let proyecto = Path::new("C:\\pan que no está");
+        let paso = |ruta: &str, error| {
+            Pieza::Paso(crate::charla::Paso {
+                id: ruta.into(),
+                nombre: "Edit".into(),
+                entrada: json!({"file_path": ruta}),
+                resultado: Some(crate::charla::Fin { texto: String::new(), error }),
+                ayudante: vec![],
+            })
+        };
+        let piezas = [paso("a.md", false), paso("no quiso.md", true)];
+        let con = |punto| plan().con_lo_apuntado(punto, Path::new("no está"), &piezas, proyecto);
+        let sin_nada = con(None);
+        assert!(sin_nada.archivos.is_empty() || sin_nada.quien.is_some());
+        assert_eq!(sin_nada.sin_archivos.as_deref(), Some(SIN_APUNTAR));
+        // Hay algo apuntado de ese mensaje, pero no ese archivo.
+        let coja = con(Some(Punto::default()));
+        assert_eq!((coja.hecho.archivos.as_slice(), coja.sin_archivos.as_deref()), (&[proyecto.join("a.md")][..], Some(NO_SE_SABE)));
+        assert!(coja.nota(Que::Hablado, &vuelto(&[]), proyecto).unwrap().contains("siguen como quedaron después: a.md."));
+        let nada = plan().con_lo_apuntado(Some(Punto::default()), Path::new("no está"), &[], proyecto);
+        assert_eq!(nada.sin_archivos.as_deref(), Some(SIN_CAMBIOS));
     }
 
     #[test]

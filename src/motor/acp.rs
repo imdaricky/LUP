@@ -607,16 +607,21 @@ fn traduce(llamada: &Value) -> (String, Value) {
                 "parche": diff["newText"]})
         })
         .collect();
+    let sitios: Vec<&str> =
+        llamada["locations"].as_array().into_iter().flatten().map(|l| texto(l, "path")).filter(|p| !p.is_empty()).collect();
     if let Some(primero) = archivos.first() {
-        return ("Edit".into(), json!({"file_path": primero["ruta"], "archivos": archivos}));
+        let mut entrada = json!({"file_path": primero["ruta"], "archivos": archivos});
+        // Al mover un archivo, el cambio solo dice el sitio nuevo: el de antes está aquí.
+        if sitios.len() > archivos.len() {
+            entrada["sitios"] = json!(sitios);
+        }
+        return ("Edit".into(), entrada);
     }
     let mut entrada = match &llamada["rawInput"] {
         Value::Null => json!({}),
         suelta if !suelta.is_object() => json!({"entrada": suelta}),
         entera => entera.clone(),
     };
-    let sitios: Vec<&str> =
-        llamada["locations"].as_array().into_iter().flatten().map(|l| texto(l, "path")).filter(|p| !p.is_empty()).collect();
     const RUTAS: [&str; 5] = ["path", "filePath", "filepath", "absolute_path", "file"];
     let sitio = sitios.first().copied().unwrap_or(titulo);
     let nombre = match texto(llamada, "kind") {
@@ -626,6 +631,9 @@ fn traduce(llamada: &Value) -> (String, Value) {
         }
         "edit" => {
             pon(&mut entrada, "file_path", &RUTAS, sitio);
+            if sitios.len() > 1 {
+                entrada["sitios"] = json!(sitios);
+            }
             "Edit"
         }
         "delete" if !sitios.is_empty() => {
@@ -1017,6 +1025,26 @@ mod pruebas {
         let cambios = herramienta::cambios(&p.herramienta, &p.entrada);
         let visto: Vec<_> = cambios.iter().map(|c| (c.ruta.as_str(), c.como, c.cuenta())).collect();
         assert_eq!(visto, [("a.rs", Como::Cambia, (1, 1)), ("b.rs", Como::Nuevo, (2, 0))]);
+    }
+
+    #[test]
+    fn al_mover_un_archivo_se_sabe_tambien_de_donde() {
+        let mut acp = lista();
+        let novedad = |u: Value| json!({"method":"session/update","params":{"update":u}});
+        // Como lo cuenta OpenCode 2.6.7 con su «patch».
+        let sitios = json!([{"path":"C:\\x\\a.md"},{"path":"C:\\x\\b.md"}]);
+        let (s, _) = acp.oye(&novedad(json!({"sessionUpdate":"tool_call_update","toolCallId":"c1","status":"in_progress","kind":"edit",
+            "title":"patch","locations":sitios,"rawInput":{"patchText":"*** Begin Patch"}})));
+        let Suceso::Herramienta { entrada, .. } = &s[0] else { panic!("{s:?}") };
+        assert_eq!(entrada["sitios"], json!(["C:\\x\\a.md", "C:\\x\\b.md"]));
+        let (s, _) = acp.oye(&novedad(json!({"sessionUpdate":"tool_call_update","toolCallId":"c1","status":"completed","locations":sitios,
+            "content":[{"type":"diff","path":"C:\\x\\b.md","oldText":"1","newText":"2"}]})));
+        let Suceso::Herramienta { entrada, .. } = &s[0] else { panic!("{s:?}") };
+        assert_eq!((entrada["archivos"][0]["ruta"].as_str(), entrada["sitios"][0].as_str()), (Some("C:\\x\\b.md"), Some("C:\\x\\a.md")));
+        // Con un solo archivo no hace falta decirlo.
+        let (s, _) = acp.oye(&novedad(json!({"sessionUpdate":"tool_call","toolCallId":"c2","kind":"edit","title":"edit","status":"pending",
+            "locations":[{"path":"C:\\x\\a.md"}]})));
+        assert!(matches!(&s[1], Suceso::Herramienta { entrada, .. } if entrada["sitios"].is_null()), "{s:?}");
     }
 
     #[test]

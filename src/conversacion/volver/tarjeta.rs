@@ -52,6 +52,7 @@ fn lo_que_no_se_deshace(hecho: &Hecho) -> String {
         (hecho.ordenes.len(), "orden de consola", "órdenes de consola"),
         (hecho.agentes.len(), "agente", "agentes"),
         (hecho.fuera.len(), "cosa en otros programas", "cosas en otros programas"),
+        (hecho.archivos.len(), "archivo que no se sabe cómo estaba", "archivos que no se sabe cómo estaban"),
     ];
     let dichas: Vec<String> =
         cosas.into_iter().filter(|cosa| cosa.0 > 0).map(|(cuantas, una, varias)| uno_o_varios(cuantas, una, varias)).collect();
@@ -185,6 +186,13 @@ impl Conversacion {
             .pb_1()
             .line_height(rems(1.3))
             .child(div().text_color(t.lana_media()).child(self.marcado.llano(lo_que_se_quita(plan.se_van), cx)))
+            .children(plan.se_le_cuenta.then(|| {
+                let dicho = format!(
+                    "{} empieza otra conversación: lo de antes de este mensaje se le pasa por escrito con lo próximo que le mandes.",
+                    self.hilo.ia.nombre()
+                );
+                div().text_color(t.lana_media()).child(self.marcado.llano(dicho, cx))
+            }))
             .child(self.los_archivos(plan, cx))
             .children((!plan.hecho.nada()).then(|| self.lo_ya_hecho(plan, cx)));
         let tarjeta = caja(cx).child(titulo).child(dentro).child(self.entre_que_se_elige(plan, cx));
@@ -345,7 +353,8 @@ impl Conversacion {
                     .pb_1()
                     .text_color(t.lana_media())
                     .children(plan.hecho.ordenes.iter().map(de_maquina))
-                    .children(plan.hecho.agentes.iter().chain(&plan.hecho.fuera).map(llano)),
+                    .children(plan.hecho.agentes.iter().chain(&plan.hecho.fuera).map(llano))
+                    .children(plan.hecho.archivos.iter().map(|ruta| llano(&ruta_corta(&ruta.to_string_lossy(), &self.hilo.proyecto)))),
             )
         })
     }
@@ -388,6 +397,8 @@ mod pruebas {
         assert_eq!(lo_que_no_se_deshace(&hecho), "2 órdenes de consola y 1 agente");
         hecho.fuera.push("d".into());
         assert_eq!(lo_que_no_se_deshace(&hecho), "2 órdenes de consola, 1 agente y 1 cosa en otros programas");
+        let hecho = Hecho { archivos: vec!["a.md".into()], ..Hecho::default() };
+        assert_eq!(lo_que_no_se_deshace(&hecho), "1 archivo que no se sabe cómo estaba");
     }
 
     #[test]

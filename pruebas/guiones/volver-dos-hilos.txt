@@ -1,0 +1,73 @@
+# Dos hilos en la misma carpeta con IA que no guardan cómo estaban los archivos (OpenCode y Copilot): uno vuelve, y lo del
+# otro se queda igual. Lo que han tocado los dos no se pisa. Se deshace, también después de cerrar Lup, y al seguir se le
+# cuenta por escrito lo de antes: lo que le llega queda en datos/oido.txt.
+memoria {"mesa":[[1],[2]],"piezas":2,"ias":{"2":"Copilot"}}
+quita nuevo.md
+quita suelto.md
+escribe carta.md Pan de pueblo\nHelado de higo
+escribe horario.txt Lunes 14:30
+escribe notas.md Harina\nSal
+pausa 1500
+screenshot 00-los-dos.png
+click 650 930
+type edita carta.md Helado>Tarta; crea nuevo.md Ofertas
+key enter
+pausa 1500
+click 1250 930
+type edita horario.txt 14:30>14:00; edita notas.md Sal>Azúcar
+key enter
+pausa 1500
+click 650 930
+type edita notas.md Harina>Centeno; ordena suelto.md hola
+key enter
+pausa 1500
+click 1250 930
+type edita notas.md Azúcar>Miel
+key enter
+pausa 1500
+screenshot 01-han-trabajado.png
+dice carta.md Pan de pueblo\nTarta de higo
+dice nuevo.md Ofertas
+dice notas.md Centeno\nMiel
+reabre
+pausa 1500
+move label:"Volver aquí: «edita carta.md Helado>Tarta; crea nuevo.md…»"
+click label:"Volver aquí: «edita carta.md Helado>Tarta; crea nuevo.md…»"
+hasta label:"Conversación y archivos"
+pausa 500
+screenshot 02-lo-que-va-a-pasar.png
+click label:"Conversación y archivos"
+hasta label:"Deshacer"
+pausa 500
+screenshot 03-ha-vuelto.png
+dice carta.md Pan de pueblo\nHelado de higo
+no está nuevo.md
+dice horario.txt Lunes 14:00
+dice notas.md Centeno\nMiel
+dice suelto.md hola
+reabre
+hasta label:"Deshacer"
+click label:"Deshacer"
+pausa 1500
+screenshot 04-deshecho.png
+dice carta.md Pan de pueblo\nTarta de higo
+dice nuevo.md Ofertas
+dice notas.md Centeno\nMiel
+click label:"Volver aquí: «edita notas.md Harina>Centeno; ordena…»"
+hasta label:"Que vuelva también"
+pausa 500
+click label:"Que vuelva también"
+pausa 500
+screenshot 05-solo-lo-ultimo.png
+click label:"Conversación y archivos"
+hasta label:"Deshacer"
+dice carta.md Pan de pueblo\nTarta de higo
+dice nuevo.md Ofertas
+dice notas.md Harina\nAzúcar
+click 650 930
+key secondary-a
+type di sigo
+key enter
+pausa 2000
+screenshot 06-sigue.png
+cierra

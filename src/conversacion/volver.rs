@@ -1,6 +1,7 @@
 //! Volver a un mensaje de antes, y seguir desde uno en otro hilo. Antes de cambiar nada se enseña lo que va a pasar, y
 //! después se puede deshacer mientras no se mande nada. Lo que lo hace, sin la pantalla, está en `crate::volver`.
 
+mod apuntador;
 mod plan;
 mod tarjeta;
 
@@ -28,6 +29,7 @@ use crate::volver::punto;
 use crate::volver::vuelve::{Vuelto, vuelve};
 use crate::volver::{Corte, TurnoDeAntes, turno_de_antes};
 
+pub(super) use apuntador::Apuntador;
 use plan::{Plan, piensa};
 
 /// Un clic o una tecla que llegan antes de esto no han podido leer la tarjeta.
@@ -114,9 +116,9 @@ fn que_se_puede(ia: Ia, piezas: &[Pieza], ix: usize) -> SePuede {
                     None => matches!(turno_de_antes(piezas, piezas.len()), TurnoDeAntes::Este(_)),
                 },
         },
-        (Habla::Comun(_), Pieza::Persona { .. } | Pieza::Respuesta { acabada: true, .. }) => {
-            SePuede { volver: false, aparte: true }
-        }
+        // El número se lo pone Lup al mandarlo: los que no lo llevan son de un Lup que no apuntaba los archivos.
+        (Habla::Comun(_), Pieza::Persona { numero, .. }) => SePuede { volver: numero.is_some(), aparte: true },
+        (Habla::Comun(_), Pieza::Respuesta { acabada: true, .. }) => SePuede { volver: false, aparte: true },
         _ => SePuede::default(),
     }
 }
@@ -219,6 +221,9 @@ impl Conversacion {
             return self.dice_de_volver("Para volver atrás, antes tiene que acabar lo que está haciendo. Con Esc lo paras.", cx);
         }
         let se_van = self.charla.piezas[ix..].iter().filter(|pieza| matches!(pieza, Pieza::Persona { .. })).count();
+        if self.lleva_diario() {
+            return self.quiere_volver_con_lo_apuntado(ix, numero, texto, se_van, con_el_teclado, window, cx);
+        }
         if self.hilo.ia != Ia::Claude {
             let Some(corte) = corte_por_turnos(&self.charla.piezas, ix, numero.clone()) else { return };
             let plan = Plan::sin_archivos(numero, texto, se_van, corte, &self.hilo);
@@ -241,6 +246,43 @@ impl Conversacion {
                 match plan {
                     Ok(plan) => este.ensena_el_plan(plan, con_el_teclado, window, cx),
                     Err(porque) => este.falla_al_volver(porque, cx),
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Con una IA de la que lo apunta Lup.
+    #[expect(clippy::too_many_arguments)]
+    fn quiere_volver_con_lo_apuntado(
+        &mut self,
+        ix: usize,
+        numero: String,
+        texto: String,
+        se_van: usize,
+        con_el_teclado: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.volver = Volver::Mirando(numero.clone());
+        cx.notify();
+        let corte = Corte { hasta: None, antes_de: Some(numero.clone()), resumio: None };
+        let plan = Plan {
+            se_le_cuenta: self.lo_que_se_le_cuenta(ix).is_some(),
+            ..Plan::sin_archivos(numero.clone(), texto, se_van, corte, &self.hilo)
+        };
+        let (piezas, proyecto, busca) = (self.charla.piezas[ix..].to_vec(), self.hilo.proyecto.clone(), numero.clone());
+        let (contesta, plan_hecho) = smol::channel::bounded(1);
+        self.apuntador(cx).haz(move |diario| {
+            let plan = plan.con_lo_apuntado(diario.punto(&busca), diario.carpeta(), &piezas, &proyecto);
+            contesta.try_send(plan).ok();
+        });
+        cx.spawn_in(window, async move |este, cx| {
+            let Ok(plan) = plan_hecho.recv().await else { return };
+            este.update_in(cx, |este, window, cx| {
+                if matches!(&este.volver, Volver::Mirando(cual) if *cual == numero) {
+                    este.ensena_el_plan(plan, con_el_teclado, window, cx);
                 }
             })
             .ok();
@@ -304,14 +346,14 @@ impl Conversacion {
         if que == Que::Hablado || plan.archivos.is_empty() {
             return self.ha_vuelto(*plan, que, Vuelto::default(), window, cx);
         }
-        let Some(a_quien) = plan.a_quien.clone() else { return };
+        let Some(quien) = plan.quien.clone() else { return };
         self.volver = Volver::EnEllo("Devolviendo los archivos…");
         self.de_mudanza = true;
         cx.notify();
         let (id, se_quedan) = (self.hilo.id, plan.se_quedan());
         let hace = cx.background_spawn(async move {
             let sitio = copia::sitio_para(&guardado::sitio(), id);
-            let vuelto = vuelve(&a_quien, &plan.archivos, &se_quedan, sitio);
+            let vuelto = vuelve(&quien, &plan.archivos, &se_quedan, sitio);
             (plan, vuelto)
         });
         cx.spawn_in(window, async move |este, cx| {
@@ -335,14 +377,31 @@ impl Conversacion {
         (vuelta.hablado, vuelta.archivos) = (hablado, vuelto.archivos.len());
         vuelta.copia = (!vuelto.archivos.is_empty()).then(|| vuelto.copia.clone());
         if hablado && self.hilo.ia != Ia::Claude {
-            // De esto no hay más copia que la de Lup, y ahora se va a guardar recortado.
-            let sitio = copia::sitio_para(&guardado::sitio(), self.hilo.id);
+            // De esto no hay más copia que la de Lup, y ahora se va a guardar recortado. Va con la de los archivos.
+            let sitio = vuelta.copia.clone().unwrap_or_else(|| copia::sitio_para(&guardado::sitio(), self.hilo.id));
             if let Err(error) = guardado::escribe_json(&sitio.join(HABLADO), &self.charla.piezas) {
-                return self.falla_al_volver(format!("No se ha vuelto: no se ha podido guardar lo hablado. {error}"), cx);
+                // Los archivos ya han vuelto: sin poder deshacerlo luego, se dejan como estaban.
+                let hecho = Copia::abre(&sitio).map(|copia| copia.deshace()).unwrap_or_default();
+                let quedan: Vec<_> = hecho.no.into_iter().chain(hecho.tocados).collect();
+                let archivos = match quedan.is_empty() {
+                    true => String::new(),
+                    false => format!(" Estos archivos sí han vuelto: {}.", plan::nombres(&quedan, &self.hilo.proyecto)),
+                };
+                let porque = format!("No se ha vuelto: no se ha podido guardar lo hablado.{archivos} {error}");
+                self.falla_al_volver(porque, cx);
+                return self.se_queda_quieta(cx);
             }
             vuelta.copia = Some(sitio);
         }
         self.hilo.vueltas.push(vuelta);
+        if self.lleva_diario() && !vuelto.archivos.is_empty() {
+            let copia = vuelto.copia.clone();
+            self.apuntador(cx).haz(move |diario| {
+                if let Some(copia) = Copia::abre(&copia) {
+                    diario.han_vuelto(copia.lo_vuelto());
+                }
+            });
+        }
         let nota = plan.nota(que, &vuelto, &self.hilo.proyecto);
         if hablado {
             let de_cero = plan.corte.hasta.is_none();
@@ -353,6 +412,10 @@ impl Conversacion {
                 self.empieza_sin_saber_nada(cx);
             }
             self.recorta_lo_hablado(&plan.numero, en_otra, cx);
+            if plan.se_le_cuenta {
+                let contado = self.lo_que_se_le_cuenta(self.charla.piezas.len());
+                self.hilo.mudado = juntas([self.hilo.mudado.take(), contado]);
+            }
             self.pon_el_mensaje(&plan.texto, plan.imagenes.clone(), window, cx);
         }
         if let Some(nota) = nota {
@@ -463,6 +526,9 @@ impl Conversacion {
         self.de_mudanza = false;
         self.volver = Volver::Nada;
         let Some(vuelta) = self.hilo.deshaz() else { return };
+        if self.lleva_diario() && vuelta.archivos > 0 {
+            self.apuntador(cx).haz(|diario| diario.deshecha());
+        }
         if vuelta.hablado {
             match hablado {
                 Some(piezas) if self.hilo.ia != Ia::Claude => self.pon_lo_hablado(piezas, cx),
@@ -538,9 +604,7 @@ impl Conversacion {
                 cx.emit(AvisoHilo::Aparte(Box::new(Aparte { hilo, hablado: Some(antes.to_vec()), recado })));
             }
             _ => {
-                // Lo de antes de empezar de nuevo ya no lo sabía.
-                let desde = antes.iter().rposition(|pieza| *pieza == Pieza::DeNuevo).map_or(0, |ix| ix + 1);
-                let contado = lo_contado(&antes[desde..], self.hilo.ia.nombre());
+                let contado = self.lo_que_se_le_cuenta(antes.len());
                 let mut hablado = antes.to_vec();
                 if contado.is_some() {
                     hablado.push(Pieza::Aviso(format!(
@@ -555,6 +619,13 @@ impl Conversacion {
                 cx.emit(AvisoHilo::Aparte(Box::new(Aparte { hilo, hablado: Some(hablado), recado })));
             }
         }
+    }
+
+    /// Lo hablado hasta ahí, por escrito. Lo de antes de empezar de nuevo ya no lo sabía.
+    fn lo_que_se_le_cuenta(&self, hasta: usize) -> Option<String> {
+        let antes = &self.charla.piezas[..hasta];
+        let desde = antes.iter().rposition(|pieza| *pieza == Pieza::DeNuevo).map_or(0, |ix| ix + 1);
+        lo_contado(&antes[desde..], self.hilo.ia.nombre())
     }
 
     fn al_empezar(&self, cx: &App) -> Option<String> {
@@ -675,8 +746,10 @@ mod pruebas {
         // Con un Lup que no apuntaba los turnos, Codex no sabe por dónde cortar.
         assert_eq!(puede(Ia::Codex, &[persona(None), respuesta(), persona(Some("2"))], 2), (false, false));
         assert_eq!(puede(Ia::Codex, &[persona(Some("1")), Pieza::DeNuevo, persona(Some("2"))], 0), (false, false));
-        // Las demás no saben volver, pero se les puede contar lo hablado.
-        assert_eq!(puede(Ia::Antigravity, &charla, 0), (false, true));
+        // Las demás no saben olvidar el final, pero se les puede contar lo hablado. Volver, si Lup apuntó cómo estaba todo.
+        assert_eq!(puede(Ia::Antigravity, &charla, 0), (true, true));
+        assert_eq!(puede(Ia::OpenCode, &charla, 2), (false, true));
+        assert_eq!(puede(Ia::OpenCode, &charla, 1), (false, true));
         assert_eq!(puede(Ia::Claude, &[Pieza::DeNuevo], 0), (false, false));
         let resume = Pieza::Persona { texto: "/compact".into(), imagenes: 0, cuando: None, numero: Some("3".into()) };
         assert_eq!(puede(Ia::Claude, &[resume], 0), (false, false));

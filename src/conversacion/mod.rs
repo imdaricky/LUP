@@ -216,6 +216,8 @@ pub struct Conversacion {
     de_mudanza: bool,
     /// Lo que se está enseñando de volver atrás.
     volver: Volver,
+    /// Quien apunta cómo estaban los archivos. Se pone la primera vez que hace falta.
+    apuntador: Option<volver::Apuntador>,
     _oyen: [Subscription; 8],
 }
 
@@ -320,6 +322,7 @@ impl Conversacion {
             de_todos_modos: false,
             de_mudanza: false,
             volver: Volver::default(),
+            apuntador: None,
             _oyen: [oye_entrada, mira_listas, mira_cuentas, mira_claves, oye_sugerencias, oye_preparador, mira_preparador, mira_ayuda],
             hilo,
         };
@@ -550,6 +553,7 @@ impl Conversacion {
         }
         let suceso = self.si_es_de_la_clave(suceso, cx);
         Turnos::hace(self.hilo.id, &suceso, cx);
+        self.apunta_lo_que_hace(&suceso, cx);
         let toque = self.charla.aplica(&suceso);
         if toque != Toque::Nada {
             self.hebra.update(cx, |hebra, cx| hebra.llega(cx));
@@ -823,6 +827,7 @@ impl Conversacion {
         self.cuenta_un_mensaje(&recado.texto);
         self.hilo.cuando = ahora();
         let toque = self.charla.persona(recado.texto.clone(), recado.adjuntos.len());
+        self.empieza_a_apuntar(cx);
         self.repinta(toque, cx);
         self.guarda(cx);
         self.lista.update(cx, |lista, cx| lista.scroll_to_end(cx));
@@ -935,6 +940,7 @@ impl Conversacion {
         // Lo contaba de la otra carpeta.
         self.ha_cambiado = ha_cambiado::HaCambiado::default();
         self.hilo.proyecto = carpeta;
+        self.olvida_lo_apuntado(cx);
         self.hilo.mudado = Some(nota);
         self.nueva_pieza(Pieza::Aviso(dice), cx);
         self.guarda(cx);

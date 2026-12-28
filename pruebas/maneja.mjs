@@ -22,6 +22,7 @@
 //   escribe notas.txt uno\ndos   cambia un archivo de la carpeta en la que se trabaja, como haría la persona
 //   quita notas.txt          lo quita de ahí, si está
 //   enseña notas.txt         escribe aquí lo que dice
+//   dice notas.txt uno\ndos  falla si no dice eso mismo, y «no está notas.txt», si está
 //   aprieta 13 1400 28       mantiene una tecla de verdad (Intro es la 13, con código 28; Esc, la 27, con el 1)
 //   aprieta 27 1400 1 33     y además la repite cada 33 ms, como hace Windows con una que se queda apretada
 //   toca 51 20 9             el ratón, a 51 del borde derecho y 20 de arriba: qué le dice la ventana a Windows durante
@@ -184,6 +185,13 @@ for (const orden of ordenes) {
   } else if (que === 'enseña') {
     const ruta = join(resolve(carpetas[0] ?? '.'), resto[0])
     console.log(`${resto[0]}:\n${existsSync(ruta) ? readFileSync(ruta, 'utf8') : '(no está)\n'}---`)
+  } else if (que === 'dice' || orden.startsWith('no está ')) {
+    const nombre = que === 'dice' ? resto[0] : orden.slice('no está '.length)
+    const ruta = join(resolve(carpetas[0] ?? '.'), nombre)
+    const hay = existsSync(ruta) ? readFileSync(ruta, 'utf8') : null
+    const espera = que === 'dice' ? `${resto.slice(1).join(' ').replaceAll('\\n', '\n')}\n` : null
+    console.log(hay === espera ? 'Bien:' : 'MAL:', orden, hay === espera ? '' : `→ ${JSON.stringify(hay)}`)
+    if (hay !== espera) process.exitCode = 1
   } else if (que === 'pausa') {
     await pausa(Number(resto[0]))
   } else if (que === 'hasta') {

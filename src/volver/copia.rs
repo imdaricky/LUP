@@ -33,6 +33,9 @@ struct Copiado {
     despues: Option<String>,
 }
 
+/// Un archivo, cómo estaba y cómo ha quedado. Sin nada, es que no está.
+pub type Cambiado = (PathBuf, Option<Vec<u8>>, Option<Vec<u8>>);
+
 /// Cómo ha ido al deshacer.
 #[derive(Debug, Default, PartialEq)]
 pub struct Deshecho {
@@ -107,6 +110,14 @@ impl Copia {
             };
         }
         self.apunta()
+    }
+
+    /// Lo que cambió al volver: cómo estaba cada uno y cómo quedó.
+    pub fn lo_vuelto(&self) -> Vec<Cambiado> {
+        let suyos = self.archivos.iter().filter_map(|uno| {
+            Some((uno.ruta.clone(), self.dentro(&uno.antes).ok()?, self.dentro(&uno.despues).ok()?))
+        });
+        suyos.collect()
     }
 
     /// Los devuelve a como estaban antes de volver, menos los que hayan cambiado desde entonces.
@@ -192,6 +203,9 @@ mod pruebas {
         pon(&fuera, "otra cosa");
         let abierta = Copia::abre(copia.carpeta()).unwrap();
         assert_eq!(abierta, copia);
+        let quedo = |ruta: &PathBuf| copia.lo_vuelto().into_iter().find(|uno| uno.0 == *ruta).map(|uno| (uno.1, uno.2));
+        assert_eq!(quedo(&nuevo), Some((Some(b"nuevo".to_vec()), None)));
+        assert_eq!(quedo(&borrado), Some((None, Some(b"estaba".to_vec()))));
         assert_eq!([&carta, &borrado, &fuera].map(|uno| abierta.sigue_igual(uno)), [Some(true), Some(true), None]);
         assert_eq!(abierta.deshace(), Deshecho { archivos: 3, ..Deshecho::default() });
         assert_eq!([&carta, &nuevo, &borrado, &fuera].map(|uno| dice(uno)), [
