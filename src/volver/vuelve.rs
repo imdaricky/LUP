@@ -104,6 +104,8 @@ fn mira(ruta: PathBuf, tocados: &[Tocado], copias: &Path) -> Result<Archivo, NoV
     let otra_mano = tocado.is_some_and(|uno| {
         uno.otra_mano
             || match (&uno.dejo, &hay) {
+                (Some(_), Some(hay)) if uno.exacto.as_ref() == Some(hay) => false,
+                (Some(_), Some(hay)) if uno.exacto.as_ref().is_some_and(|exacto| no_es_texto(exacto) || no_es_texto(hay)) => true,
                 (Some(dejo), Some(hay)) => sin_vuelta(&String::from_utf8_lossy(hay)) != *dejo,
                 (None, hay) if uno.borro => hay.is_some(),
                 // Lo borró después alguien: no se pisa nada, pero hay que decirlo.
@@ -115,6 +117,10 @@ fn mira(ruta: PathBuf, tocados: &[Tocado], copias: &Path) -> Result<Archivo, NoV
     let (como, lineas) = que_le_pasa(&hay, &era);
     let cambio = Cambio { ruta: ruta.to_string_lossy().into_owned(), como, lineas };
     Ok(Archivo { cambio, otra_mano, huella: huella(&hay), era, ruta })
+}
+
+fn no_es_texto(bytes: &[u8]) -> bool {
+    std::str::from_utf8(bytes).is_err()
 }
 
 /// Los segundos desde 1970 en que se escribió por última vez.
@@ -219,7 +225,7 @@ mod pruebas {
     use super::*;
 
     fn tocado(ruta: &Path, copia: Option<&str>, dejo: Option<&str>) -> Tocado {
-        Tocado { ruta: ruta.into(), copia: copia.map(Into::into), dejo: dejo.map(Into::into), borro: false, cuando: None, otra_mano: false }
+        Tocado { ruta: ruta.into(), copia: copia.map(Into::into), dejo: dejo.map(Into::into), exacto: None, borro: false, cuando: None, otra_mano: false }
     }
 
     #[test]

@@ -14,7 +14,7 @@ use crate::enlace::{linea, secretos, signo};
 use crate::hilo::Estado;
 use crate::ias::Ia;
 use crate::motor::herramienta::{Signo, recorta};
-use crate::motor::{ClaseOpcion, ClasePermiso, Orden, Permiso, Pregunta, Respuesta};
+use crate::motor::{ClaseOpcion, ClasePermiso, Permiso, Pregunta, Respuesta};
 
 /// Más que esto no se lee en un móvil, y no se dice que sí a lo que no se ha leído.
 const LINEAS: usize = 1_500;
@@ -235,8 +235,8 @@ impl Conversacion {
 
     /// Como `contesta`, pero sin quitarle el teclado a quien esté escribiendo en el ordenador.
     fn contestan(&mut self, respuesta: Respuesta, cx: &mut Context<Self>) {
-        if let (Some(permiso), Some(motor)) = (self.permisos.pop_front(), &self.motor) {
-            motor.dice(Orden::Responder { permiso, respuesta });
+        if let Some(permiso) = self.permisos.pop_front() {
+            self.responde(permiso, respuesta, cx);
         }
         self.siguiente_permiso(cx);
     }
@@ -254,6 +254,7 @@ mod pruebas {
 
     fn permiso(herramienta: &str, entrada: Value, delicado: bool) -> Permiso {
         Permiso {
+            paso: None,
             id: "p1".into(),
             herramienta: herramienta.into(),
             entrada,

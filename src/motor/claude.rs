@@ -331,6 +331,7 @@ impl Claude {
         }
         opciones.push(OpcionPermiso::nueva("no", "No", ClaseOpcion::Negar));
         Suceso::Permiso(Permiso {
+            paso: None,
             id: texto(linea, "request_id").into(),
             herramienta: nombre.into(),
             entrada,

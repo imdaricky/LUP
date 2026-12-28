@@ -59,6 +59,8 @@ pub struct Tocado {
     pub copia: Option<String>,
     /// Cómo lo dejó Claude la última vez, si se sabe entero, y cuándo.
     pub dejo: Option<String>,
+    /// Lo mismo, hasta el último byte. Lo que no es texto no se puede comparar de otra manera.
+    pub exacto: Option<Vec<u8>>,
     /// Lo último que hizo fue borrarlo.
     pub borro: bool,
     pub cuando: Option<u64>,
@@ -134,7 +136,7 @@ impl Tocados {
         };
         if self.de(&ruta).is_none() {
             let copia = copia["backupFileName"].as_str().map(Into::into);
-            self.0.push(Tocado { ruta, copia, dejo: None, borro: false, cuando: None, otra_mano: false });
+            self.0.push(Tocado { ruta, copia, dejo: None, exacto: None, borro: false, cuando: None, otra_mano: false });
         }
     }
 
@@ -288,6 +290,7 @@ mod pruebas {
             ruta: r"C:\obra\carta.md".into(),
             copia: Some("c@v1".into()),
             dejo: Some("UNO\nDOS\ntres\n".into()),
+            exacto: None,
             borro: false,
             cuando: segundos("2026-12-27T10:15:00.000Z"),
             otra_mano: true,

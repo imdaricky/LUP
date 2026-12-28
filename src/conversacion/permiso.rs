@@ -130,9 +130,9 @@ impl Conversacion {
         if let Some(de) = &permiso.de {
             permiso.avisos.insert(0, self.agentes.quien_lo_pide(de));
         }
-        match (sin_molestar(&self.hilo.modo, &permiso), &self.motor) {
-            (Some(respuesta), Some(motor)) => motor.dice(Orden::Responder { permiso, respuesta }),
-            _ => {
+        match sin_molestar(&self.hilo.modo, &permiso).filter(|_| self.motor.is_some()) {
+            Some(respuesta) => self.responde(permiso, respuesta, cx),
+            None => {
                 self.permisos.push_back(permiso);
                 self.prepara(cx);
                 self.pasa_a(Estado::Espera, cx);
@@ -140,12 +140,20 @@ impl Conversacion {
         }
     }
 
+    /// Le contesta. Antes se mira cómo están los archivos que quiere tocar: en cuanto le llegue el sí, los cambia.
+    pub(super) fn responde(&mut self, permiso: Permiso, respuesta: Respuesta, cx: &App) {
+        self.apunta_lo_que_se_le_deja(&permiso, &respuesta, cx);
+        if let Some(motor) = &self.motor {
+            motor.dice(Orden::Responder { permiso, respuesta });
+        }
+    }
+
     /// Al decir que no pregunte más, lo que ya estaba preguntando también se contesta.
     pub(super) fn contesta_lo_pendiente(&mut self, cx: &mut Context<Self>) {
         for permiso in std::mem::take(&mut self.permisos) {
-            match (sin_molestar(&self.hilo.modo, &permiso), &self.motor) {
-                (Some(respuesta), Some(motor)) => motor.dice(Orden::Responder { permiso, respuesta }),
-                _ => self.permisos.push_back(permiso),
+            match sin_molestar(&self.hilo.modo, &permiso).filter(|_| self.motor.is_some()) {
+                Some(respuesta) => self.responde(permiso, respuesta, cx),
+                None => self.permisos.push_back(permiso),
             }
         }
         self.siguiente_permiso(cx);
@@ -196,8 +204,8 @@ impl Conversacion {
         if self.permisos.front().is_none_or(|permiso| permiso.id != id) || !self.borrador.se_ha_visto() {
             return false;
         }
-        if let (Some(permiso), Some(motor)) = (self.permisos.pop_front(), &self.motor) {
-            motor.dice(Orden::Responder { permiso, respuesta });
+        if let Some(permiso) = self.permisos.pop_front() {
+            self.responde(permiso, respuesta, cx);
         }
         self.siguiente_permiso(cx);
         // El botón se va con su tarjeta. Si el teclado estaba en él, vuelve al cuadro para poder seguir escribiendo.
@@ -640,6 +648,7 @@ mod pruebas {
             OpcionPermiso::nueva("no", "No", ClaseOpcion::Negar),
         ];
         Permiso {
+            paso: None,
             id: "p1".into(),
             herramienta: herramienta.into(),
             entrada: json!({}),

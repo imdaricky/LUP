@@ -11,9 +11,9 @@ use crate::cambios::Turnos;
 use crate::charla::Pieza;
 use crate::guardado;
 use crate::ias::Habla;
-use crate::motor::Suceso;
+use crate::motor::{ClaseOpcion, ClasePermiso, Permiso, Respuesta, Suceso};
 use crate::repo::en_bruto;
-use crate::volver::diario::Diario;
+use crate::volver::diario::{Diario, Mirados};
 
 /// Cómo estaba un archivo en el retrato. Nada, si ahí no está: puede ser que git no lo siga, y no que no estuviera.
 fn del_retrato(raiz: &Path, foto: &str, ruta: &Path) -> Option<Vec<u8>> {
@@ -24,9 +24,19 @@ fn del_retrato(raiz: &Path, foto: &str, ruta: &Path) -> Option<Vec<u8>> {
     let en_git = format!("{foto}:{suya}");
     let guardado = en_bruto(raiz, &["cat-file", "blob", &en_git], b"").ok()?;
     let en_el_disco = en_bruto(raiz, &["cat-file", "--filters", &en_git], b"").ok()?;
-    // Con «autocrlf», al sacarlo git le pone los finales de línea de Windows, los tuviera o no. Lo que ocupaba lo aclara.
-    let igual_que_en_git = guardado != en_el_disco && ocupaba(raiz, suya) == Some(guardado.len());
-    Some(if igual_que_en_git { guardado } else { en_el_disco })
+    if guardado == en_el_disco {
+        return Some(guardado);
+    }
+    // Con «autocrlf», al sacarlo git le pone los finales de línea de Windows, los tuviera o no. Lo aclara lo que ocupaba la
+    // última vez que se guardó. Si ni así se sabe, no se devuelve de cualquier manera.
+    let ocupaba = ocupaba(raiz, suya)?;
+    let en_el_indice = format!(":{suya}");
+    let largo = |como| en_bruto(raiz, &["cat-file", como, &en_el_indice], b"").ok().map(|bytes| bytes.len());
+    match () {
+        _ if largo("blob") == Some(ocupaba) => Some(guardado),
+        _ if largo("--filters") == Some(ocupaba) => Some(en_el_disco),
+        _ => None,
+    }
 }
 
 /// Lo que ocupaba en el disco la última vez que git lo miró y estaba como en su índice.
@@ -114,6 +124,35 @@ impl Conversacion {
         }
     }
 
+    pub(in crate::conversacion) fn apunta_lo_que_se_le_deja(&mut self, permiso: &Permiso, respuesta: &Respuesta, cx: &App) {
+        let Some(paso) = permiso.paso.clone().filter(|_| self.lleva_diario() && permiso.clase == ClasePermiso::Accion) else { return };
+        let elegida = |id: &String| permiso.opciones.iter().find(|opcion| opcion.id == *id).map(|opcion| opcion.clase);
+        let deja = match respuesta {
+            Respuesta::Opcion(id) => matches!(elegida(id), Some(ClaseOpcion::Permitir | ClaseOpcion::PermitirSiempre)),
+            _ => false,
+        };
+        if !deja {
+            return self.apuntador(cx).haz(move |diario| diario.negado(&paso));
+        }
+        // Aquí mismo, y no aparte: tiene que ser antes de que le llegue el sí.
+        let carpeta = self.hilo.proyecto.clone();
+        let mirados = Mirados::de(&permiso.entrada, &carpeta);
+        let (nombre, entrada) = (permiso.herramienta.clone(), permiso.entrada.clone());
+        self.apuntador(cx).haz(move |diario| {
+            // Puede que solo lo haya dicho al pedir permiso.
+            diario.va_a(&paso, &nombre, &entrada, &carpeta);
+            diario.permitido(&paso, mirados);
+        });
+    }
+
+    /// Al pararla, lo que estaba esperando permiso se queda sin él.
+    pub(in crate::conversacion) fn apunta_que_no_se_le_deja(&mut self, cx: &App) {
+        if self.lleva_diario() {
+            let pasos: Vec<String> = self.permisos.iter().filter_map(|permiso| permiso.paso.clone()).collect();
+            self.apuntador(cx).haz(move |diario| pasos.iter().for_each(|paso| diario.negado(paso)));
+        }
+    }
+
     /// Trabaja ahora en otra carpeta: lo apuntado es de la de antes.
     pub(in crate::conversacion) fn olvida_lo_apuntado(&mut self, cx: &App) {
         if self.lleva_diario() {
@@ -156,7 +195,12 @@ mod pruebas {
         let hay = [("de linux.sh", "uno\ndos\n"), ("de windows.txt", "uno\r\ndos\r\n")];
         hay.iter().for_each(|(nombre, dice)| pon(&base, nombre, dice));
         guarda_todo(&base, "base");
+        // Uno, con algo que la persona aún no ha guardado en git. Y otro que git no conoce: de ese no se sabe.
+        let hay = [("de linux.sh", "uno\ndos\ntres\n"), hay[1]];
+        pon(&base, hay[0].0, hay[0].1);
+        pon(&base, "nuevo.sh", "uno\n");
         let foto = retrata(&base).unwrap().guardado;
+        assert_eq!(del_retrato(&base, &foto, &base.join("nuevo.sh")), None);
         for (nombre, era) in hay {
             pon(&base, nombre, "de la IA\n");
             let sale = del_retrato(&base, &foto, &base.join(nombre)).map(|bytes| String::from_utf8(bytes).unwrap());

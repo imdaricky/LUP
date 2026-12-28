@@ -347,6 +347,7 @@ impl Codex {
             entrada["razon"] = json!(razon);
         }
         Some(Permiso {
+            paso: datos["itemId"].as_str().map(Into::into),
             id: linea["id"].to_string(),
             herramienta: herramienta.into(),
             entrada,

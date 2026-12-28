@@ -387,6 +387,7 @@ impl Acp {
         rutas.extend(entrada["archivos"].as_array().into_iter().flatten().map(|a| texto(a, "ruta")));
         let fuera = rutas.iter().any(|ruta| !ruta.is_empty() && cae_fuera(ruta, &self.carpeta));
         let permiso = Suceso::Permiso(Permiso {
+            paso: Some(texto(llamada, "toolCallId").to_string()).filter(|paso| !paso.is_empty()),
             id: linea["id"].to_string(),
             herramienta,
             de: None,
@@ -596,6 +597,19 @@ fn pon(entrada: &mut Value, clave: &str, otros: &[&str], si_no: &str) {
     entrada[clave] = valor.unwrap_or_else(|| json!(si_no));
 }
 
+/// Los archivos que cambia de sitio un «patch» de OpenCode, que solo lo dice ahí.
+fn los_que_mueve(parche: &str) -> Value {
+    let (mut de, mut movidos) = (None, vec![]);
+    for linea in parche.lines() {
+        if let Some(ruta) = linea.strip_prefix("*** Update File: ") {
+            de = Some(ruta.trim());
+        } else if let (Some(a), Some(de)) = (linea.strip_prefix("*** Move to: "), de) {
+            movidos.push(json!({"de": de, "a": a.trim()}));
+        }
+    }
+    json!(movidos)
+}
+
 /// Pasa sus herramientas a los nombres que ya sabe contar `herramienta.rs`, sin perder nada de lo
 /// que trae: lo que aquí no se entienda, la tarjeta del permiso lo enseña tal cual.
 fn traduce(llamada: &Value) -> (String, Value) {
@@ -614,6 +628,7 @@ fn traduce(llamada: &Value) -> (String, Value) {
         // Al mover un archivo, el cambio solo dice el sitio nuevo: el de antes está aquí.
         if sitios.len() > archivos.len() {
             entrada["sitios"] = json!(sitios);
+            entrada["movidos"] = los_que_mueve(texto(&llamada["rawInput"], "patchText"));
         }
         return ("Edit".into(), entrada);
     }
@@ -1056,13 +1071,14 @@ mod pruebas {
         // Como lo cuenta OpenCode 2.6.7 con su «patch».
         let sitios = json!([{"path":"C:\\x\\a.md"},{"path":"C:\\x\\b.md"}]);
         let (s, _) = acp.oye(&novedad(json!({"sessionUpdate":"tool_call_update","toolCallId":"c1","status":"in_progress","kind":"edit",
-            "title":"patch","locations":sitios,"rawInput":{"patchText":"*** Begin Patch"}})));
+            "title":"patch","locations":sitios,"rawInput":{"patchText":"*** Begin Patch\n*** Update File: a.md\n*** Move to: b.md\n@@\n-1\n+2\n*** End Patch"}})));
         let Suceso::Herramienta { entrada, .. } = &s[0] else { panic!("{s:?}") };
         assert_eq!(entrada["sitios"], json!(["C:\\x\\a.md", "C:\\x\\b.md"]));
         let (s, _) = acp.oye(&novedad(json!({"sessionUpdate":"tool_call_update","toolCallId":"c1","status":"completed","locations":sitios,
             "content":[{"type":"diff","path":"C:\\x\\b.md","oldText":"1","newText":"2"}]})));
         let Suceso::Herramienta { entrada, .. } = &s[0] else { panic!("{s:?}") };
         assert_eq!((entrada["archivos"][0]["ruta"].as_str(), entrada["sitios"][0].as_str()), (Some("C:\\x\\b.md"), Some("C:\\x\\a.md")));
+        assert_eq!(entrada["movidos"], json!([{"de": "a.md", "a": "b.md"}]));
         // Con un solo archivo no hace falta decirlo.
         let (s, _) = acp.oye(&novedad(json!({"sessionUpdate":"tool_call","toolCallId":"c2","kind":"edit","title":"edit","status":"pending",
             "locations":[{"path":"C:\\x\\a.md"}]})));

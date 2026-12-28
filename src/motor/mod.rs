@@ -289,6 +289,8 @@ pub struct Limite {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Permiso {
     pub id: String,
+    /// El paso para el que lo pide, con el nombre con el que lo ha anunciado.
+    pub paso: Option<String>,
     pub herramienta: String,
     /// Lo que quiere hacer, tal cual: es lo que se enseña.
     pub entrada: Value,

@@ -220,6 +220,7 @@ mod pruebas {
     fn vista(nombre: &str, entrada: Value, avisos: &[&str]) -> Vista {
         let casa = Path::new(r"C:\casa");
         let permiso = Permiso {
+            paso: None,
             id: "1".into(),
             herramienta: nombre.into(),
             opciones: vec![],

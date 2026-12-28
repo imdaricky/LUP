@@ -170,7 +170,8 @@ fn los_que_ha_cambiado(piezas: &[Pieza], proyecto: &Path) -> Vec<PathBuf> {
         _ => None,
     });
     let edita = suyos.filter(|paso| describe(&paso.nombre, &paso.entrada).clase == Clase::Edicion);
-    edita.flat_map(|paso| los_que_nombra(&paso.entrada, proyecto)).collect()
+    // Alguna dice un título donde va el archivo: eso no está en el disco.
+    edita.flat_map(|paso| los_que_nombra(&paso.entrada, proyecto)).filter(|ruta| ruta.is_file()).collect()
 }
 
 /// En cuál de sus conversaciones está ese mensaje, las que hay antes de esa, y lo que apuntó Claude de él.
@@ -280,7 +281,9 @@ mod pruebas {
 
     #[test]
     fn lo_que_no_se_pudo_apuntar_se_dice() {
-        let proyecto = Path::new("C:\\pan que no está");
+        let casa = crate::volver::antes::pruebas::Casa::nueva("plan");
+        let proyecto = casa.sitio();
+        ["a.md", "no quiso.md"].iter().for_each(|nombre| std::fs::write(proyecto.join(nombre), "x").unwrap());
         let paso = |ruta: &str, error| {
             Pieza::Paso(crate::charla::Paso {
                 id: ruta.into(),
@@ -290,7 +293,7 @@ mod pruebas {
                 ayudante: vec![],
             })
         };
-        let piezas = [paso("a.md", false), paso("no quiso.md", true)];
+        let piezas = [paso("a.md", false), paso("no quiso.md", true), paso("Edita a.md", false)];
         let con = |punto| plan().con_lo_apuntado(punto, Path::new("no está"), &piezas, proyecto);
         let sin_nada = con(None);
         assert!(sin_nada.archivos.is_empty() || sin_nada.quien.is_some());

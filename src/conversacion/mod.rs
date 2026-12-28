@@ -868,6 +868,7 @@ impl Conversacion {
         }
         let abierta = motor.abierta();
         motor.dice(Orden::Interrumpir);
+        self.apunta_que_no_se_le_deja(cx);
         if !abierta {
             // Aún no atiende, y puede que no llegue a hacerlo nunca: se suelta y el turno se acaba aquí.
             self.suelta_el_motor();
