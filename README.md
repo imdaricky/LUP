@@ -47,7 +47,7 @@ Lup está hecho en Rust. Hace falta Windows 11, [Rust](https://rustup.rs) y las 
 ./compilar.sh test    # las pruebas
 ```
 
-Cómo está hecho, en [LEEME.md](LEEME.md). Para aportar, haz una copia del repositorio (*fork*), cambia lo que quieras y abre un *pull request*. Lo que aportes va bajo la misma licencia.
+Cómo está hecho, en [LEEME.md](LEEME.md), y qué cambia en cada versión, en [CAMBIOS.md](CAMBIOS.md). Para aportar, haz una copia del repositorio (*fork*), cambia lo que quieras y abre un *pull request*. Lo que aportes va bajo la misma licencia.
 
 ## Licencia
 [Apache-2.0](LICENSE). Quedan fuera los [efectos adaptados de React Bits](src/efectos/LICENCIA-REACT-BITS.md), el nombre y el lobo: ver [NOTICE](NOTICE).

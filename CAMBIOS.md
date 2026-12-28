@@ -1,0 +1,33 @@
+# Qué cambia en cada versión
+
+La última va arriba. El número es el de `Cargo.toml`, y tiene tres partes:
+
+- **La primera** será 1 cuando Lup se dé por hecho. Hasta entonces, 0.
+- **La del medio** sube cuando hay algo nuevo o algo pasa a funcionar de otra manera: de 0.1.0 a 0.2.0.
+- **La última** sube cuando solo se arreglan fallos: de 0.2.0 a 0.2.1.
+
+Al cambiarlo se toca en `Cargo.toml`, en `Cargo.lock` y en `recursos/lup.rc`.
+
+## 0.2.0
+
+**Primero el modelo.** Antes se elegía un programa y luego su modelo. Ahora se elige el modelo, y Lup sabe con qué programa va.
+
+### Nuevo
+- Una sola lista con los modelos de todas tus IA, juntos por quién los hace. Los que corren en tu ordenador van aparte.
+- De cada modelo se dice por dónde va y cómo se paga: «Tu cuenta», «Gratis», «Por uso» o «Puede cobrar».
+- Se busca por el modelo, por la marca o por el programa.
+- «Comparar con otro» añade un modelo más, y cada uno trabaja en su hilo. Por ahora, uno por programa.
+- «Ver los modelos de…» pregunta a una IA en la que no se sabe si has entrado. Sola no se abre.
+
+### Cambia
+- El botón del principio dice el modelo, y si se paga por uso, también. Eso se ve además al mandar los comentarios a un chat nuevo y al empezar uno desde el móvil.
+- Si cambias de IA después de pedirle al lobo que ordene lo escrito, se queda el texto que propone y no el modelo, que era para la otra.
+
+### Arreglado
+- Claude con tu plan vuelve a salir como «Tu cuenta». Con Claude 2.1.358 había dejado de decirse.
+- De un modelo que aún no se ha abierto ya no se dice cuánto piensa: antes se ponía lo de otro.
+- Mientras van llegando modelos a la lista, `Intro` elige el que se ve marcado, y no el que haya ocupado su sitio.
+
+## 0.1.0
+
+La primera con el código publicado, el 27 de diciembre de 2026. Lo que hacía ya está en `LEEME.md`: hilos con siete IA, copias del proyecto, repaso de cambios, vuelta atrás, claves propias, el móvil, el editor y el terminal.
