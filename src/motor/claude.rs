@@ -723,7 +723,8 @@ fn cobra(cuenta: &Value) -> Option<bool> {
     if con_clave || en_una_nube {
         return Some(true);
     }
-    (!matches!(con_que, "" | "none")).then_some(false)
+    let con_el_plan = !matches!(con_que, "" | "none") || !texto(cuenta, "subscriptionType").is_empty();
+    con_el_plan.then_some(false)
 }
 
 fn capacidades(respuesta: &Value) -> Capacidades {
@@ -928,6 +929,10 @@ mod pruebas {
         assert_eq!(cobra(&json!({"tokenSource": "ANTHROPIC_AUTH_TOKEN", "apiKeySource": "none", "apiProvider": "firstParty"})), Some(true));
         assert_eq!(cobra(&json!({"tokenSource": "none", "apiKeySource": "apiKeyHelper"})), Some(true));
         assert_eq!(cobra(&json!({"apiProvider": "bedrock"})), Some(true));
+        // La 2.1.358, con el plan, ya solo dice cuál es; con una clave no lo nombra, aunque se haya entrado.
+        assert_eq!(cobra(&json!({"subscriptionType": "Claude Max", "apiProvider": "firstParty"})), Some(false));
+        assert_eq!(cobra(&json!({"tokenSource": "claude.ai", "apiKeySource": "ANTHROPIC_API_KEY", "apiProvider": "firstParty"})), Some(true));
+        assert_eq!(cobra(&json!({"tokenSource": "ANTHROPIC_AUTH_TOKEN", "apiProvider": "firstParty"})), Some(true));
         // Sin haber entrado, o si no lo dice, no se sabe.
         for no_se_sabe in [json!({"tokenSource": "none", "apiProvider": "firstParty"}), Value::Null] {
             assert_eq!(cobra(&no_se_sabe), None);

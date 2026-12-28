@@ -76,8 +76,10 @@ apuntaLoQueVe('claude')
 // Con qué paga, como lo cuenta el de verdad al saludar. Con CLAUDE_CON_AJUSTES, lleva una clave en los suyos.
 const { ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, CLAUDE_CON_AJUSTES } = process.env
 const con_clave = ANTHROPIC_AUTH_TOKEN || ANTHROPIC_API_KEY
-const account = { apiProvider: 'firstParty', tokenSource: ANTHROPIC_AUTH_TOKEN ? 'ANTHROPIC_AUTH_TOKEN' : !con_clave && cuentas && existsSync(dentro) ? 'claude.ai' : 'none',
-  apiKeySource: CLAUDE_CON_AJUSTES ? 'apiKeyHelper' : ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : 'none' }
+const con_el_plan = !con_clave && !CLAUDE_CON_AJUSTES && cuentas && existsSync(dentro)
+const account = { apiProvider: 'firstParty', ...con_el_plan ? { subscriptionType: 'Claude Max' } : {
+  tokenSource: ANTHROPIC_AUTH_TOKEN ? 'ANTHROPIC_AUTH_TOKEN' : 'none',
+  apiKeySource: CLAUDE_CON_AJUSTES ? 'apiKeyHelper' : ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : 'none' } }
 const pedido = process.argv.includes('--model') && process.argv[process.argv.indexOf('--model') + 1]
 
 const suceso = event => manda({ type: 'stream_event', parent_tool_use_id: null, event })
