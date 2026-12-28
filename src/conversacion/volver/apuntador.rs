@@ -1,14 +1,40 @@
 //! Quien va apuntando cómo estaban los archivos mientras la IA trabaja. Lee y escribe en el disco, así que va aparte y de
 //! una cosa en una, en el orden en que pasan.
 
+use std::path::Path;
+
 use gpui_kit::App;
 use smol::channel::Sender;
 
 use super::super::Conversacion;
+use crate::cambios::Turnos;
+use crate::charla::Pieza;
 use crate::guardado;
 use crate::ias::Habla;
 use crate::motor::Suceso;
+use crate::repo::en_bruto;
 use crate::volver::diario::Diario;
+
+/// Cómo estaba un archivo en el retrato. Nada, si ahí no está: puede ser que git no lo siga, y no que no estuviera.
+fn del_retrato(raiz: &Path, foto: &str, ruta: &Path) -> Option<Vec<u8>> {
+    let entera = |ruta: &Path| ruta.to_string_lossy().replace('\\', "/");
+    let (raiz_entera, ruta) = (format!("{}/", entera(raiz).trim_end_matches('/')), entera(ruta));
+    let dentro = ruta.get(..raiz_entera.len()).filter(|suya| suya.to_lowercase() == raiz_entera.to_lowercase());
+    let suya = dentro.map(|_| &ruta[raiz_entera.len()..])?;
+    let en_git = format!("{foto}:{suya}");
+    let guardado = en_bruto(raiz, &["cat-file", "blob", &en_git], b"").ok()?;
+    let en_el_disco = en_bruto(raiz, &["cat-file", "--filters", &en_git], b"").ok()?;
+    // Con «autocrlf», al sacarlo git le pone los finales de línea de Windows, los tuviera o no. Lo que ocupaba lo aclara.
+    let igual_que_en_git = guardado != en_el_disco && ocupaba(raiz, suya) == Some(guardado.len());
+    Some(if igual_que_en_git { guardado } else { en_el_disco })
+}
+
+/// Lo que ocupaba en el disco la última vez que git lo miró y estaba como en su índice.
+fn ocupaba(raiz: &Path, ruta: &str) -> Option<usize> {
+    let dicho = en_bruto(raiz, &["--literal-pathspecs", "ls-files", "--debug", "--", ruta], b"").ok()?;
+    let dicho = String::from_utf8_lossy(&dicho).into_owned();
+    dicho.lines().find_map(|linea| linea.trim().strip_prefix("size: ")?.split_whitespace().next()?.parse().ok())
+}
 
 type Encargo = Box<dyn FnOnce(&mut Diario) + Send>;
 
@@ -66,11 +92,24 @@ impl Conversacion {
                 let (id, nombre, entrada, carpeta) = (id.clone(), nombre.clone(), entrada.clone(), self.hilo.proyecto.clone());
                 self.apuntador(cx).haz(move |diario| diario.va_a(&id, &nombre, &entrada, &carpeta));
             }
-            Suceso::Resultado { id, error, .. } => {
-                let (id, error) = (id.clone(), *error);
-                self.apuntador(cx).haz(move |diario| diario.hecho(&id, error));
+            Suceso::Resultado { id, texto, error } => {
+                let (id, texto, error) = (id.clone(), texto.clone(), *error);
+                self.apuntador(cx).haz(move |diario| diario.hecho(&id, error, &texto));
             }
-            Suceso::FinTurno { .. } | Suceso::Cerrado(_) => self.apuntador(cx).haz(|diario| diario.acaba()),
+            Suceso::FinTurno { .. } | Suceso::Cerrado(_) => {
+                let ultimo = self.charla.piezas.iter().rev().find_map(|pieza| match pieza {
+                    Pieza::Persona { numero, .. } => numero.clone(),
+                    _ => None,
+                });
+                // El de este turno: al empezar otro ya sería el suyo.
+                let retrato = Turnos::del(self.hilo.id, cx).and_then(|turno| Some((turno.raiz.clone()?, turno.foto()?.to_string())));
+                self.apuntador(cx).haz(move |diario| {
+                    diario.acaba();
+                    if let (Some(numero), Some((raiz, foto))) = (ultimo, retrato) {
+                        diario.con_el_retrato(&numero, |ruta| del_retrato(&raiz, &foto, ruta));
+                    }
+                });
+            }
             _ => {}
         }
     }
@@ -79,6 +118,49 @@ impl Conversacion {
     pub(in crate::conversacion) fn olvida_lo_apuntado(&mut self, cx: &App) {
         if self.lleva_diario() {
             self.apuntador(cx).haz(|diario| diario.olvida());
+        }
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::del_retrato;
+    use crate::copias::retrata;
+    use crate::repo::en_bruto;
+    use crate::repo::pruebas::{guarda_todo, pon, repo_de_usar_y_tirar};
+
+    #[test]
+    fn del_retrato_sale_como_estaba_al_mandar_el_mensaje() {
+        let base = repo_de_usar_y_tirar("del-retrato");
+        pon(&base, ".gitignore", "secreto.txt\n");
+        pon(&base, "sub/ñu.txt", "guardado\n");
+        guarda_todo(&base, "base");
+        pon(&base, "sub/ñu.txt", "a mano\r\n");
+        pon(&base, "suelto.txt", "sin guardar\n");
+        pon(&base, "secreto.txt", "x\n");
+        let foto = retrata(&base).unwrap().guardado;
+        pon(&base, "sub/ñu.txt", "de la IA\n");
+        let era = |ruta: &str| del_retrato(&base, &foto, &base.join(ruta)).map(|bytes| String::from_utf8(bytes).unwrap());
+        assert_eq!(era("sub\\ñu.txt").as_deref(), Some("a mano\r\n"));
+        assert_eq!(era("suelto.txt").as_deref(), Some("sin guardar\n"));
+        // Uno que git no sigue no está en el retrato, y eso no quiere decir que no estuviera.
+        assert_eq!([era("secreto.txt"), era("no está.txt")], [None, None]);
+        assert_eq!(del_retrato(&base, &foto, &base.with_file_name("fuera.txt")), None);
+    }
+
+    /// Con «autocrlf», que en Windows viene puesto, git guarda todos los archivos con los mismos finales de línea.
+    #[test]
+    fn vuelve_con_los_finales_de_linea_que_tenia() {
+        let base = repo_de_usar_y_tirar("del-retrato-finales");
+        en_bruto(&base, &["config", "core.autocrlf", "true"], b"").unwrap();
+        let hay = [("de linux.sh", "uno\ndos\n"), ("de windows.txt", "uno\r\ndos\r\n")];
+        hay.iter().for_each(|(nombre, dice)| pon(&base, nombre, dice));
+        guarda_todo(&base, "base");
+        let foto = retrata(&base).unwrap().guardado;
+        for (nombre, era) in hay {
+            pon(&base, nombre, "de la IA\n");
+            let sale = del_retrato(&base, &foto, &base.join(nombre)).map(|bytes| String::from_utf8(bytes).unwrap());
+            assert_eq!(sale.as_deref(), Some(era), "{nombre}");
         }
     }
 }

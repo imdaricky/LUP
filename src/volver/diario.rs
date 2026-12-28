@@ -4,7 +4,10 @@
 //! Lo cuenta ella con cada cambio, y se comprueba con el disco. Si un cambio no empieza donde acabó el anterior, entre
 //! medias lo ha tocado otro. Lo que no cuadra no se adivina: ese archivo no vuelve, y se dice.
 //!
-//! OpenCode 2.6.7 manda con cada cambio el archivo entero, antes y después. Otras mandan solo el trozo, y Codex, un parche.
+//! OpenCode 2.6.7 manda casi siempre el archivo entero, antes y después; al escribir uno entero no manda nada, ni en el
+//! primero de dos cambios seguidos. Otras mandan solo el trozo, y Codex, un parche. Entre que dice lo que va a hacer y lo
+//! hace pasan de dos a cinco milésimas: con mirar el disco entonces no basta. Por eso se vuelve a mirar, con cada mensaje,
+//! todo lo que el hilo ya ha leído o tocado.
 
 use std::collections::HashMap;
 use std::fs;
@@ -49,9 +52,28 @@ struct Apunte {
     otra_mano: bool,
     /// Lo tocó otro entre el mensaje anterior y este.
     salto: bool,
-    /// Lo que dijo del primer cambio, si entonces no se pudo comprobar. El siguiente puede aclararlo.
+    /// Los últimos cambios, si aún no se han podido comprobar.
     #[serde(skip)]
-    duda: Option<(String, String)>,
+    cadena: Option<Cadena>,
+}
+
+/// Unos cambios seguidos de los que solo se sabe qué trozo cambia cada uno. Valen si encajan de punta a punta: desde cómo
+/// estaba el archivo hasta cómo está al final, o hasta donde empieza un cambio que sí se sabe entero.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Cadena {
+    /// Cómo lo había dejado ella en este mismo mensaje, si ya lo había tocado.
+    desde: Option<Estado>,
+    /// Y si no, cómo podía estar.
+    quizas: Vec<Estado>,
+    trozos: Vec<Trozo>,
+}
+
+/// Quita un texto y pone otro, una vez o en todos los sitios.
+#[derive(Debug, Clone, PartialEq)]
+struct Trozo {
+    antes: String,
+    ahora: String,
+    todos: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -81,7 +103,12 @@ pub struct Diario {
     carpeta: PathBuf,
     turnos: Vec<Turno>,
     pendientes: HashMap<String, Pendiente>,
+    /// Cómo estaba lo último que se supo de cada archivo que ha leído o tocado. Con cada mensaje se mira otra vez.
+    sabidos: Vec<(PathBuf, Estado)>,
 }
+
+/// Cuántos se vuelven a mirar con cada mensaje: los últimos.
+const SABIDOS: usize = 200;
 
 impl Diario {
     /// El de ese hilo, con lo que ya tuviera. Quita los que nadie toca desde hace un mes.
@@ -101,7 +128,7 @@ impl Diario {
             Lectura::Bien(turnos) => turnos,
             _ => vec![],
         };
-        Self { carpeta, turnos, pendientes: HashMap::new() }
+        Self { carpeta, turnos, pendientes: HashMap::new(), sabidos: vec![] }
     }
 
     /// Donde están guardadas las copias que nombra `punto`.
@@ -115,6 +142,14 @@ impl Diario {
             return;
         }
         self.acaba();
+        let tocados = self.turnos.iter().rev().flat_map(|turno| &turno.archivos).map(|uno| uno.ruta.clone());
+        let mut rutas: Vec<PathBuf> = vec![];
+        for ruta in self.sabidos.drain(..).rev().map(|(ruta, _)| ruta).chain(tocados) {
+            if rutas.len() < SABIDOS && !rutas.iter().any(|otra| mismo(otra, &ruta)) {
+                rutas.push(ruta);
+            }
+        }
+        self.sabidos = rutas.into_iter().rev().map(|ruta| (ruta.clone(), Estado::de(&ruta))).collect();
         self.turnos.push(Turno { numero: Some(numero.into()), ..Turno::default() });
         self.limpia();
         self.apunta();
@@ -128,7 +163,14 @@ impl Diario {
             vistos: vec![],
         });
         (suyo.nombre, suyo.entrada) = (nombre.into(), entrada.clone());
-        if describe(nombre, entrada).clase == Clase::Edicion {
+        let clase = describe(nombre, entrada).clase;
+        if clase == Clase::Lectura {
+            for ruta in los_que_nombra(entrada, carpeta) {
+                if let como @ Estado::Asi(_) = Estado::de(&ruta) {
+                    self.se_sabe(&ruta, como);
+                }
+            }
+        } else if clase == Clase::Edicion {
             for ruta in los_que_nombra(entrada, carpeta) {
                 if !suyo.vistos.iter().any(|(otra, _)| mismo(otra, &ruta)) {
                     let como = Estado::de(&ruta);
@@ -138,25 +180,35 @@ impl Diario {
         }
     }
 
-    /// Ha acabado con eso, bien o mal.
-    pub fn hecho(&mut self, id: &str, error: bool) {
+    /// Ha acabado con eso, bien o mal, y lo que ha dicho al acabar.
+    pub fn hecho(&mut self, id: &str, error: bool, dicho: &str) {
         let Some(suyo) = self.pendientes.remove(id) else { return };
-        self.cierra(suyo, !error);
+        self.cierra(suyo, (!error).then_some(dicho));
         self.apunta();
+    }
+
+    fn se_sabe(&mut self, ruta: &Path, como: Estado) {
+        self.sabidos.retain(|(otra, _)| !mismo(otra, ruta));
+        self.sabidos.push((ruta.into(), como));
+    }
+
+    fn sabido(&self, ruta: &Path) -> Estado {
+        self.sabidos.iter().find(|(otra, _)| mismo(otra, ruta)).map_or(Estado::NoSeSabe, |(_, como)| como.clone())
     }
 
     /// Ya no va a contar nada más. Lo que se quedó a medias puede haber cambiado algo.
     pub fn acaba(&mut self) {
-        if self.pendientes.is_empty() {
-            return;
-        }
         let mut quedan: Vec<_> = std::mem::take(&mut self.pendientes).into_iter().collect();
         quedan.sort_by(|uno, otro| uno.0.cmp(&otro.0));
-        quedan.into_iter().for_each(|(_, suyo)| self.cierra(suyo, false));
-        self.apunta();
+        let habia = !quedan.is_empty();
+        quedan.into_iter().for_each(|(_, suyo)| self.cierra(suyo, None));
+        if self.comprueba_lo_que_queda() || habia {
+            self.apunta();
+        }
     }
 
-    fn cierra(&mut self, suyo: Pendiente, bien: bool) {
+    /// `dicho` es lo que ha contestado su herramienta. Nada, si no ha acabado bien.
+    fn cierra(&mut self, suyo: Pendiente, dicho: Option<&str>) {
         let Pendiente { nombre, entrada, vistos } = suyo;
         if describe(&nombre, &entrada).clase != Clase::Edicion {
             if let Some(turno) = self.turnos.last_mut() {
@@ -164,82 +216,153 @@ impl Diario {
             }
             return;
         }
-        let cuenta: Vec<Contado> = if bien { contados(&entrada, &vistos) } else { vec![] };
+        let cuenta: Vec<Contado> = dicho.map(|dicho| contados(&entrada, &vistos, dicho)).unwrap_or_default();
         let mut quedan: Vec<(PathBuf, Estado)> =
             vistos.iter().filter(|(ruta, _)| !cuenta.iter().any(|uno| mismo(&uno.ruta, ruta))).cloned().collect();
         // Uno que ya no está, junto a otro del que sí cuenta el cambio: lo ha movido, y lo que cuenta es de los dos.
+        let falta_otro = quedan.iter().any(|(ruta, _)| Estado::de(ruta) == Estado::NoEsta);
         let movido = match (&cuenta[..], &quedan[..]) {
-            ([uno], [(de, visto)]) if *visto == Estado::NoEsta && uno.antes.is_some() && Estado::de(de) == Estado::NoEsta => {
-                quedan.pop().map(|(de, _)| de)
-            }
+            ([uno], [(_, Estado::NoEsta)]) if falta_otro && uno.dice_como_estaba() => quedan.pop().map(|(de, _)| de),
             _ => None,
         };
-        // Lo mismo, si llegó a verse antes de que lo moviera.
-        let falta_otro = quedan.iter().any(|(ruta, _)| Estado::de(ruta) == Estado::NoEsta);
         for uno in cuenta {
             let hay = Estado::de(&uno.ruta);
-            let previo = self.como_lo_dejo(&uno.ruta);
             let visto = vistos.iter().find(|(ruta, _)| mismo(ruta, &uno.ruta)).map_or(Estado::NoSeSabe, |(_, como)| como.clone());
-            let (habia, dejo, duda) = deduce(&uno, &visto, &hay, previo.as_ref(), movido.is_some() || falta_otro);
-            if let Some(de) = &movido {
-                self.toca(de.clone(), habia, Estado::NoEsta, None);
-                self.toca(uno.ruta, Estado::NoEsta, dejo, None);
-            } else {
-                self.toca(uno.ruta, habia, dejo, duda);
+            match deduce(&uno.como, &visto, &hay, &self.sabido(&uno.ruta), falta_otro) {
+                Deducido::Cierto(habia, dejo) => {
+                    if let Some(de) = &movido {
+                        self.toca(de.clone(), habia, Estado::NoEsta);
+                        self.toca(uno.ruta, Estado::NoEsta, dejo);
+                    } else {
+                        self.toca(uno.ruta, habia, dejo);
+                    }
+                }
+                Deducido::Solo(trozo) => self.encadena(uno.ruta, trozo, visto, hay),
             }
         }
         for (ruta, visto) in quedan {
             let hay = Estado::de(&ruta);
             if !visto.a_medias_de(&hay) {
-                self.toca(ruta, visto, hay, None);
-            } else if bien || visto != hay {
+                self.toca(ruta, visto, hay);
+            } else if dicho.is_some() || visto != hay {
                 // O no lo ha cambiado, o cuando se miró ya lo había hecho, o estaba en ello.
-                self.toca(ruta, Estado::NoSeSabe, hay, None);
+                self.toca(ruta, Estado::NoSeSabe, hay);
             }
         }
     }
 
-    /// Consta que ha cambiado ese archivo.
-    fn toca(&mut self, ruta: PathBuf, habia: Estado, dejo: Estado, duda: Option<(String, String)>) {
-        let previo = self.como_lo_dejo(&ruta);
-        let sigue = previo.as_ref().is_none_or(|previo| previo.igual(&habia));
-        let Some(ix) = self.turnos.len().checked_sub(1) else { return };
+    /// Dónde está lo apuntado de ese archivo en este mensaje.
+    fn en_este(&self, ruta: &Path) -> Option<usize> {
+        self.turnos.last()?.archivos.iter().position(|uno| mismo(&uno.ruta, ruta))
+    }
+
+    fn este(&mut self, ix: usize) -> Option<&mut Apunte> {
+        self.turnos.last_mut()?.archivos.get_mut(ix)
+    }
+
+    /// Consta que ha cambiado ese archivo, y cómo estaba justo antes.
+    fn toca(&mut self, ruta: PathBuf, habia: Estado, dejo: Estado) {
+        self.se_sabe(&ruta, dejo.clone());
         let queda = self.guarda(&dejo);
-        let suyo = self.turnos[ix].archivos.iter().position(|uno| mismo(&uno.ruta, &ruta));
-        let Some(suyo) = suyo else {
+        let Some(ix) = self.en_este(&ruta) else {
+            let salto = self.como_lo_dejo(&ruta).is_some_and(|previo| !previo.igual(&habia));
             let habia = self.guarda(&habia);
-            let apunte = Apunte { ruta, habia, dejo: queda, cuando: ahora(), otra_mano: false, salto: !sigue, duda };
-            return self.turnos[ix].archivos.push(apunte);
+            let apunte = Apunte { ruta, habia, dejo: queda, cuando: ahora(), otra_mano: false, salto, cadena: None };
+            return self.turnos.last_mut().into_iter().for_each(|turno| turno.archivos.push(apunte.clone()));
         };
-        let apunte = &mut self.turnos[ix].archivos[suyo];
-        (apunte.dejo, apunte.cuando) = (queda, ahora());
-        // Lo que no se pudo comprobar del primero lo aclara este, si empieza donde aquel decía que acababa.
-        match apunte.duda.take() {
-            Some((antes, ahora)) if habia.dice(&ahora) => {
-                let habia = Estado::Asi(antes.into_bytes());
-                let aclarado = self.guarda(&habia);
-                self.turnos[ix].archivos[suyo].habia = aclarado;
+        // Lo que quedaba por comprobar acaba donde empieza este.
+        let sigue = self.comprueba(ix, &habia) || self.como_lo_dejo(&ruta).is_some_and(|previo| previo.igual(&habia));
+        if let Some(apunte) = self.este(ix) {
+            (apunte.dejo, apunte.cuando) = (queda, ahora());
+            apunte.otra_mano |= !sigue;
+        }
+    }
+
+    /// Consta que ha cambiado ese trozo, pero no cómo estaba el archivo.
+    fn encadena(&mut self, ruta: PathBuf, trozo: Trozo, visto: Estado, hay: Estado) {
+        let quizas = vec![self.sabido(&ruta), visto];
+        let queda = self.guarda(&hay);
+        let ix = self.en_este(&ruta);
+        let desde = ix.and_then(|_| self.como_lo_dejo(&ruta));
+        match ix.and_then(|ix| self.este(ix)) {
+            Some(apunte) => {
+                (apunte.dejo, apunte.cuando) = (queda, ahora());
+                let cadena = apunte.cadena.get_or_insert_with(|| Cadena { desde, ..Cadena::default() });
+                cadena.trozos.push(trozo);
             }
-            Some((antes, ahora)) if duda.is_some() => {
-                // Este tampoco se sabe. Si va detrás del otro, juntos son uno solo.
-                let encaja = duda.as_ref().is_some_and(|(empieza, _)| *empieza == ahora);
-                let acaba = duda.map(|(_, acaba)| acaba).unwrap_or_default();
-                let apunte = &mut self.turnos[ix].archivos[suyo];
-                (apunte.duda, apunte.otra_mano) = (encaja.then_some((antes, acaba)), apunte.otra_mano || !encaja);
+            None => {
+                let cadena = Some(Cadena { desde: None, quizas, trozos: vec![trozo] });
+                let habia = Guardado::NoSeSabe;
+                let apunte = Apunte { ruta, habia, dejo: queda, cuando: ahora(), otra_mano: false, salto: false, cadena };
+                self.turnos.last_mut().into_iter().for_each(|turno| turno.archivos.push(apunte.clone()));
             }
-            _ => self.turnos[ix].archivos[suyo].otra_mano |= !sigue,
+        }
+    }
+
+    /// Los cambios sin comprobar de ese archivo tienen que acabar así. Devuelve si había y encajan.
+    fn comprueba(&mut self, ix: usize, acaban: &Estado) -> bool {
+        let Some(apunte) = self.este(ix) else { return false };
+        let Some(cadena) = apunte.cadena.take() else { return false };
+        let ruta = apunte.ruta.clone();
+        if let Some(desde) = &cadena.desde {
+            let encajan = cadena.hace(desde).is_some_and(|sale| sale.igual(acaban))
+                || cadena.deshace(acaban).is_some_and(|sale| sale.igual(desde));
+            self.este(ix).into_iter().for_each(|apunte| apunte.otra_mano |= !encajan);
+            return encajan;
+        }
+        let vale = |como: &&Estado| cadena.hace(como).is_some_and(|sale| sale.igual(acaban));
+        let Some(habia) = cadena.quizas.iter().find(vale).cloned().or_else(|| cadena.deshace(acaban)) else { return false };
+        let anterior = self.turnos.iter().rev().skip(1).flat_map(|turno| &turno.archivos).find(|uno| mismo(&uno.ruta, &ruta));
+        let salto = anterior.is_some_and(|uno| !self.abre_guardado(&uno.dejo).igual(&habia));
+        let guardado = self.guarda(&habia);
+        self.este(ix).into_iter().for_each(|apunte| (apunte.habia, apunte.salto) = (guardado.clone(), salto));
+        true
+    }
+
+    /// Lo que siga sin comprobar tiene que acabar como están ahora los archivos. Devuelve si había algo.
+    fn comprueba_lo_que_queda(&mut self) -> bool {
+        let quedan = self.turnos.last().into_iter().flat_map(|turno| turno.archivos.iter().enumerate());
+        let quedan: Vec<(usize, Guardado)> =
+            quedan.filter(|(_, uno)| uno.cadena.is_some()).map(|(ix, uno)| (ix, uno.dejo.clone())).collect();
+        for (ix, dejo) in &quedan {
+            let acaban = self.abre_guardado(dejo);
+            self.comprueba(*ix, &acaban);
+        }
+        !quedan.is_empty()
+    }
+
+    /// Los de ese mensaje que aún no se sabe cómo estaban, buscados en el retrato que se hizo al mandarlo.
+    pub fn con_el_retrato(&mut self, numero: &str, busca: impl Fn(&Path) -> Option<Vec<u8>>) {
+        let Some(turno) = self.turnos.iter().position(|turno| turno.numero.as_deref() == Some(numero)) else { return };
+        let faltan = self.turnos[turno].archivos.iter().enumerate();
+        let faltan: Vec<(usize, PathBuf)> =
+            faltan.filter(|(_, uno)| uno.habia == Guardado::NoSeSabe).map(|(ix, uno)| (ix, uno.ruta.clone())).collect();
+        let mut hay = false;
+        for (ix, ruta) in faltan {
+            let Some(habia) = busca(&ruta).map(Estado::Asi) else { continue };
+            let anterior = self.turnos[..turno].iter().rev().flat_map(|turno| &turno.archivos).find(|uno| mismo(&uno.ruta, &ruta));
+            let salto = anterior.is_some_and(|uno| !self.abre_guardado(&uno.dejo).igual(&habia));
+            let guardado = self.guarda(&habia);
+            let apunte = &mut self.turnos[turno].archivos[ix];
+            (apunte.habia, apunte.salto, hay) = (guardado, salto, true);
+        }
+        if hay {
+            self.apunta();
         }
     }
 
     /// Cómo quedó la última vez que consta. Nada, si nunca lo ha tocado.
     fn como_lo_dejo(&self, ruta: &Path) -> Option<Estado> {
         let apuntes = self.turnos.iter().rev().flat_map(|turno| &turno.archivos);
-        let dejo = &apuntes.into_iter().find(|uno| mismo(&uno.ruta, ruta))?.dejo;
-        Some(match dejo {
+        Some(self.abre_guardado(&apuntes.into_iter().find(|uno| mismo(&uno.ruta, ruta))?.dejo))
+    }
+
+    fn abre_guardado(&self, guardado: &Guardado) -> Estado {
+        match guardado {
             Guardado::NoSeSabe => Estado::NoSeSabe,
             Guardado::NoEstaba => Estado::NoEsta,
             Guardado::En(nombre) => fs::read(self.carpeta.join(nombre)).map_or(Estado::NoSeSabe, Estado::Asi),
-        })
+        }
     }
 
     fn guarda(&self, como: &Estado) -> Guardado {
@@ -283,7 +406,7 @@ impl Diario {
             cuando: ahora(),
             otra_mano: false,
             salto: false,
-            duda: None,
+            cadena: None,
         });
         let turno = Turno { archivos: apuntes.collect(), ..Turno::default() };
         self.turnos.push(turno);
@@ -300,12 +423,15 @@ impl Diario {
 
     /// El hilo trabaja ahora en otra carpeta: lo apuntado era de la otra, y ahí ya no hay que tocar nada.
     pub fn olvida(&mut self) {
-        (self.turnos, self.pendientes) = (vec![], HashMap::new());
+        (self.turnos, self.pendientes, self.sabidos) = (vec![], HashMap::new(), vec![]);
         self.apunta();
     }
 
     /// Todo lo que consta desde ese mensaje. Nada, si de él no hay nada apuntado.
-    pub fn punto(&self, numero: &str) -> Option<Punto> {
+    pub fn punto(&mut self, numero: &str) -> Option<Punto> {
+        if self.comprueba_lo_que_queda() {
+            self.apunta();
+        }
         let desde = self.turnos.iter().position(|turno| turno.numero.as_deref() == Some(numero))?;
         let mut punto = Punto::default();
         // Los que no se sabe cómo estaban van también aquí, para no volver a mirarlos en los mensajes siguientes.
@@ -385,36 +511,96 @@ fn dice(bytes: &[u8], texto: &str) -> bool {
     std::str::from_utf8(bytes).is_ok_and(|suyo| sin_vuelta(suyo) == sin_vuelta(texto))
 }
 
-/// Un cambio, como lo cuenta ella: el archivo entero o solo el trozo, antes y después.
-struct Contado {
-    ruta: PathBuf,
-    /// Sin nada, es que no estaba.
-    antes: Option<String>,
-    ahora: Option<String>,
+impl Cadena {
+    fn hace(&self, desde: &Estado) -> Option<Estado> {
+        self.trozos.iter().try_fold(desde.clone(), |como, trozo| trozo.hace(&como))
+    }
+
+    fn deshace(&self, acaban: &Estado) -> Option<Estado> {
+        self.trozos.iter().rev().try_fold(acaban.clone(), |como, trozo| trozo.deshace(&como))
+    }
 }
 
-fn contados(entrada: &Value, vistos: &[(PathBuf, Estado)]) -> Vec<Contado> {
-    let de_la_lista = entrada["archivos"].as_array().into_iter().flatten();
+impl Trozo {
+    /// Con los finales de línea del archivo: ella puede decirlos de la otra clase.
+    fn como_en(&self, hay: &str) -> (String, String) {
+        let a_su_manera = |dicho: &str| {
+            if hay.contains("\r\n") && !dicho.contains('\r') && !hay.contains(dicho) { dicho.replace('\n', "\r\n") } else { dicho.into() }
+        };
+        (a_su_manera(&self.antes), a_su_manera(&self.ahora))
+    }
+
+    /// Cómo queda el archivo con este cambio. Nada, si ahí no se puede hacer.
+    fn hace(&self, como: &Estado) -> Option<Estado> {
+        let hay = como.texto()?;
+        let (antes, ahora) = self.como_en(&hay);
+        if antes.is_empty() || !hay.contains(&antes) {
+            return None;
+        }
+        let queda = if self.todos { hay.replace(&antes, &ahora) } else { hay.replacen(&antes, &ahora, 1) };
+        Some(Estado::Asi(queda.into_bytes()))
+    }
+
+    /// Cómo estaba sin él. Solo si lo que puso sale una vez: si no, no se sabe dónde fue.
+    fn deshace(&self, como: &Estado) -> Option<Estado> {
+        let hay = como.texto()?;
+        let (antes, ahora) = self.como_en(&hay);
+        let se_sabe = !ahora.is_empty() && hay.matches(&ahora).count() == 1 && !antes.contains('\u{fffd}');
+        se_sabe.then(|| Estado::Asi(hay.replacen(&ahora, &antes, 1).into_bytes()))
+    }
+}
+
+/// Un cambio, como lo cuenta ella.
+struct Contado {
+    ruta: PathBuf,
+    como: Dicho,
+}
+
+enum Dicho {
+    /// Todo el archivo, antes y después; o solo el trozo, que no lo dice. Sin lo de antes, es que no estaba.
+    Entero { antes: Option<String>, ahora: String },
+    Trozo(Trozo),
+    /// Lo escribe entero. De cómo estaba, como mucho, dice que no estaba.
+    Escribe { ahora: String, no_estaba: bool },
+}
+
+impl Contado {
+    fn dice_como_estaba(&self) -> bool {
+        matches!(self.como, Dicho::Entero { antes: Some(_), .. })
+    }
+}
+
+fn contados(entrada: &Value, vistos: &[(PathBuf, Estado)], dicho: &str) -> Vec<Contado> {
+    let suelto = |de: &Value, clave: &str| de[clave].as_str().map(String::from);
+    let Some(archivos) = entrada["archivos"].as_array() else {
+        // No ha contado cómo queda. Se sabe lo que iba a hacer.
+        let como = match (suelto(entrada, "old_string"), suelto(entrada, "new_string"), suelto(entrada, "content")) {
+            (Some(antes), Some(ahora), _) => Dicho::Trozo(Trozo { antes, ahora, todos: entrada["replace_all"] == true }),
+            // Así lo dice OpenCode. Si estaba, dice «Wrote file».
+            (_, _, Some(ahora)) => Dicho::Escribe { ahora, no_estaba: dicho.starts_with("Created file") },
+            _ => return vec![],
+        };
+        return vistos.first().map(|(ruta, _)| Contado { ruta: ruta.clone(), como }).into_iter().collect();
+    };
     // De los que no cuenta nada, o no cuadra, sale de lo que se vio.
-    let suyos = de_la_lista.filter_map(|archivo| {
+    let suyos = archivos.iter().filter_map(|archivo| {
         let dicha = Path::new(Some(texto(archivo, "a")).filter(|a| !a.is_empty()).unwrap_or(texto(archivo, "ruta")));
         // Con la ruta entera, que ya se hizo al mirarlo.
         let ruta = vistos.iter().map(|(ruta, _)| ruta).find(|ruta| mismo(ruta, dicha) || ruta.ends_with(dicha))?;
-        let suelto = |clave: &str| archivo[clave].as_str().map(String::from);
-        let (antes, ahora) = match (suelto("ahora"), suelto("parche")) {
-            (Some(ahora), _) => (suelto("antes"), Some(ahora)),
+        let (antes, ahora) = match (suelto(archivo, "ahora"), suelto(archivo, "parche")) {
+            (Some(ahora), _) => (suelto(archivo, "antes"), ahora),
             // Codex: el texto de los nuevos y de los que borra, y un parche de los que cambia.
             (None, Some(parche)) => match texto(archivo, "clase") {
-                "nuevo" => (None, Some(parche)),
-                "borra" => (Some(parche), Some(String::new())),
+                "nuevo" => (None, parche),
+                "borra" => (Some(parche), String::new()),
                 _ => {
                     let hay = Estado::de(ruta).texto()?;
-                    (Some(deshaz_el_parche(&parche, &hay)?), Some(hay))
+                    (Some(deshaz_el_parche(&parche, &hay)?), hay)
                 }
             },
             _ => return None,
         };
-        Some(Contado { ruta: ruta.clone(), antes, ahora })
+        Some(Contado { ruta: ruta.clone(), como: Dicho::Entero { antes, ahora } })
     });
     suyos.collect()
 }
@@ -429,46 +615,61 @@ pub fn los_que_nombra(entrada: &Value, carpeta: &Path) -> Vec<PathBuf> {
     todos.map(|ruta| carpeta.join(ruta)).collect()
 }
 
-/// Cómo estaba y cómo lo ha dejado. Si no cuadra con el disco, no se sabe, y queda lo que dijo por si se aclara luego.
-fn deduce(uno: &Contado, visto: &Estado, hay: &Estado, previo: Option<&Estado>, movido: bool) -> (Estado, Estado, Option<(String, String)>) {
-    let ahora = uno.ahora.as_deref().unwrap_or_default();
-    let Some(antes) = uno.antes.as_deref() else {
-        // Dice que es nuevo. Si se vio que ya estaba, y no era ya lo suyo, vuelve a lo que se vio.
-        let habia = match visto {
-            Estado::Asi(_) if !visto.a_medias_de(hay) && !visto.dice(ahora) => visto.clone(),
-            _ => Estado::NoEsta,
-        };
-        return (habia, hay.clone(), None);
-    };
-    // Si dice cómo estaba, es que estaba: no se vio porque lo estaba cambiando por otro, o porque lo ha traído de otro sitio.
-    if *visto == Estado::NoEsta && *hay != Estado::NoEsta && (movido || antes.is_empty()) {
-        return (Estado::NoEsta, hay.clone(), None);
+enum Deducido {
+    /// Cómo estaba y cómo lo ha dejado. Puede que lo primero no se sepa.
+    Cierto(Estado, Estado),
+    /// Solo se sabe el trozo que cambia.
+    Solo(Trozo),
+}
+
+/// Con lo que cuenta, lo que se vio al anunciarlo, lo que hay al acabar y lo último que se sabía de ese archivo.
+fn deduce(dicho: &Dicho, visto: &Estado, hay: &Estado, sabido: &Estado, falta_otro: bool) -> Deducido {
+    use Deducido::{Cierto, Solo};
+    // Si se vio antes de que lo tocara, así estaba.
+    let a_tiempo = |ahora: &str| matches!(visto, Estado::Asi(_)) && !visto.a_medias_de(hay) && !visto.dice(ahora);
+    let queda = |ahora: &str| if hay.dice(ahora) { hay.clone() } else { con_lo_suyo(ahora, hay) };
+    match dicho {
+        // Dice que es nuevo. Si se vio que ya estaba, vuelve a lo que se vio.
+        Dicho::Entero { antes: None, ahora } => Cierto(if a_tiempo(ahora) { visto.clone() } else { Estado::NoEsta }, hay.clone()),
+        Dicho::Entero { antes: Some(antes), ahora } => {
+            // Si dice cómo estaba, es que estaba: no se vio porque lo estaba cambiando por otro, o porque lo ha traído de
+            // otro sitio.
+            if *visto == Estado::NoEsta && *hay != Estado::NoEsta && (falta_otro || antes.is_empty()) {
+                return Cierto(Estado::NoEsta, hay.clone());
+            }
+            let borrado = *hay == Estado::NoEsta && ahora.is_empty();
+            if borrado || hay.dice(ahora) || visto.dice(antes) || sabido.dice(antes) {
+                // Lo que se vio lleva hasta el último byte. Si no se llegó a ver, se rehace con lo que cuenta.
+                let de_verdad = [visto, sabido].into_iter().find(|como| como.dice(antes)).cloned();
+                return Cierto(de_verdad.unwrap_or_else(|| con_lo_suyo(antes, hay)), if borrado { Estado::NoEsta } else { queda(ahora) });
+            }
+            deduce(&Dicho::Trozo(Trozo { antes: antes.clone(), ahora: ahora.clone(), todos: false }), visto, hay, sabido, falta_otro)
+        }
+        Dicho::Trozo(trozo) => match trozo.hace(visto) {
+            // Si lo nuevo lleva dentro lo viejo, lo que se vio puede ser ya lo suyo.
+            Some(sale) if a_tiempo("") && !(trozo.ahora.contains(&trozo.antes) && visto.lleva(&trozo.ahora)) => {
+                Cierto(visto.clone(), if sale.igual(hay) { hay.clone() } else { sale })
+            }
+            _ => Solo(trozo.clone()),
+        },
+        Dicho::Escribe { ahora, no_estaba } => {
+            let habia = if a_tiempo(ahora) {
+                visto.clone()
+            } else if *no_estaba || *visto == Estado::NoEsta {
+                Estado::NoEsta
+            } else {
+                sabido.clone()
+            };
+            Cierto(habia, queda(ahora))
+        }
     }
-    let borrado = *hay == Estado::NoEsta && ahora.is_empty();
-    let entero = borrado || hay.dice(ahora) || visto.dice(antes) || previo.is_some_and(|previo| previo.dice(antes));
-    if entero {
-        let dejo = if borrado || hay.dice(ahora) { hay.clone() } else { con_lo_suyo(ahora, hay) };
-        // Lo que se vio lleva hasta el último byte. Si no se llegó a ver, se rehace con lo que cuenta.
-        let de_verdad = [Some(visto), previo].into_iter().flatten().find(|como| como.dice(antes));
-        return (de_verdad.cloned().unwrap_or_else(|| con_lo_suyo(antes, hay)), dejo, None);
-    }
-    let duda = Some((antes.to_string(), ahora.to_string()));
-    let Some(queda) = hay.texto() else { return (Estado::NoSeSabe, hay.clone(), duda) };
-    // Solo cuenta el trozo.
-    if let Some(habia) = visto.texto()
-        && !antes.is_empty()
-        && habia.contains(antes)
-        && [habia.replacen(antes, ahora, 1), habia.replace(antes, ahora)].contains(&queda)
-    {
-        return (visto.clone(), hay.clone(), None);
-    }
-    if !ahora.is_empty() && queda.matches(ahora).count() == 1 && !antes.contains('\u{fffd}') {
-        return (Estado::Asi(queda.replacen(ahora, antes, 1).into_bytes()), hay.clone(), None);
-    }
-    (Estado::NoSeSabe, hay.clone(), duda)
 }
 
 impl Estado {
+    fn lleva(&self, dicho: &str) -> bool {
+        self.texto().is_some_and(|texto| sin_vuelta(&texto).contains(&sin_vuelta(dicho)))
+    }
+
     fn texto(&self) -> Option<String> {
         match self {
             Self::Asi(bytes) => String::from_utf8(bytes.clone()).ok(),
@@ -518,7 +719,7 @@ fn deshaz_el_parche(parche: &str, hay: &str) -> Option<String> {
     Some(lineas.concat())
 }
 
-struct Trozo {
+struct DeParche {
     /// En qué línea de lo de ahora empieza, contando desde cero.
     desde: usize,
     lineas: Vec<Linea>,
@@ -532,8 +733,8 @@ struct Linea {
 }
 
 /// Los trozos de un parche de los de siempre. Nada, si no tiene ninguno o sus números no salen.
-fn trozos_de(parche: &str) -> Option<Vec<Trozo>> {
-    let mut trozos: Vec<Trozo> = vec![];
+fn trozos_de(parche: &str) -> Option<Vec<DeParche>> {
+    let mut trozos: Vec<DeParche> = vec![];
     let (mut antes, mut ahora) = (0, 0);
     for linea in parche.split_terminator('\n') {
         if let Some(ultima) = trozos.last_mut().and_then(|trozo| trozo.lineas.last_mut()).filter(|_| linea.starts_with("\\ ")) {
@@ -547,7 +748,7 @@ fn trozos_de(parche: &str) -> Option<Vec<Trozo>> {
                 (antes, ahora) = (de_antes, de_ahora);
                 // Sin ninguna línea, dice la que va delante.
                 let desde = if de_ahora == 0 { empieza } else { empieza.checked_sub(1)? };
-                trozos.push(Trozo { desde, lineas: vec![] });
+                trozos.push(DeParche { desde, lineas: vec![] });
             }
         } else {
             // Una vacía es de las que no cambian, sin su espacio delante.
@@ -631,7 +832,7 @@ mod pruebas {
             let clase = if antes.is_some() { "cambia" } else { "nuevo" };
             let suyo = json!({"ruta": self.ruta(nombre), "clase": clase, "antes": antes, "ahora": ahora, "parche": ahora});
             diario.va_a(id, "Edit", &json!({"file_path": self.ruta(nombre), "archivos": [suyo]}), &self.sitio());
-            diario.hecho(id, false);
+            diario.hecho(id, false, "");
         }
 
         /// Cómo estaba ese archivo en ese mensaje, según el diario: `None` si no vuelve.
@@ -783,7 +984,7 @@ mod pruebas {
             obra.pon(a, b"ALGO\n");
             let suyo = json!({"ruta": obra.ruta(a), "clase": "cambia", "antes": "algo\n", "ahora": "ALGO\n"});
             diario.va_a(id, "Edit", &json!({"file_path": obra.ruta(a), "archivos": [suyo], "sitios": sitios}), &obra.sitio());
-            diario.hecho(id, false);
+            diario.hecho(id, false, "");
         };
         mueve(&mut diario, "b", "movido.md", "sub/movido.md", true);
         mueve(&mut diario, "c", "tarde.md", "sub/tarde.md", false);
@@ -804,6 +1005,107 @@ mod pruebas {
         obra.cuenta(&mut diario, "a", "carta.md", None, "suyo\n");
         // Se vio cómo estaba: es a eso a lo que vuelve.
         assert_eq!(obra.era(&mut diario, "m1", "carta.md"), Some(Some(b"de la persona\n".to_vec())));
+    }
+
+    /// Lo que mandó OpenCode 2.6.7 de verdad, con un modelo de mentira. Lup casi siempre mira tarde.
+    #[test]
+    fn dos_cambios_en_un_paso_y_del_primero_no_cuenta_nada() {
+        let obra = Obra::nueva("dos-en-uno");
+        let edita = |diario: &mut Diario, id: &str, nombre: &str, antes: &str, ahora: &str| {
+            let suyo = json!({"file_path": obra.ruta(nombre), "old_string": antes, "new_string": ahora});
+            diario.va_a(id, "Edit", &suyo, &obra.sitio());
+        };
+        let habia = b"uno\r\ndos\ntres\r\n";
+        for (a_tiempo, nombre) in [(false, "tarde.md"), (true, "a tiempo.md")] {
+            let mut diario = obra.hilo(if a_tiempo { 1 } else { 2 });
+            diario.mensaje("m1");
+            obra.pon(nombre, if a_tiempo { habia } else { b"UNO\r\ndos\nTRES\r\n" });
+            edita(&mut diario, "a", nombre, "uno", "UNO");
+            edita(&mut diario, "b", nombre, "tres", "TRES");
+            obra.pon(nombre, b"UNO\r\ndos\nTRES\r\n");
+            diario.hecho("a", false, "");
+            obra.cuenta(&mut diario, "b", nombre, Some("UNO\r\ndos\ntres\r\n"), "UNO\r\ndos\nTRES\r\n");
+            assert_eq!(obra.era(&mut diario, "m1", nombre), Some(Some(habia.to_vec())), "{nombre}");
+            assert!(!obra.de_otro(&mut diario, "m1", nombre), "{nombre}");
+        }
+        // Y si no cuenta nada de ninguno.
+        let mut diario = obra.hilo(3);
+        diario.mensaje("m1");
+        obra.pon("callados.md", b"UNO\r\ndos\nTRES\r\n");
+        edita(&mut diario, "a", "callados.md", "uno", "UNO");
+        edita(&mut diario, "b", "callados.md", "tres", "TRES");
+        diario.hecho("a", false, "");
+        diario.hecho("b", false, "");
+        assert_eq!(obra.era(&mut diario, "m1", "callados.md"), Some(Some(habia.to_vec())));
+        assert!(!obra.de_otro(&mut diario, "m1", "callados.md"));
+    }
+
+    #[test]
+    fn al_escribir_uno_entero_se_sabe_como_estaba_por_lo_que_ya_se_sabia() {
+        let obra = Obra::nueva("escribe");
+        let mut diario = obra.hilo(1);
+        // Lo escribe antes de que Lup mire, y solo dice si estaba.
+        let escribe = |diario: &mut Diario, id: &str, nombre: &str, content: &str, dicho: &str| {
+            obra.pon(nombre, content.as_bytes());
+            diario.va_a(id, "Write", &json!({"file_path": obra.ruta(nombre), "content": content}), &obra.sitio());
+            diario.hecho(id, false, &format!("{dicho} file successfully: {nombre}"));
+        };
+        for nombre in ["leido.md", "sin leer.md"] {
+            obra.pon(nombre, b"\xffde antes");
+        }
+        diario.mensaje("m1");
+        escribe(&mut diario, "a", "nuevo.md", "hola\n", "Created");
+        diario.va_a("b", "Read", &json!({"file_path": obra.ruta("leido.md")}), &obra.sitio());
+        diario.hecho("b", false, "");
+        escribe(&mut diario, "c", "leido.md", "otro\n", "Wrote");
+        escribe(&mut diario, "d", "sin leer.md", "otro\n", "Wrote");
+        assert_eq!(obra.era(&mut diario, "m1", "nuevo.md"), Some(None));
+        assert_eq!(obra.era(&mut diario, "m1", "leido.md"), Some(Some(b"\xffde antes".to_vec())));
+        assert_eq!(diario.punto("m1").unwrap().hecho.archivos, [obra.ruta("sin leer.md")]);
+        // Lo que falta puede estar en el retrato de la carpeta. Lo que ya se sabe no se cambia.
+        diario.con_el_retrato("m1", |ruta| Some(format!("del retrato: {}", ruta.file_name()?.to_string_lossy()).into_bytes()));
+        assert_eq!(obra.era(&mut diario, "m1", "sin leer.md"), Some(Some(b"del retrato: sin leer.md".to_vec())));
+        assert_eq!(obra.era(&mut diario, "m1", "leido.md"), Some(Some(b"\xffde antes".to_vec())));
+        // La persona lo cambia a mano entre mensaje y mensaje, y la IA lo escribe entero encima, sin volver a leerlo.
+        obra.pon("leido.md", b"a mano\n");
+        diario.mensaje("m2");
+        escribe(&mut diario, "e", "leido.md", "suyo\n", "Wrote");
+        assert_eq!(obra.era(&mut diario, "m2", "leido.md"), Some(Some(b"a mano\n".to_vec())));
+        assert!(obra.de_otro(&mut diario, "m1", "leido.md") && !obra.de_otro(&mut diario, "m2", "leido.md"));
+    }
+
+    #[test]
+    fn lo_que_no_encaja_de_punta_a_punta_no_vale() {
+        let obra = Obra::nueva("no-encaja");
+        let mut diario = obra.hilo(1);
+        diario.mensaje("m1");
+        let edita = |diario: &mut Diario, id: &str, nombre: &str, antes: &str, ahora: &str| {
+            let suyo = json!({"file_path": obra.ruta(nombre), "old_string": antes, "new_string": ahora, "replace_all": true});
+            diario.va_a(id, "Edit", &suyo, &obra.sitio());
+            diario.hecho(id, false, "");
+        };
+        // Quita todos los «pan»: solo se sabe dónde estaban si se había leído.
+        for (id, nombre, leido) in [("a", "leido.md", true), ("b", "no leido.md", false)] {
+            obra.pon(nombre, b"pan sal pan");
+            if leido {
+                diario.va_a("lee", "Read", &json!({"file_path": obra.ruta(nombre)}), &obra.sitio());
+            }
+            obra.pon(nombre, b" sal ");
+            edita(&mut diario, id, nombre, "pan", "");
+        }
+        assert_eq!(obra.era(&mut diario, "m1", "leido.md"), Some(Some(b"pan sal pan".to_vec())));
+        assert_eq!(diario.punto("m1").unwrap().hecho.archivos, [obra.ruta("no leido.md")]);
+        // Otro lo toca entre dos cambios suyos: se sabe cómo estaba, y que no todo es suyo.
+        obra.pon("c.md", b"uno\n");
+        obra.cambia(&mut diario, "c", "c.md", "dos\n");
+        obra.pon("c.md", b"tres\ndel otro\n");
+        edita(&mut diario, "d", "c.md", "dos", "tres");
+        assert_eq!(obra.era(&mut diario, "m1", "c.md"), Some(Some(b"uno\n".to_vec())));
+        assert!(obra.de_otro(&mut diario, "m1", "c.md"));
+        // Lo nuevo lleva dentro lo viejo: que lo viejo esté no quiere decir que se mirara a tiempo.
+        obra.pon("d.md", b"pan y sal\n");
+        edita(&mut diario, "e", "d.md", "pan", "pan y sal");
+        assert_eq!(obra.era(&mut diario, "m1", "d.md"), Some(Some(b"pan\n".to_vec())));
     }
 
     #[test]
@@ -839,7 +1141,7 @@ mod pruebas {
             for _ in 0..2 {
                 diario.va_a(id, "Edit", &json!({"file_path": archivos[0]["ruta"], "archivos": archivos}), &obra.sitio());
             }
-            diario.hecho(id, false);
+            diario.hecho(id, false, "");
         };
         obra.pon("a.md", b"uno\r\nDOS\r\n");
         obra.pon("nuevo.md", b"hola\n");
@@ -885,7 +1187,7 @@ mod pruebas {
         assert_eq!(obra.era(&mut diario, "m1", "cambia.md"), Some(Some(b"cero\n".to_vec())));
         // Sin que cuente nada no hay con qué compararlo: volver ahí lo dejaría vacío.
         mira(&mut diario, "d", "callado.md", b"");
-        diario.hecho("d", false);
+        diario.hecho("d", false, "");
         assert_eq!(obra.era(&mut diario, "m1", "callado.md"), None);
         assert_eq!(diario.punto("m1").unwrap().hecho.archivos, [obra.ruta("callado.md")]);
         // Y si al mirar no estaba porque lo estaba cambiando por otro, tampoco se borra.
@@ -904,16 +1206,16 @@ mod pruebas {
         diario.mensaje("m1");
         diario.va_a("a", "Edit", &json!({"file_path": obra.ruta("visto.md")}), &obra.sitio());
         obra.pon("visto.md", b"dos");
-        diario.hecho("a", false);
+        diario.hecho("a", false, "");
         obra.pon("no visto.md", b"dos");
         diario.va_a("b", "Edit", &json!({"file_path": obra.ruta("no visto.md")}), &obra.sitio());
-        diario.hecho("b", false);
+        diario.hecho("b", false, "");
         assert_eq!(obra.era(&mut diario, "m1", "visto.md"), Some(Some(b"uno".to_vec())));
         assert_eq!(diario.punto("m1").unwrap().hecho.archivos, [obra.ruta("no visto.md")]);
         // Si ha fallado, o la persona ha dicho que no, y todo sigue igual, no ha tocado nada.
         obra.pon("igual.md", b"uno");
         diario.va_a("c", "Edit", &json!({"file_path": obra.ruta("igual.md")}), &obra.sitio());
-        diario.hecho("c", true);
+        diario.hecho("c", true, "");
         assert_eq!(diario.punto("m1").unwrap().hecho.archivos.len(), 1);
     }
 
@@ -949,7 +1251,7 @@ mod pruebas {
         ] {
             diario.va_a(id, nombre, &json!({}), &obra.sitio());
             diario.va_a(id, nombre, &entrada, &obra.sitio());
-            diario.hecho(id, false);
+            diario.hecho(id, false, "");
         }
         assert_eq!(diario.punto("m1").unwrap().hecho, Hecho {
             ordenes: vec!["npm i".into()],

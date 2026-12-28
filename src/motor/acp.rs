@@ -634,7 +634,13 @@ fn traduce(llamada: &Value) -> (String, Value) {
             if sitios.len() > 1 {
                 entrada["sitios"] = json!(sitios);
             }
-            "Edit"
+            // Con los nombres de siempre se ve qué va a cambiar antes de que cuente cómo ha quedado.
+            for (suyo, el_de_siempre) in [("oldString", "old_string"), ("newString", "new_string"), ("replaceAll", "replace_all")] {
+                if let Some(valor) = entrada.as_object_mut().and_then(|entrada| entrada.remove(suyo)) {
+                    entrada[el_de_siempre] = valor;
+                }
+            }
+            if entrada["content"].is_string() && entrada["old_string"].is_null() { "Write" } else { "Edit" }
         }
         "delete" if !sitios.is_empty() => {
             entrada["archivos"] = sitios.iter().map(|ruta| json!({"ruta": ruta, "clase": "borra"})).collect();
@@ -1025,6 +1031,22 @@ mod pruebas {
         let cambios = herramienta::cambios(&p.herramienta, &p.entrada);
         let visto: Vec<_> = cambios.iter().map(|c| (c.ruta.as_str(), c.como, c.cuenta())).collect();
         assert_eq!(visto, [("a.rs", Como::Cambia, (1, 1)), ("b.rs", Como::Nuevo, (2, 0))]);
+    }
+
+    /// Lo que mandó OpenCode 2.6.7 de verdad, con un modelo de mentira: al escribir uno entero no cuenta cómo queda.
+    #[test]
+    fn lo_que_va_a_escribir_se_ve_aunque_no_cuente_como_queda() {
+        let mut acp = lista();
+        let mut dice = |id: &str, titulo: &str, suyo: Value| {
+            let (s, _) = acp.oye(&json!({"method":"session/update","params":{"update":{"sessionUpdate":"tool_call_update","toolCallId":id,
+                "status":"in_progress","kind":"edit","title":titulo,"locations":[{"path":"C:\\x\\a.md"}],"rawInput":suyo}}}));
+            let Suceso::Herramienta { nombre, entrada, .. } = &s[0] else { panic!("{s:?}") };
+            let cambios = herramienta::cambios(nombre, entrada);
+            (nombre.clone(), cambios[0].ruta.clone(), cambios[0].cuenta())
+        };
+        let ruta = "C:\\x\\a.md";
+        assert_eq!(dice("c1", "write", json!({"path": ruta, "content": "uno\ndos\n"})), ("Write".into(), ruta.into(), (2, 0)));
+        assert_eq!(dice("c2", "edit", json!({"path": ruta, "oldString": "1", "newString": "2\n3"})), ("Edit".into(), ruta.into(), (2, 1)));
     }
 
     #[test]

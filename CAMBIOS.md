@@ -8,6 +8,24 @@ La última va arriba. El número es el de `Cargo.toml`, y tiene tres partes:
 
 Al cambiarlo se toca en `Cargo.toml`, en `Cargo.lock` y en `recursos/lup.rc`.
 
+## 0.3.0
+
+**Volver atrás, también con los archivos, con cualquier IA.** Antes «Volver aquí» solo los devolvía con Claude.
+
+### Nuevo
+- «Volver aquí» devuelve los archivos con OpenCode, Codex, Copilot, Grok, Gemini y Antigravity, uses git o no. Lup apunta cómo estaba cada archivo antes de que la IA lo tocara.
+- Si otro hilo, otro programa o tú habéis cambiado un archivo entre medias, se queda como está, y lo dice. Se puede pedir que vuelva también.
+- «No se deshace» dice de qué archivos no se sabe cómo estaban. Pasa si la IA escribe uno entero sin haberlo leído, y la carpeta no usa git.
+
+### Hay que saber
+- Lo que cambie una orden de consola no se deshace.
+- Menos Claude y Codex, estas IA no saben olvidar solo el final: empiezan otra conversación, y lo de antes se les pasa por escrito con tu siguiente mensaje.
+- Vale para los mensajes que mandes desde esta versión.
+- Las copias van en la carpeta de datos de Lup, en `puntos`, y se borran al mes de no usar ese hilo.
+
+### Cambia
+- De lo que escribe OpenCode se ven las líneas también cuando no cuenta cómo ha quedado el archivo.
+
 ## 0.2.0
 
 **Primero el modelo.** Antes se elegía un programa y luego su modelo. Ahora se elige el modelo, y Lup sabe con qué programa va.
