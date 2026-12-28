@@ -288,7 +288,8 @@ impl Taller {
             cuando: hilo.cuando,
         });
         let carpetas = self.memoria.proyectos.iter().map(|carpeta| Carpeta { id: sena_de(carpeta), nombre: nombre_de(carpeta) });
-        let ias = self.las_conectadas(cx).into_iter().map(|ia| Conectada { id: format!("{ia:?}"), nombre: ia.nombre().into() });
+        let nombre = |ia| self.con_quien(ia, self.memoria.proyecto.as_deref(), cx);
+        let ias = self.las_conectadas(cx).into_iter().map(|ia| Conectada { id: format!("{ia:?}"), nombre: nombre(ia) });
         Lista { hilos: hilos.collect(), carpetas: carpetas.collect(), ias: ias.collect() }
     }
 

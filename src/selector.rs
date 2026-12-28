@@ -217,10 +217,13 @@ fn por_cual_va(grupos: &[Grupo], en: Option<&Senas>, buscando: bool) -> Option<u
     en.map_or_else(|| Some(de_donde_sale(grupos, buscando)), |en| donde_esta(grupos, en))
 }
 
-/// El primero de lo que se busca, si es un modelo: se sigue yendo por él aunque luego llegue uno que case mejor. Lo que
-/// se ofrece cuando no hay ninguno, no: ahí sí se quiere el que llegue.
-fn el_primero(grupos: &[Grupo]) -> Option<Senas> {
-    con_sus_senas(grupos).next().map(|(senas, _)| senas).filter(|senas| matches!(senas, Senas::Modelo { .. }))
+/// En cuál se empieza, para seguir en él aunque luego lleguen otros por encima: el que se lleva o, buscando o añadiendo
+/// uno más, el primero. Si el que se lleva aún no ha llegado, en ninguno: cuando llegue, se va a él. Lo que se ofrece
+/// cuando no hay ningún modelo tampoco se queda: ahí sí se quiere el que llegue.
+fn el_de_salida(grupos: &[Grupo], buscando: bool, lleva_uno: bool) -> Option<Senas> {
+    let (senas, fila) = con_sus_senas(grupos).nth(de_donde_sale(grupos, buscando))?;
+    let ya_ha_llegado = buscando || !lleva_uno || fila.renglon.marcado == Some(true);
+    Some(senas).filter(|senas| ya_ha_llegado && matches!(senas, Senas::Modelo { .. }))
 }
 
 /// Lo que se ve con lo que se lleva escrito. `todos` enseña también los modelos de antes.
@@ -565,6 +568,9 @@ impl Selector {
         // se les puede preguntar.
         let ya_se_sabe_mas = |este: &mut Self, cx: &mut Context<Self>| {
             este.pide_lo_que_falta(cx);
+            if este.en.is_none() {
+                este.se_coloca(cx);
+            }
             cx.notify();
         };
         let mut oyen = vec![
@@ -580,7 +586,7 @@ impl Selector {
             }
             oyen.push(cx.subscribe(busca, |este, _, suceso: &InputEvent, cx| {
                 if let InputEvent::Change = suceso {
-                    este.en = el_primero(&este.grupos(cx)).filter(|_| este.buscando(cx));
+                    este.se_coloca(cx);
                     este.corre.scroll_to_item(0);
                     cx.notify();
                 }
@@ -609,8 +615,13 @@ impl Selector {
             _oyen: oyen,
         };
         este.pide_lo_que_falta(cx);
-        este.en = el_primero(&este.grupos(cx)).filter(|_| este.buscando(cx));
+        este.se_coloca(cx);
         este
+    }
+
+    fn se_coloca(&mut self, cx: &App) {
+        let lleva_uno = !matches!(self.para, Para::Todos { cambia: None, .. });
+        self.en = el_de_salida(&self.grupos(cx), self.buscando(cx), lleva_uno);
     }
 
     /// Los modelos, si aún no se saben.

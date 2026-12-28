@@ -239,7 +239,7 @@ mod pruebas {
     use crate::guardado::Gusto;
     use crate::motor::DeSiempre;
     use crate::selector::pruebas::se_ve;
-    use crate::selector::{Senas, con_sus_senas, el_primero, por_cual_va};
+    use crate::selector::{Senas, con_sus_senas, el_de_salida, por_cual_va};
 
     /// El nombre del renglón por el que se va.
     fn va_por(vistos: &[Grupo], en: &Senas, buscando: bool) -> Option<String> {
@@ -444,7 +444,7 @@ mod pruebas {
     fn buscando_se_queda_en_el_que_salio_primero_aunque_llegue_otro_que_case_mejor() {
         let mini = fuente(Ia::Codex, "", &[("gpt-6-flash-mini", "GPT 6 Flash Mini")]);
         let antes = cambiando(Ia::Claude, &[claude(), mini], "flash");
-        let elegido = el_primero(&antes).unwrap();
+        let elegido = el_de_salida(&antes, true, true).unwrap();
         let mini = fuente(Ia::Codex, "", &[("gpt-6-flash-mini", "GPT 6 Flash Mini")]);
         let grok = fuente(Ia::Grok, "", &[("flash", "Flash")]);
         let despues = cambiando(Ia::Claude, &[claude(), mini, grok], "flash");
@@ -452,7 +452,29 @@ mod pruebas {
         assert_eq!(va_por(&despues, &elegido, true).as_deref(), Some("GPT 6 Flash Mini"));
         // Lo que se ofrece cuando no hay ninguno no se queda: en cuanto llega uno, va delante.
         let nadie = [super::super::si_no_esta(false, vec![super::super::usar_tu_clave()], None)];
-        assert_eq!(el_primero(&nadie), None);
+        assert_eq!(el_de_salida(&nadie, true, true), None);
+    }
+
+    #[test]
+    fn sin_haberse_movido_intro_elige_el_que_se_veia_aunque_se_vaya_a_otro_sitio() {
+        let anadiendo = |fuentes: &[Fuente]| casas(fuentes, &mira(None, &[Ia::Claude], "", &HashSet::new()), paga);
+        let con_el_de_casa = || {
+            let mut suyo = opencode();
+            Arc::make_mut(&mut suyo.sabe).de_siempre = Some(DeSiempre { modelo: "ollama/qwen3".into(), esfuerzo: None });
+            suyo
+        };
+        let (antes, despues) = (anadiendo(&[fuente(Ia::OpenCode, "", &[])]), anadiendo(&[con_el_de_casa()]));
+        assert_eq!(se_ve(&antes), ["OpenCode: OpenCode, el de siempre"]);
+        assert_eq!(se_ve(&despues).last().unwrap(), "En tu ordenador: Qwen 3", "el suyo se ha ido al final");
+        let en = el_de_salida(&antes, false, false);
+        let va = por_cual_va(&despues, en.as_ref(), false).map(|en| con_sus_senas(&despues).nth(en).unwrap().1.renglon.nombre.to_string());
+        assert_eq!(va.as_deref(), Some("Qwen 3"));
+        // Cambiando uno se empieza en el que se lleva. Si aún no ha llegado, se espera, y al llegar se va a él.
+        let en_deepseek = || con(opencode(), "deepseek/deepseek-flash");
+        let ya = cambiando(Ia::OpenCode, &[claude(), en_deepseek()], "");
+        assert_eq!(va_por(&ya, &el_de_salida(&ya, false, true).unwrap(), false).as_deref(), Some("DeepSeek V4.1 Flash"));
+        let sin_llegar = cambiando(Ia::OpenCode, &[claude(), con(fuente(Ia::OpenCode, "", &[]), "deepseek/deepseek-flash")], "");
+        assert_eq!(el_de_salida(&sin_llegar, false, true), None);
     }
 
     #[test]

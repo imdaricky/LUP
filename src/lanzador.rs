@@ -37,7 +37,8 @@ use crate::selector::{AvisoSelector, Cual, Para, Percha, Selector, colgador};
 use crate::sugerencias::{Contexto, Elegido, Sugerencias, nombra, nombrado, pon_aparte};
 use crate::tema::ConTintes as _;
 use copias::AlEmpezar;
-use pago::{Relevo, en_macizo};
+use pago::en_macizo;
+pub use pago::cobro_de;
 
 /// Pone o quita la IA número tal de la fila, contando desde la izquierda.
 #[derive(Clone, PartialEq, Action)]
@@ -83,10 +84,6 @@ pub struct Lanzador {
     antes_del_lobo: Option<Gusto>,
     /// Lo que había elegido en cada una antes de pagar con una clave, que también vale para un hilo y no más.
     antes_de_la_clave: Vec<Gusto>,
-    /// Los programas que se han elegido en la lista desde el último hilo, y a cuál le han quitado el sitio.
-    relevos: Vec<Relevo>,
-    /// De quién era el sitio, si se han quitado todos.
-    hueco: Option<Ia>,
     /// La lista de uno de los botones, mientras está abierta.
     selector: Option<(Entity<Selector>, Subscription)>,
     /// Dónde está el cuadro de escribir: esa lista sale de su borde y no se pasa de sus lados, y según lo ancho que
@@ -203,8 +200,6 @@ impl Lanzador {
             preparador,
             antes_del_lobo: None,
             antes_de_la_clave: vec![],
-            relevos: vec![],
-            hueco: None,
         }
     }
 
@@ -384,10 +379,8 @@ impl Lanzador {
         if self.elegidas.contains(&ia) {
             self.elegidas.retain(|otra| *otra != ia);
             self.deja_de_ir(ia, cx);
-            self.apunta_que_se_quita(ia);
         } else {
             self.elegidas.push(ia);
-            self.hueco = None;
         }
         self.van_otras(cx);
         // Puede haberse ido el botón del que colgaba la lista.
@@ -404,7 +397,6 @@ impl Lanzador {
         for estaba in std::mem::replace(&mut self.elegidas, vec![ia]) {
             self.deja_de_ir(estaba, cx);
         }
-        (self.relevos, self.hueco) = (vec![], None);
         self.van_otras(cx);
         self.pide_listas(cx);
         cx.emit(AvisoLanzador::Gustos);
@@ -548,7 +540,6 @@ impl Lanzador {
             if let Some(sale) = cambia {
                 self.deja_de_ir(sale, cx);
             }
-            self.apunta_el_relevo(cambia, Gusto::de(gusto.ia, &self.gustos));
             pon_en_su_sitio(&mut self.elegidas, cambia, gusto.ia);
             self.van_otras(cx);
             self.pide_listas(cx);
@@ -597,7 +588,7 @@ impl Lanzador {
     fn uno(&self, n: usize, ia: Ia, varios: bool, cx: &mut Context<Self>) -> AnyElement {
         const ESQUINA: Pixels = px(7.);
         let (percha, sabe) = (self.percha(Some(ia), cx), self.sabe(ia, cx));
-        let (por_uso, cobro) = (self.por_uso(ia, cx), self.cobro(&Gusto::de(ia, &self.gustos), cx));
+        let (por_uso, cobro) = (self.por_uso(ia, cx), self.cobro(ia, cx));
         let puede = || (cobro == Cobro::PuedeCobrar).then(|| "Puede que se pague por uso: va con algo que se puso fuera de Lup".to_string());
         let uso = self.uso(ia);
         let letrero = self.letrero_de(ia, cx);

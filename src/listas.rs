@@ -229,7 +229,7 @@ struct Guardada {
 }
 
 /// Se sube cuando lo que guardó un Lup de antes ya no se entiende igual.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 impl Guardada {
     /// Con otros proveedores puestos puede empezar con otro modelo, y ese puede que cobre: hasta que lo diga, no se sabe.

@@ -1,5 +1,5 @@
-# Uno que se paga por uso, elegido entre los de todas las IA, vale para un hilo: el siguiente vuelve al de tu cuenta. Y de
-# una en la que no se sabe si se ha entrado, los modelos no se piden solos: se ofrece verlos.
+# El modelo que se elige se recuerda, y si se paga por uso el botón lo dice antes de mandar nada. Volver al de tu cuenta es
+# elegirlo. Y de una en la que no se sabe si se ha entrado, los modelos no se piden solos: se ofrece verlos.
 cuentas {"puestas":["claude","copilot","opencode"],"dentro":["claude"]}
 claude de mentira
 proveedores {"puestos":["openrouter","deepseek"]}
@@ -30,12 +30,15 @@ pausa 3000
 screenshot 05-en-el-hilo.png
 ha pedido
 key secondary-n
-hasta label:"Opus 5.6"
+hasta label:"gemini-3.5-flash"
 pausa 1200
-screenshot 06-el-siguiente-con-tu-cuenta.png
-# Y a OpenCode tampoco se le queda puesto: al volver a él, va con el suyo.
-key alt-3
-hasta label:"Big Pickle"
+screenshot 06-el-siguiente-con-el-mismo.png
+click label:"gemini-3.5-flash"
+pausa 700
+type opus
+pausa 500
+key enter
+hasta label:"Opus 5.6"
 pausa 600
-screenshot 07-opencode-con-el-suyo.png
+screenshot 07-otra-vez-con-tu-cuenta.png
 cierra

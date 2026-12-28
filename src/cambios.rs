@@ -101,6 +101,8 @@ pub struct Cambios {
     chats: Vec<Chat>,
     /// Con la que se abriría uno nuevo.
     nuevo: Ia,
+    /// Su nombre y, si se paga por uso, que se vea.
+    nuevo_dicho: String,
     mirado: Mirado,
     /// Lo que dice git, se mire lo que se mire.
     foto: Foto,
@@ -210,6 +212,7 @@ impl Cambios {
             iba: None,
             chats: vec![],
             nuevo: Ia::Claude,
+            nuevo_dicho: Ia::Claude.nombre().into(),
             mirado: Mirado::Mirando,
             foto: Foto::default(),
             comparada: None,
@@ -248,9 +251,9 @@ impl Cambios {
         este
     }
 
-    pub fn pon_chats(&mut self, chats: Vec<Chat>, nuevo: Ia, cx: &mut Context<Self>) {
-        if self.chats != chats || self.nuevo != nuevo {
-            (self.chats, self.nuevo) = (chats, nuevo);
+    pub fn pon_chats(&mut self, chats: Vec<Chat>, nuevo: Ia, dicho: String, cx: &mut Context<Self>) {
+        if self.chats != chats || self.nuevo != nuevo || self.nuevo_dicho != dicho {
+            (self.chats, self.nuevo, self.nuevo_dicho) = (chats, nuevo, dicho);
             self.elige_a_quien(cx);
             cx.notify();
         }

@@ -184,7 +184,7 @@ impl Cambios {
                     .max_h(px(190.))
                     .overflow_y_scroll()
                     .children(chats)
-                    .child(uno(0, None, "Un chat nuevo".into(), self.nuevo.nombre().into())),
+                    .child(uno(0, None, "Un chat nuevo".into(), self.nuevo_dicho.clone())),
             )
             .child(
                 div()

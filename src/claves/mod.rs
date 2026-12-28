@@ -106,9 +106,9 @@ impl Cobro {
         matches!(self, Self::PorUso | Self::PuedeCobrar)
     }
 
-    /// Si es seguro que no. De una que aún no lo ha dicho no se sabe ni una cosa ni la otra.
-    pub fn seguro_que_no(self) -> bool {
-        !self.puede_costar() && self != Self::NoSeSabe
+    /// «OpenCode · Por uso»: con quién se empieza donde no se ve el modelo. Que cobra se sabe antes de mandar nada.
+    pub fn con_quien(self, ia: Ia) -> String {
+        if self.puede_costar() { format!("{} · {}", ia.nombre(), self.dicho()) } else { ia.nombre().into() }
     }
 
     /// Lo que se lee a la derecha. De lo que corre en casa no hay nada que decir.
@@ -599,6 +599,15 @@ mod pruebas {
         assert_eq!(Claves::sin_lo_de_la_clave(None, dice.clone()), dice);
         let queda = Claves::sin_lo_de_la_clave(Some("openrouter"), dice);
         assert_eq!((queda.modelos.len(), queda.agentes.len(), queda.cobra), (0, 1, None));
+    }
+
+    #[test]
+    fn donde_no_se_ve_el_modelo_se_dice_si_se_paga_por_uso() {
+        assert_eq!(Cobro::PorUso.con_quien(Ia::OpenCode), "OpenCode · Por uso");
+        assert_eq!(Cobro::PuedeCobrar.con_quien(Ia::OpenCode), "OpenCode · Puede cobrar");
+        for cobro in [Cobro::Cuenta, Cobro::Gratis, Cobro::EnCasa, Cobro::NoSeSabe] {
+            assert_eq!(cobro.con_quien(Ia::Claude), "Claude");
+        }
     }
 
     #[test]

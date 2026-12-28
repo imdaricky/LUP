@@ -12,6 +12,7 @@ use crate::conversacion::Recado;
 use crate::copias::Copias;
 use crate::guardado::Gusto;
 use crate::ias::Ia;
+use crate::lanzador::cobro_de;
 
 impl Taller {
     /// Los chats de esa carpeta, el último con el que se ha hablado delante.
@@ -31,7 +32,13 @@ impl Taller {
     pub(super) fn dice_los_chats(&self, cambios: &Entity<Cambios>, cx: &mut Context<Self>) {
         let chats = self.chats_de(&cambios.read(cx).proyecto, cx);
         let nuevo = self.la_de_siempre();
-        cambios.update(cx, |cambios, cx| cambios.pon_chats(chats, nuevo, cx));
+        let dicho = self.con_quien(nuevo, Some(&cambios.read(cx).proyecto), cx);
+        cambios.update(cx, |cambios, cx| cambios.pon_chats(chats, nuevo, dicho, cx));
+    }
+
+    /// Con quién iría un chat nuevo de esa IA y, si se paga por uso, que se vea.
+    pub(super) fn con_quien(&self, ia: Ia, carpeta: Option<&Path>, cx: &App) -> String {
+        cobro_de(&Gusto::de(ia, &self.memoria.gustos), carpeta, cx).con_quien(ia)
     }
 
     /// Los comentarios van al chat elegido, o a uno nuevo. Si no salen, siguen donde estaban y se dice por qué.
