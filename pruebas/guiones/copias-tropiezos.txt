@@ -4,7 +4,12 @@ memoria {"mesa":[[1]],"tema":"Blanco"}
 key alt-home
 pausa 3000
 type cambia la carta y la web, y deja un nul
-click label:"Copilot"
+click label:"Comparar con otro"
+pausa 400
+type copilot
+pausa 300
+key enter
+pausa 300
 pausa 700
 screenshot 1-con-dos.png
 click label:"Empezar con 2"

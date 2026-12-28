@@ -55,10 +55,10 @@ apunta(quien)
 // OpenCode da los modelos de los proveedores de los que encuentra la clave, y los suyos.
 const DE_CADA_UNO = { OPENROUTER_API_KEY: ['openrouter', 'OpenRouter', ['anthropic/claude-sonnet-5.6', 'openai/gpt-6.3-astra', 'z-ai/glm-5.4', 'google/gemini-3.5-flash']],
   DEEPSEEK_API_KEY: ['deepseek', 'DeepSeek', ['deepseek-flash', 'deepseek-pro']], GROQ_API_KEY: ['groq', 'Groq', ['openai/gpt-oss-120b']] }
-const suyos = [['opencode/big-pickle', 'OpenCode Zen/Big Pickle'], ...Object.entries(DE_CADA_UNO).filter(([variable]) => process.env[variable])
-  .flatMap(([, [id, nombre, modelos]]) => modelos.map(uno => [`${id}/${uno}`, `${nombre}/${uno.split('/').at(-1)}`])),
+const suyos = [['opencode/big-pickle', 'OpenCode Zen / Big Pickle'], ...Object.entries(DE_CADA_UNO).filter(([variable]) => process.env[variable])
+  .flatMap(([, [id, nombre, modelos]]) => modelos.map(uno => [`${id}/${uno}`, `${nombre} / ${uno.split('/').at(-1)}`])),
   // Y los que le cuentan, que no están en su catálogo.
-  ...Object.entries(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}').provider ?? {}).flatMap(([id, { name, models }]) => Object.entries(models).map(([uno, { name: suyo }]) => [`${id}/${uno}`, `${name}/${suyo}`]))]
+  ...Object.entries(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}').provider ?? {}).flatMap(([id, { name, models }]) => Object.entries(models).map(([uno, { name: suyo }]) => [`${id}/${uno}`, `${name} / ${suyo}`]))]
 let elegido = suyos[0][0]
 
 // Los modelos de Antigravity, con sus nombres (2026-12-27).

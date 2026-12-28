@@ -3,7 +3,12 @@ memoria {"mesa":[[1]],"tema":"Blanco"}
 key alt-home
 pausa 3000
 type cambia la carta y la web para el otoño
-click label:"Copilot"
+click label:"Comparar con otro"
+pausa 400
+type copilot
+pausa 300
+key enter
+pausa 300
 pausa 700
 click label:"Empezar con 2"
 pausa 24000

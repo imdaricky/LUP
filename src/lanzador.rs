@@ -29,7 +29,8 @@ use crate::guardado::Gusto;
 use crate::historial::{self, Vieja};
 use crate::ias::{Ia, Instaladas};
 use crate::listas::Listas;
-use crate::modelos::{EL_DE_SIEMPRE, Uso};
+use crate::logos::Casa;
+use crate::modelos::{EL_DE_SIEMPRE, Uso, el_de_siempre_de, quien_y_cual};
 use crate::motor::Capacidades;
 use crate::piezas::{Pulsable as _, hace, nombre_de};
 use crate::selector::{AvisoSelector, Cual, Para, Percha, Selector, colgador};
@@ -342,12 +343,11 @@ impl Lanzador {
         }
     }
 
-    /// Las elegidas que de verdad están en este ordenador, en el orden de siempre.
+    /// Las elegidas que de verdad están en este ordenador, en el orden en que se han elegido: al cambiar una por otra, la
+    /// nueva se queda en su sitio.
     fn quienes(&self, cx: &App) -> Vec<Ia> {
-        Ia::TODAS
-            .into_iter()
-            .filter(|ia| self.elegidas.contains(ia) && *ia != Ia::Terminal && Instaladas::de(*ia, cx).is_some())
-            .collect()
+        let esta = |ia: &Ia| *ia != Ia::Terminal && Instaladas::de(*ia, cx).is_some();
+        self.elegidas.iter().copied().filter(esta).collect()
     }
 
     fn puede(&self, cx: &App) -> bool {
@@ -412,9 +412,15 @@ impl Lanzador {
         Claves::sabe(ia, Gusto::de(ia, &self.gustos).clave_de.as_deref(), propias, cx)
     }
 
-    /// El nombre del modelo con el que va, para su botón.
+    /// El nombre del modelo con el que va.
     fn modelo_de(&self, ia: Ia, cx: &App) -> String {
         self.uso(ia).nombre(&self.sabe(ia, cx)).unwrap_or_else(|| EL_DE_SIEMPRE.into())
+    }
+
+    /// El mismo, para su botón: ahí no se ve de qué IA es, y si no se sabe cuál es, se dice.
+    fn letrero_de(&self, ia: Ia, cx: &App) -> String {
+        let sin_saber = || el_de_siempre_de(ia);
+        self.uso(ia).nombre(&self.sabe(ia, cx)).map_or_else(sin_saber, |nombre| quien_y_cual(ia, &nombre).1.to_string())
     }
 
     /// A cuál se lo cambia «/modelo»: a la primera de las elegidas que tenga ese botón.
@@ -426,13 +432,22 @@ impl Lanzador {
     /// Lo que enseña cada lista.
     fn para_elegir(&self, cual: Cual, cx: &App) -> Option<Para> {
         Some(match cual {
-            Cual::Modelo(ia) => Para::Modelo { uso: self.uso(ia), carpeta: self.proyecto.clone()?, en_un_chat: false },
-            Cual::Quien => Para::Quien(self.elegidas.clone()),
+            Cual::Modelo(ia) => self.todos_los_modelos(Some(ia), cx),
+            Cual::Quien => self.todos_los_modelos(None, cx),
             Cual::Modo => Para::Modo { puesto: self.modo.clone(), entre: modos_de(&self.quienes(cx)) },
             Cual::Carpeta => Para::Carpeta { entre: self.proyectos.clone(), esta: self.proyecto.clone() },
             // Eso es seguir un chat, y aquí aún no hay ninguno.
             Cual::Otras => return None,
         })
+    }
+
+    fn todos_los_modelos(&self, cambia: Option<Ia>, cx: &App) -> Para {
+        Para::Todos {
+            usos: Instaladas::cuales(cx).into_iter().map(|ia| self.uso(ia)).collect(),
+            cambia,
+            elegidas: self.quienes(cx),
+            carpeta: self.proyecto.clone(),
+        }
     }
 
     fn tiene_boton(&self, cual: Cual, cx: &App) -> bool {
@@ -494,7 +509,7 @@ impl Lanzador {
         match aviso {
             AvisoSelector::Marca(ia) => return self.elige(*ia, window, cx),
             AvisoSelector::Piensa(gusto) => return self.elige_gusto(gusto, cx),
-            AvisoSelector::Modelo(gusto) => self.elige_gusto(gusto, cx),
+            AvisoSelector::Modelo(gusto) => self.pon_modelo(gusto, cx),
             // Sigue abierta: los modelos entre los que se elige son otros.
             AvisoSelector::Paga(gusto) => return self.paga_con(gusto, cx),
             AvisoSelector::Claves => cx.emit(AvisoLanzador::Claves),
@@ -506,6 +521,18 @@ impl Lanzador {
             AvisoSelector::SigueCon(_) | AvisoSelector::Cierra => {}
         }
         self.cierra(window, cx);
+    }
+
+    /// El elegido en la lista. Si es de otra IA, va en el sitio de la que se estaba cambiando o, si no era ninguna, además
+    /// de las que hay.
+    fn pon_modelo(&mut self, gusto: &Gusto, cx: &mut Context<Self>) {
+        let cambia = match self.abierta(cx) {
+            Some(Cual::Modelo(ia)) => Some(ia),
+            _ => None,
+        };
+        pon_en_su_sitio(&mut self.elegidas, cambia, gusto.ia);
+        self.pide_listas(cx);
+        self.elige_gusto(gusto, cx);
     }
 
     /// Lo elige la persona: se queda para la próxima vez, aunque antes hubiera puesto otro el lobo.
@@ -540,67 +567,53 @@ impl Lanzador {
         cx.notify();
     }
 
-    /// Una IA de la fila. Elegida son dos botones pegados: su nombre la quita y su modelo lo cambia.
-    fn una(&self, n: usize, ia: Ia, cx: &mut Context<Self>) -> AnyElement {
+    /// Uno de los elegidos: su modelo, que abre la lista para cambiarlo. Con varios, cada uno se puede quitar.
+    fn uno(&self, n: usize, ia: Ia, varios: bool, cx: &mut Context<Self>) -> AnyElement {
         const ESQUINA: Pixels = px(7.);
-        let t = cx.t();
-        let elegida = self.elegidas.contains(&ia);
-        let grupo = SharedString::from(ia.nombre());
-        let dibujo = |icono| Icon::new(icono).size(px(14.)).flex_none();
-        // La que falta dice, al pasar el ratón, con qué número se pone: en el sitio de la marca, sin mover nada.
-        let encima = |dentro: AnyElement| div().absolute().inset_0().h_flex().justify_center().child(dentro);
-        let marca = if elegida {
-            dibujo(IconName::Check).into_any_element()
-        } else {
-            let circulo = encima(dibujo(IconName::Circle).into_any_element());
-            let numero = encima((n + 1).to_string().into_any_element()).invisible();
-            div()
-                .relative()
-                .flex_none()
-                .size(px(14.))
-                .child(circulo.group_hover(grupo.clone(), |s| s.invisible()))
-                .child(numero.group_hover(grupo.clone(), |s| s.visible()))
-                .into_any_element()
-        };
-        let que = if elegida { "Quitar" } else { "Añadir" };
-        let nombre = Button::new(("ia", n))
-            .group(grupo)
-            .child(marca)
-            .child(ia.nombre())
-            .toggled(elegida)
-            .accessibility_label(ia.nombre())
-            .tooltip(format!("{que} a {} (Alt {})", ia.nombre(), n + 1))
-            // Encima taparía la pregunta de arriba.
-            .tooltip_placement(Placement::Bottom)
-            .on_click(cx.listener(move |este, _, window, cx| este.elige(ia, window, cx)));
-        if !elegida {
-            return nombre.outline().text_color(t.lana_media()).into_any_element();
-        }
-        let (percha, por_uso) = (self.percha(Some(ia), cx), self.por_uso(ia, cx));
+        let (percha, por_uso, sabe) = (self.percha(Some(ia), cx), self.por_uso(ia, cx), self.sabe(ia, cx));
+        let uso = self.uso(ia);
+        let letrero = self.letrero_de(ia, cx);
+        let casa = Casa::de(ia, uso.va(&sabe).map(|(modelo, _)| modelo).or(uso.gusto.modelo.clone()).as_deref());
+        let explica = por_uso.clone().unwrap_or_else(|| format!("Va con {}. Cambiar el modelo y cuánto piensa", ia.nombre()));
         let modelo = Button::new(("modelo-de", n))
             .primary()
             .rounded(ButtonRounded::None)
-            .rounded_r(ESQUINA)
-            .label(self.modelo_de(ia, cx))
-            .children(self.uso(ia).nivel(&self.sabe(ia, cx)).map(|nivel| div().opacity(0.6).child(nivel)))
-            .children(por_uso.is_some().then(|| por_uso_en_macizo()))
+            .rounded_l(ESQUINA)
+            .when(!varios, |boton| boton.rounded_r(ESQUINA))
+            .child(casa.logo(14., cx.t().pano()))
+            .child(letrero.clone())
+            .children(uso.nivel(&sabe).map(|nivel| div().opacity(0.6).child(nivel)))
+            .children(por_uso.is_some().then(|| por_uso_en_macizo(cx)))
             .child(Icon::new(IconName::ChevronDown).size(px(13.)))
+            .accessibility_label(letrero.clone())
             .aria_expanded(percha.is_some())
-            .when(percha.is_none(), |boton| boton.tooltip(por_uso.unwrap_or_else(|| "Cambiar el modelo y cuánto piensa".into())))
+            .when(percha.is_none(), |boton| boton.tooltip(explica))
+            // Encima taparía la pregunta de arriba.
             .tooltip_placement(Placement::Bottom)
             .disabled(self.proyecto.is_none())
             .on_click(cx.listener(move |este, _, window, cx| este.abre(Some(ia), "", window, cx)));
-        let nombre = nombre.primary().rounded(ButtonRounded::None).rounded_l(ESQUINA);
-        let pareja = div().h_flex().gap(px(1.)).child(nombre).child(modelo);
-        colgador(percha, pareja).flex_none().into_any_element()
+        let quita = varios.then(|| {
+            Button::new(("quita", n))
+                .primary()
+                .rounded(ButtonRounded::None)
+                .rounded_r(ESQUINA)
+                .child(Icon::new(IconName::X).size(px(13.)))
+                .accessibility_label(format!("Quitar {letrero}"))
+                .tooltip(format!("Quitar {letrero}"))
+                .tooltip_placement(Placement::Bottom)
+                .on_click(cx.listener(move |este, _, window, cx| este.elige(ia, window, cx)))
+        });
+        colgador(percha, div().h_flex().gap(px(1.)).child(modelo).children(quita)).flex_none().into_any_element()
     }
 
+    /// Con qué modelos se empieza, y el botón de añadir otro o, sin ninguno, el de elegir el primero.
     fn quien(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let percha = self.percha(None, cx);
-        let todas = Button::new("mas-ia")
-            .ghost()
+        let (percha, quienes) = (self.percha(None, cx), self.quienes(cx));
+        let varios = quienes.len() > 1;
+        let otro = Button::new("mas-ia")
+            .map(|boton| if quienes.is_empty() { boton.outline() } else { boton.ghost() })
             .icon(Icon::new(IconName::Plus))
-            .label("Otra IA")
+            .label(if quienes.is_empty() { "Elige un modelo" } else { "Comparar con otro" })
             .aria_expanded(percha.is_some())
             .on_click(cx.listener(|este, _, window, cx| este.abre(None, "", window, cx)));
         div()
@@ -609,8 +622,8 @@ impl Lanzador {
             .gap_2()
             .min_h(px(30.))
             .opacity(efectos::frena((self.hebras.read(cx).entrado() - 0.25) / 0.4))
-            .children(Instaladas::cuales(cx).into_iter().enumerate().map(|(n, ia)| self.una(n, ia, cx)))
-            .when(Instaladas::se_sabe(cx), |fila| fila.child(colgador(percha, todas)))
+            .children(quienes.into_iter().enumerate().map(|(n, ia)| self.uno(n, ia, varios, cx)))
+            .when(Instaladas::se_sabe(cx), |fila| fila.child(colgador(percha, otro)))
     }
 
     fn pon_la_invitacion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -738,7 +751,7 @@ impl Lanzador {
                 let boton = boton.on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoLanzador::Conecta(None, None))));
                 return Some(fila.child(boton).child(frase(falta.into())).into_any_element());
             }
-            return Some(fila.child(frase("Elige con quién empezar.".into())).into_any_element());
+            return Some(fila.child(frase("Elige un modelo para empezar.".into())).into_any_element());
         }
         // Se sabe antes de mandar nada: mejor entrar ahora que después de haberlo escrito todo.
         let con_cuenta = |ia: &Ia| Gusto::de(*ia, &self.gustos).clave_de.is_none();
@@ -815,6 +828,16 @@ impl Lanzador {
     }
 }
 
+fn pon_en_su_sitio(elegidas: &mut Vec<Ia>, cambia: Option<Ia>, nueva: Ia) {
+    if elegidas.contains(&nueva) {
+        return;
+    }
+    match elegidas.iter_mut().find(|ia| Some(**ia) == cambia) {
+        Some(sitio) => *sitio = nueva,
+        None => elegidas.push(nueva),
+    }
+}
+
 /// Lo elegido no lo siguen todas: que nadie crea que sí.
 fn no_lo_siguen(modo: &str, quienes: &[Ia]) -> Option<String> {
     let que = modo_con(modo).1;
@@ -887,8 +910,23 @@ impl Render for Lanzador {
 
 #[cfg(test)]
 mod pruebas {
-    use super::no_lo_siguen;
+    use super::{no_lo_siguen, pon_en_su_sitio};
     use crate::ias::Ia;
+
+    #[test]
+    fn el_modelo_de_otra_ia_va_en_el_sitio_de_la_que_se_cambia() {
+        let con = |cambia, nueva| {
+            let mut elegidas = vec![Ia::Claude, Ia::Codex];
+            pon_en_su_sitio(&mut elegidas, cambia, nueva);
+            elegidas
+        };
+        assert_eq!(con(Some(Ia::Claude), Ia::OpenCode), [Ia::OpenCode, Ia::Codex]);
+        assert_eq!(con(Some(Ia::Claude), Ia::Claude), [Ia::Claude, Ia::Codex]);
+        assert_eq!(con(None, Ia::Grok), [Ia::Claude, Ia::Codex, Ia::Grok]);
+        // No hay dos veces la misma.
+        assert_eq!(con(Some(Ia::Claude), Ia::Codex), [Ia::Claude, Ia::Codex]);
+    }
+
 
     #[test]
     fn se_dice_quien_no_sigue_lo_que_se_ha_elegido() {

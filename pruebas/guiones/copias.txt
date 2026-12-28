@@ -11,8 +11,18 @@ type cambia la carta y la web para el otoño
 click label:"En una copia del proyecto"
 pausa 400
 screenshot 02-con-una-en-copia.png
-click label:"Copilot"
-click label:"Gemini"
+click label:"Comparar con otro"
+pausa 400
+type copilot
+pausa 300
+key enter
+pausa 300
+click label:"Comparar con otro"
+pausa 400
+type gemini
+pausa 300
+key enter
+pausa 300
 pausa 900
 screenshot 03-con-tres.png
 click label:"Empezar con 3"

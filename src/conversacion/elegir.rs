@@ -67,7 +67,7 @@ impl Conversacion {
         match cual {
             Cual::Modo => Para::Modo { puesto: self.hilo.modo.clone(), entre: modos(self.hilo.ia) },
             Cual::Otras => Para::Otras(self.hilo.ia),
-            _ => Para::Modelo { uso: self.uso(), carpeta: self.hilo.proyecto.clone(), en_un_chat: true },
+            _ => Para::Modelo { uso: self.uso(), carpeta: self.hilo.proyecto.clone() },
         }
     }
 

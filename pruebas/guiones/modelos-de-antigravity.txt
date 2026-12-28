@@ -1,11 +1,9 @@
 # Los modelos de Antigravity antes de empezar: se le preguntan al abrir su lista.
 cuentas {"puestas":["agy"],"dentro":["agy"]}
-hasta label:"Antigravity"
+hasta label:"Elige un modelo"
 pausa 600
-click label:"Antigravity"
-pausa 600
-screenshot 01-elegida.png
-click label:"El de siempre"
+screenshot 01-ninguno.png
+click label:"Elige un modelo"
 pausa 250
 screenshot 02-preguntando.png
 pausa 4000

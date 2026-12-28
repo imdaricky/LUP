@@ -1,10 +1,16 @@
 //! Con qué modelo va una IA y cuánto piensa, dicho como se habla.
 
 use crate::guardado::Gusto;
+use crate::ias::Ia;
 use crate::motor::{Capacidades, Modelo};
 
 /// No haber elegido ninguno: el que ella use.
 pub const EL_DE_SIEMPRE: &str = "El de siempre";
+
+/// Lo mismo donde no se ve de qué IA es. Ella va delante: en una columna estrecha, lo de detrás se corta.
+pub fn el_de_siempre_de(ia: Ia) -> String {
+    format!("{}, el de siempre", ia.nombre())
+}
 
 /// Cuánto piensa antes de contestar: como se le pide, con el nombre que le dan ellas y dentro de una frase.
 #[derive(Debug, PartialEq)]
@@ -195,6 +201,12 @@ pub fn nombre_del_nivel(valor: &str) -> Option<&'static str> {
     puesto(valor).map(|nivel| NIVELES[nivel].nombre)
 }
 
+/// OpenCode los llama «DeepSeek / DeepSeek V4.1 Flash»: quién lo da y cuál es. En las demás, una barra es parte del nombre.
+pub fn quien_y_cual(ia: Ia, nombre: &str) -> (Option<&str>, &str) {
+    let partes = nombre.split_once(" / ").or_else(|| nombre.split_once('/')).filter(|_| ia == Ia::OpenCode);
+    partes.map_or((None, nombre), |(quien, cual)| (Some(quien.trim()).filter(|quien| !quien.is_empty()), cual.trim()))
+}
+
 pub fn nombre(valor: &str, sabe: &Capacidades) -> String {
     busca(valor, sabe).map_or_else(|| legible(valor), |modelo| modelo.nombre.clone())
 }
@@ -217,8 +229,17 @@ fn legible(modelo: &str) -> String {
 #[cfg(test)]
 mod pruebas {
     use super::*;
-    use crate::ias::Ia;
     use crate::motor::DeSiempre;
+
+    #[test]
+    fn quien_da_el_modelo_se_separa_del_modelo() {
+        let de_opencode = |nombre| quien_y_cual(Ia::OpenCode, nombre);
+        assert_eq!(de_opencode("DeepSeek / DeepSeek V4.1 Flash"), (Some("DeepSeek"), "DeepSeek V4.1 Flash"));
+        assert_eq!(de_opencode("OpenRouter / z-ai/glm-5"), (Some("OpenRouter"), "z-ai/glm-5"));
+        assert_eq!(de_opencode("OpenRouter/z-ai/glm-5"), (Some("OpenRouter"), "z-ai/glm-5"));
+        assert_eq!(de_opencode("Big Pickle"), (None, "Big Pickle"));
+        assert_eq!(quien_y_cual(Ia::Claude, "z-ai/glm-5"), (None, "z-ai/glm-5"));
+    }
 
     #[test]
     fn de_uno_sin_abrir_no_se_dice_cuanto_piensa() {

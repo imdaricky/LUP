@@ -1,9 +1,12 @@
-# La lista de los modelos de Claude al empezar, con los que tiene de verdad. No manda ningún mensaje, así que se
-# puede ver con el de siempre de una persona: ANTHROPIC_MODEL=opus
-pausa 9000
+# La lista de los modelos al empezar, con el teclado. No manda ningún mensaje.
+cuentas {"puestas":["claude","opencode"],"dentro":["claude"]}
+claude de mentira
+proveedores {"puestos":["ollama"]}
+hasta label:"Opus 5.6"
+pausa 900
 screenshot 01-cerrada.png
 click label:"Opus 5.6"
-pausa 700
+pausa 2500
 screenshot 02-abierta.png
 key down
 key down
@@ -12,27 +15,28 @@ screenshot 03-abajo.png
 key right
 pausa 600
 screenshot 04-piensa-mas.png
-type opus
+type haiku
 pausa 400
 screenshot 05-buscando.png
 key enter
 pausa 600
 screenshot 06-elegido.png
-click label:"Opus 5.6"
+click label:"Haiku 5.5"
 pausa 600
 screenshot 07-otra-vez.png
 key up
 pausa 300
-screenshot 08-mas-modelos.png
-key enter
-pausa 400
-screenshot 09-todos.png
+screenshot 08-el-de-encima.png
+key escape
+pausa 300
+click label:"Haiku 5.5"
+pausa 500
 type xyz
 pausa 400
-screenshot 10-nada.png
+screenshot 09-nada.png
 key escape
 pausa 400
 type vuelve al cuadro
 pausa 300
-screenshot 11-escape.png
+screenshot 10-escape.png
 cierra

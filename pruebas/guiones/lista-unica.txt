@@ -1,0 +1,51 @@
+# La lista única: todos los modelos de todas las IA, por quién los hace y con cómo se paga cada uno. Con varias IA de
+# mentira, una de ellas sin haber entrado, y tres proveedores puestos.
+cuentas {"puestas":["claude","agy","copilot","opencode"],"dentro":["claude","agy"]}
+claude de mentira
+proveedores {"puestos":["openrouter","deepseek","ollama"]}
+pausa 5000
+screenshot 01-cerrada.png
+click label:"Opus 5.6"
+pausa 600
+screenshot 02-preguntando.png
+pausa 3500
+screenshot 03-todos.png
+scroll 800 500 0 -600
+pausa 400
+screenshot 04-mas-abajo.png
+scroll 800 500 0 -2000
+pausa 400
+screenshot 05-el-final.png
+type flash
+pausa 500
+screenshot 06-buscando.png
+key enter
+pausa 800
+screenshot 07-elegido-otro-programa.png
+click label:"Comparar con otro"
+pausa 700
+screenshot 08-anadir.png
+type copilot
+pausa 500
+screenshot 09-por-el-programa.png
+key escape
+pausa 300
+key alt-1
+pausa 500
+screenshot 10-dos.png
+click label:"Comparar con otro"
+pausa 500
+type opus
+pausa 500
+screenshot 11-no-salen.png
+key escape
+key secondary-k
+pausa 500
+type tema blanco
+pausa 300
+key enter
+pausa 800
+click label:"Gemini 3.5 Flash"
+pausa 700
+screenshot 12-blanco.png
+cierra

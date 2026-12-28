@@ -1,8 +1,12 @@
 # Con una que no sabe leer a mitad: lo dice, y con «Ahora mismo» se la para y contesta.
 cuentas {"puestas":["agy"],"dentro":["agy"]}
-hasta label:"Antigravity"
+hasta label:"Elige un modelo"
 pausa 600
-click label:"Antigravity"
+click label:"Elige un modelo"
+pausa 600
+type antigravity
+pausa 300
+key enter
 pausa 500
 type piensa 12
 key enter

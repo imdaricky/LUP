@@ -21,8 +21,12 @@ key escape
 pausa 700
 click label:"Opus 5.6"
 pausa 700
-key up
-key up
+# Tres modelos más, la suscripción y la clave.
+key down
+key down
+key down
+key down
+key down
 key enter
 pausa 700
 screenshot 02-sus-modelos.png

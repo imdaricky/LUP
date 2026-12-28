@@ -1,6 +1,8 @@
 # Empezar un hilo desde el principio con un archivo a medio cambiar debajo: el archivo sigue. No se manda nada a
 # ninguna IA: sin texto, el hilo se crea y espera.
 # DATOS=pruebas/memorias/panaderia TAM=1500x950 …/maneja.mjs pruebas/guiones/principio-empezar.txt <carpeta>
+cuentas {"puestas":["claude","copilot"],"dentro":["claude","copilot"]}
+claude de mentira
 pausa 800
 click label:"Archivos"
 pausa 400
@@ -14,7 +16,12 @@ screenshot 02-archivo-a-medias.png
 key alt-home
 pausa 1800
 screenshot 03-el-principio.png
-click label:"Copilot"
+click label:"Comparar con otro"
+pausa 400
+type copilot
+pausa 300
+key enter
+pausa 300
 pausa 600
 screenshot 04-dos-ia.png
 click label:"Empezar con 2"

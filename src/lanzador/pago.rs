@@ -10,6 +10,7 @@ use crate::cuentas::{Cuentas, Situacion};
 use crate::guardado::Gusto;
 use crate::ias::Ia;
 use crate::listas::Listas;
+use crate::tema::ConTintes as _;
 
 /// Lo que se queda para la próxima vez que se abra Lup: con lo que cobra, lo que había antes de elegirlo.
 fn para_guardar(gustos: &[Gusto], antes: &[Gusto]) -> Vec<Gusto> {
@@ -78,14 +79,14 @@ impl Lanzador {
     }
 }
 
-/// «Por uso» encima del azul del botón, donde los demás colores no se leerían.
-pub(super) fn por_uso_en_macizo() -> Div {
+/// «Por uso» encima del botón macizo, donde los demás colores no se leerían.
+pub(super) fn por_uso_en_macizo(cx: &App) -> Div {
     div()
         .flex_none()
         .px(px(5.))
         .rounded(px(5.))
         .border_1()
-        .border_color(white().opacity(0.45))
+        .border_color(cx.t().pano().opacity(0.45))
         .text_xs()
         .line_height(rems(1.05))
         .child("Por uso")

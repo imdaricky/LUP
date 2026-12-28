@@ -1,6 +1,9 @@
 # Las listas del lanzador y las de un chat, cada uno en una columna de lo más estrecho y en los dos temas.
 # DATOS=pruebas/memorias/carpetas TAM=880x900 …/maneja.mjs pruebas/guiones/elegir-columna.txt <carpeta>
-pausa 9000
+cuentas {"puestas":["claude","copilot","opencode"],"dentro":["claude","copilot"]}
+claude de mentira
+hasta label:"Opus 5.6"
+pausa 900
 key enter
 pausa 1500
 click label:"Pregunta antes"
@@ -25,7 +28,7 @@ type hai
 pausa 400
 screenshot 06-buscando.png
 key escape
-click label:"Otra IA"
+click label:"Comparar con otro"
 pausa 700
 screenshot 07-todas.png
 key escape
@@ -47,7 +50,7 @@ click label:"En qué carpeta trabaja"
 pausa 700
 screenshot 10-blanco-la-carpeta.png
 key escape
-click label:"Otra IA"
+click label:"Comparar con otro"
 pausa 700
 screenshot 11-blanco-todas.png
 cierra

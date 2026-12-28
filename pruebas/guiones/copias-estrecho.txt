@@ -4,8 +4,18 @@ memoria {"mesa":[[1]],"nuevos":[1]}
 key alt-home
 pausa 3000
 type cambia la carta y la web para el otoño
-click label:"Copilot"
-click label:"Gemini"
+click label:"Comparar con otro"
+pausa 400
+type copilot
+pausa 300
+key enter
+pausa 300
+click label:"Comparar con otro"
+pausa 400
+type gemini
+pausa 300
+key enter
+pausa 300
 pausa 700
 screenshot 1-con-tres.png
 click label:"Empezar con 3"

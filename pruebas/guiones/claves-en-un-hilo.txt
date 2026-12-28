@@ -8,9 +8,12 @@ pausa 900
 click label:"Opus 5.6"
 pausa 700
 screenshot 01-con-que-se-paga.png
-key up
-key up
-key up
+# Tres modelos más, la suscripción y la clave.
+key down
+key down
+key down
+key down
+key down
 key enter
 pausa 600
 screenshot 02-elegida-la-clave.png

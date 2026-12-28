@@ -1,12 +1,12 @@
 # Cuánto piensa: con las flechas, tocando la regla y arrastrando, también más allá del final.
-# Los pasos no son botones para el guion: la regla está en y 545, de Low (670) a Max (1018).
+# Los pasos no son botones para el guion: la regla está en y 773, de Low (679) a Max (1099).
 cuentas {"puestas":["claude","agy"],"dentro":["claude","agy"],"nuevas":["Anthropic.ClaudeCode"]}
 hasta label:"Opus 5.6"
 pausa 1500
 click label:"Opus 5.6"
 pausa 900
 screenshot 01-de-siempre.png
-click 1018 545
+click 1099 773
 tira 6 60 02-a-max
 pausa 900
 screenshot 03-max.png
@@ -18,14 +18,14 @@ key left
 key left
 pausa 900
 screenshot 05-low.png
-click 757 577
+click 784 805
 pausa 900
 screenshot 06-medium.png
-drag 757 545 980 545
+drag 784 773 1053 773
 tira 3 60 07-arrastrada
 pausa 700
 screenshot 08-donde-se-suelta.png
-drag 1018 545 1160 545
+drag 1099 773 1250 773
 tira 3 60 09-mas-alla
 pausa 700
 screenshot 10-max-otra-vez.png
