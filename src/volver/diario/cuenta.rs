@@ -31,7 +31,8 @@ pub struct Visto {
     pub como: Estado,
     /// Se miró justo antes de darle permiso: seguro que aún no lo había tocado.
     pub seguro: bool,
-    /// Lo que hay ahora ya existía antes de mandarle el mensaje, según Windows: no lo ha creado ella.
+    /// Lo que hay ahora ya existía antes de mandarle el mensaje, según Windows: no lo ha creado ella. Se equivoca si alguien lo
+    /// borró hace menos de quince segundos: al crearlo otra vez, Windows le pone la fecha de antes.
     pub ya_existia: bool,
 }
 
@@ -386,7 +387,9 @@ pub fn deduce(dicho: &Dicho, visto: &Visto, hay: &Estado, sabido: &Estado) -> De
             if visto.a_tiempo(hay, Some(ahora)) {
                 cierto(visto.como.clone(), dejo)
             } else if *estaba == Some(false) || (estaba.is_none() && [&visto.como, sabido].contains(&&Estado::NoEsta)) {
-                Deducido::Cierto(era_nuevo(visto, hay, sabido, ahora, dejo))
+                // Si dice que lo ha creado, su programa ha mirado que no estuviera: vale más que la fecha.
+                let visto = Visto { ya_existia: visto.ya_existia && estaba.is_none(), ..visto.clone() };
+                Deducido::Cierto(era_nuevo(&visto, hay, sabido, ahora, dejo))
             } else if sabido.esta() {
                 Deducido::Cierto(lo_sabido(visto, sabido, ahora, dejo))
             } else {

@@ -471,6 +471,14 @@ fn si_dice_que_es_nuevo_y_se_sabe_que_estaba_no_se_borra() {
     archivo.set_times(std::os::windows::fs::FileTimesExt::set_created(fs::FileTimes::new(), hace_un_rato)).unwrap();
     obra.cuenta(&mut diario, "v", "viejo.md", None, "suyo\n");
     assert_eq!(obra.era(&mut diario, "m1", "viejo.md"), None);
+    // Menos si su programa dice que lo ha creado: lo ha mirado él, y la fecha puede ser la de uno que se acaba de borrar.
+    diario.mensaje("m2");
+    obra.pon("creado.md", b"suyo\n");
+    let archivo = fs::File::options().write(true).open(obra.ruta("creado.md")).unwrap();
+    archivo.set_times(std::os::windows::fs::FileTimesExt::set_created(fs::FileTimes::new(), hace_un_rato)).unwrap();
+    diario.va_a("w", "Write", &json!({"file_path": obra.ruta("creado.md"), "content": "suyo\n"}), &obra.sitio());
+    diario.hecho("w", false, "Created file successfully: creado.md");
+    assert_eq!(obra.era(&mut diario, "m2", "creado.md"), Some(None));
 }
 
 /// Quitarlo del sitio nuevo sin devolverlo al de antes sería perderlo.

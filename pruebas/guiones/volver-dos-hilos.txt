@@ -70,4 +70,7 @@ type di sigo
 key enter
 pausa 2000
 screenshot 06-sigue.png
+# Que no quede para la próxima vez: a un archivo borrado y creado otra vez en quince segundos, Windows le pone la fecha de
+# antes, y Lup no se fía de que sea nuevo.
+quita nuevo.md
 cierra
