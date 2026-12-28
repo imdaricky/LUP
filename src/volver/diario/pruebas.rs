@@ -60,7 +60,7 @@ impl Obra {
     /// Vuelve como lo haría la persona sin mirar mucho: lo que sale marcado se queda. Devuelve los que han vuelto.
     fn vuelve(&self, diario: &mut Diario, numero: &str) -> Vec<PathBuf> {
         let punto = diario.punto(numero).unwrap();
-        let (vistos, _) = los_de_lup(&punto.archivos, diario.carpeta());
+        let (vistos, _) = los_de_lup(&punto.archivos, &punto.hecho.archivos, diario.carpeta());
         let se_quedan: Vec<PathBuf> = vistos.iter().filter(|uno| uno.otra_mano).map(|uno| uno.ruta.clone()).collect();
         if vistos.len() == se_quedan.len() {
             return vec![];
@@ -200,7 +200,7 @@ fn con_solo_un_trozo_vuelve_si_se_sabia_como_estaba() {
     diario.mensaje("m1");
     obra.cuenta(&mut diario, "c", "sin ver.md", Some("pan"), "miga");
     diario.acaba();
-    diario.con_el_retrato("m1", |_| Some(b"pan\nsal\n".to_vec()));
+    diario.con_el_retrato("m1", |_| DelRetrato::Asi(b"pan\nsal\n".to_vec()));
     assert_eq!(obra.era(&mut diario, "m1", "sin ver.md"), Some(Some(b"pan\nsal\n".to_vec())));
     assert!(!obra.de_otro(&mut diario, "m1", "sin ver.md"));
 }
@@ -313,7 +313,7 @@ fn al_escribir_uno_entero_se_sabe_como_estaba_por_lo_que_ya_se_sabia() {
     assert_eq!(obra.era(&mut diario, "m1", "leido.md"), Some(Some(b"\xffde antes".to_vec())));
     assert_eq!(diario.punto("m1").unwrap().hecho.archivos, [obra.ruta("sin leer.md")]);
     // Lo que falta puede estar en el retrato de la carpeta. Lo que ya se sabe no se cambia.
-    diario.con_el_retrato("m1", |ruta| Some(format!("del retrato: {}", ruta.file_name()?.to_string_lossy()).into_bytes()));
+    diario.con_el_retrato("m1", |ruta| DelRetrato::Asi(format!("del retrato: {}", ruta.file_name().unwrap().to_string_lossy()).into_bytes()));
     assert_eq!(obra.era(&mut diario, "m1", "sin leer.md"), Some(Some(b"del retrato: sin leer.md".to_vec())));
     assert_eq!(obra.era(&mut diario, "m1", "leido.md"), Some(Some(b"\xffde antes".to_vec())));
     // La persona lo cambia a mano entre mensaje y mensaje, y la IA lo escribe entero encima, sin volver a leerlo.
@@ -358,7 +358,7 @@ fn lo_que_no_encaja_de_punta_a_punta_se_queda() {
     obra.pon("d.md", b"sal\nde la persona\n");
     edita(&mut diario, "e", "d.md", "pan\n", "");
     assert!(obra.de_otro(&mut diario, "m1", "d.md"));
-    diario.con_el_retrato("m1", |_| Some(b"pan\nsal\n".to_vec()));
+    diario.con_el_retrato("m1", |_| DelRetrato::Asi(b"pan\nsal\n".to_vec()));
     assert!(obra.de_otro(&mut diario, "m1", "d.md"), "con el retrato tampoco encaja");
     // OpenCode encuentra el texto aunque los espacios no sean los mismos: lo que dice que quitó no es lo que había.
     obra.pon("e.md", b"pan  \nsal\n");
@@ -392,7 +392,7 @@ fn lo_que_cambia_mientras_espera_permiso_es_de_quien_lo_cambia() {
     pide(&mut diario, "f", "falla.md");
     diario.hecho("f", true, "");
     diario.acaba();
-    diario.con_el_retrato("m1", |_| Some(b"uno\n".to_vec()));
+    diario.con_el_retrato("m1", |_| DelRetrato::Asi(b"uno\n".to_vec()));
     let punto = diario.punto("m1").unwrap();
     assert_eq!((punto.archivos, punto.hecho), (vec![], Hecho::default()));
     // Le dice que sí: estaba como lo dejó la persona.
@@ -452,13 +452,151 @@ fn si_dice_que_es_nuevo_y_se_sabe_que_estaba_no_se_borra() {
     obra.cuenta(&mut diario, "b", "alargado.md", None, "de la persona\ny suyo\n");
     assert_eq!(obra.era(&mut diario, "m1", "alargado.md"), None);
     // Nadie lo ha visto: se le cree, menos si en el retrato estaba.
-    for nombre in ["estaba.md", "no estaba.md"] {
+    for nombre in ["estaba.md", "no estaba.md", "sin claro.md"] {
         obra.pon(nombre, b"suyo\n");
         obra.cuenta(&mut diario, nombre, nombre, None, "suyo\n");
     }
-    diario.con_el_retrato("m1", |ruta| ruta.ends_with("estaba.md").then(|| b"del retrato\n".to_vec()));
+    diario.con_el_retrato("m1", |ruta| match ruta.file_name().unwrap().to_str().unwrap() {
+        "estaba.md" => DelRetrato::Asi(b"del retrato\n".to_vec()),
+        "sin claro.md" => DelRetrato::SinClaro,
+        _ => DelRetrato::NoConsta,
+    });
     assert_eq!(obra.era(&mut diario, "m1", "estaba.md"), Some(Some(b"del retrato\n".to_vec())));
     assert_eq!(obra.era(&mut diario, "m1", "no estaba.md"), Some(None));
+    assert_eq!(obra.era(&mut diario, "m1", "sin claro.md"), None, "estaba, y no se sabe cómo: no se borra");
+    // Sin retrato, lo desmiente la fecha en que se creó.
+    obra.pon("viejo.md", b"suyo\n");
+    let hace_un_rato = SystemTime::now() - Duration::from_secs(60);
+    let archivo = fs::File::options().write(true).open(obra.ruta("viejo.md")).unwrap();
+    archivo.set_times(std::os::windows::fs::FileTimesExt::set_created(fs::FileTimes::new(), hace_un_rato)).unwrap();
+    obra.cuenta(&mut diario, "v", "viejo.md", None, "suyo\n");
+    assert_eq!(obra.era(&mut diario, "m1", "viejo.md"), None);
+}
+
+/// Quitarlo del sitio nuevo sin devolverlo al de antes sería perderlo.
+#[test]
+fn los_dos_sitios_de_un_archivo_movido_vuelven_juntos_o_ninguno() {
+    let obra = Obra::nueva("juntos");
+    let mueve = |diario: &mut Diario, id: &str, de: &str, a: &str, clase: &str| {
+        let texto = obra.hay(de).unwrap();
+        let mut suyo = json!({"ruta": obra.ruta(de), "a": obra.ruta(a), "clase": "cambia", "parche": clase});
+        let mut dicho = json!({"file_path": obra.ruta(de)});
+        if clase == "opencode" {
+            suyo = json!({"ruta": obra.ruta(a), "clase": "cambia", "antes": texto, "ahora": texto});
+            dicho = json!({"file_path": obra.ruta(a), "sitios": [obra.ruta(de), obra.ruta(a)], "movidos": [{"de": de, "a": a}]});
+        }
+        dicho["archivos"] = json!([suyo]);
+        diario.va_a(id, "Edit", &dicho, &obra.sitio());
+        fs::rename(obra.ruta(de), obra.ruta(a)).unwrap();
+        diario.va_a(id, "Edit", &dicho, &obra.sitio());
+        diario.hecho(id, false, "");
+    };
+    // Codex cuenta el cambio de nombre a secas con un parche vacío.
+    for (hilo, clase) in [(1, "opencode"), (2, "")] {
+        let mut diario = obra.hilo(hilo);
+        obra.pon("a.md", b"uno\n");
+        diario.mensaje("m1");
+        obra.cambia(&mut diario, "1", "a.md", "dos\n");
+        // La persona añade algo, y luego ella lo mueve con eso dentro.
+        obra.pon("a.md", b"dos\nde la persona\n");
+        diario.mensaje("m2");
+        mueve(&mut diario, "2", "a.md", "b.md", clase);
+        mueve(&mut diario, "3", "b.md", "c.md", clase);
+        assert_eq!(obra.vuelve(&mut diario, "m1"), [] as [PathBuf; 0], "{clase}");
+        assert_eq!(obra.hay("c.md").as_deref(), Some("dos\nde la persona\n"));
+        // Desde el segundo no hay nada de otro: vuelven todos.
+        assert_eq!(obra.vuelve(&mut diario, "m2").len(), 2, "{clase}");
+        assert_eq!((obra.hay("a.md").as_deref(), obra.hay("b.md"), obra.hay("c.md")), (Some("dos\nde la persona\n"), None, None));
+        obra.quita("a.md");
+    }
+    // Lo crea ella, la persona añade algo y ella lo mueve: donde estaba ya no hay nada que hacer, pero en el nuevo va lo de
+    // la persona.
+    let mut diario = obra.hilo(4);
+    diario.mensaje("m1");
+    obra.cambia(&mut diario, "1", "a.md", "uno\n");
+    obra.pon("a.md", b"uno\nde la persona\n");
+    mueve(&mut diario, "2", "a.md", "b.md", "opencode");
+    assert_eq!(obra.vuelve(&mut diario, "m1"), [] as [PathBuf; 0]);
+    assert_eq!(obra.hay("b.md").as_deref(), Some("uno\nde la persona\n"));
+    // De donde estaba no se sabe nada: el nuevo tampoco se quita.
+    let mut diario = obra.hilo(3);
+    diario.mensaje("m1");
+    obra.pon("b.md", b"otra cosa\n");
+    let suyo = json!({"ruta": obra.ruta("a.md"), "a": obra.ruta("b.md"), "clase": "cambia", "parche": "@@ -1 +1 @@\n-uno\n+dos\n"});
+    diario.va_a("1", "Edit", &json!({"file_path": obra.ruta("a.md"), "archivos": [suyo]}), &obra.sitio());
+    diario.hecho("1", false, "");
+    assert_eq!(obra.vuelve(&mut diario, "m1"), [] as [PathBuf; 0]);
+    assert_eq!(obra.hay("b.md").as_deref(), Some("otra cosa\n"));
+}
+
+#[test]
+fn lo_que_borra_sin_decir_que_ponia_consta() {
+    let obra = Obra::nueva("borra-callada");
+    let mut diario = obra.hilo(1);
+    diario.mensaje("m1");
+    let borra = |diario: &mut Diario, nombre: &str| {
+        let dicho = json!({"file_path": obra.ruta(nombre), "archivos": [{"ruta": obra.ruta(nombre), "clase": "borra"}]});
+        obra.quita(nombre);
+        diario.va_a(nombre, "Edit", &dicho, &obra.sitio());
+        diario.hecho(nombre, false, "");
+    };
+    obra.pon("leido.md", b"uno\n");
+    obra.lee(&mut diario, "leido.md");
+    borra(&mut diario, "leido.md");
+    borra(&mut diario, "en el retrato.md");
+    borra(&mut diario, "sin saber.md");
+    diario.con_el_retrato("m1", |ruta| if ruta.ends_with("en el retrato.md") { DelRetrato::Asi(b"dos\n".to_vec()) } else { DelRetrato::NoConsta });
+    assert_eq!(obra.era(&mut diario, "m1", "leido.md"), Some(Some(b"uno\n".to_vec())));
+    assert_eq!(obra.era(&mut diario, "m1", "en el retrato.md"), Some(Some(b"dos\n".to_vec())));
+    assert_eq!(diario.punto("m1").unwrap().hecho.archivos, [obra.ruta("sin saber.md")]);
+    assert_eq!(obra.vuelve(&mut diario, "m1").len(), 2);
+}
+
+#[test]
+fn lo_que_cambio_antes_de_cortarse_o_fallar_consta() {
+    let obra = Obra::nueva("a-la-mitad");
+    let mut diario = obra.hilo(1);
+    diario.mensaje("m1");
+    let edita = |nombre: &str| json!({"file_path": obra.ruta(nombre), "old_string": "uno", "new_string": "dos"});
+    // Lo escribe, y se corta antes de decirlo. Uno lo había leído, y el otro no.
+    obra.pon("leido.md", b"uno\n");
+    obra.lee(&mut diario, "leido.md");
+    for nombre in ["leido.md", "sin leer.md"] {
+        obra.pon(nombre, b"dos\n");
+        diario.va_a(nombre, "Edit", &edita(nombre), &obra.sitio());
+    }
+    diario.acaba();
+    assert_eq!(obra.era(&mut diario, "m1", "leido.md"), Some(Some(b"uno\n".to_vec())));
+    assert!(!obra.de_otro(&mut diario, "m1", "leido.md"));
+    assert_eq!(diario.punto("m1").unwrap().hecho.archivos, [obra.ruta("sin leer.md")]);
+    // Con permiso, cambia uno y falla. Luego lo vuelve a tocar: no estaba como lo dejó al fallar.
+    obra.pon("falla.md", b"cero\n");
+    diario.va_a("f", "Edit", &json!({"file_path": obra.ruta("falla.md")}), &obra.sitio());
+    diario.permitido("f", Mirados::de(&json!({"file_path": obra.ruta("falla.md")}), &obra.sitio()));
+    obra.pon("falla.md", b"a medias\n");
+    diario.hecho("f", true, "");
+    obra.cambia(&mut diario, "g", "falla.md", "entero\n");
+    assert_eq!(obra.era(&mut diario, "m1", "falla.md"), Some(Some(b"cero\n".to_vec())));
+    assert!(obra.de_otro(&mut diario, "m1", "falla.md"));
+}
+
+/// Sin preguntar nada, a los dos se les dice que sí antes de que haga el primero.
+#[test]
+fn dos_permisos_seguidos_para_el_mismo_archivo_no_parecen_de_otro() {
+    let obra = Obra::nueva("dos-permisos");
+    let mut diario = obra.hilo(1);
+    diario.mensaje("m1");
+    obra.pon("a.md", b"uno\ndos\n");
+    let paso = |antes: &str, ahora: &str| json!({"file_path": obra.ruta("a.md"), "old_string": antes, "new_string": ahora});
+    for (id, dicho) in [("1", paso("uno", "UNO")), ("2", paso("dos", "DOS"))] {
+        diario.va_a(id, "Edit", &dicho, &obra.sitio());
+        diario.permitido(id, Mirados::de(&dicho, &obra.sitio()));
+    }
+    obra.pon("a.md", b"UNO\nDOS\n");
+    diario.hecho("1", false, "");
+    diario.hecho("2", false, "");
+    assert!(!obra.de_otro(&mut diario, "m1", "a.md"));
+    assert_eq!(obra.era(&mut diario, "m1", "a.md"), Some(Some(b"uno\ndos\n".to_vec())));
 }
 
 #[test]
@@ -537,183 +675,325 @@ impl Azar {
     }
 }
 
-/// Cientos de historias con dos archivos, una IA y alguien más que mete líneas cuando quiere. Pase lo que pase, al volver:
-/// ninguna línea de otro se va de un archivo que ha vuelto, y lo que ha vuelto está como estuvo de verdad. En una de cada
-/// tres no hay nadie más, y ahí Lup no puede decir que lo hay.
-#[test]
-fn pase_lo_que_pase_no_se_pierde_nada_de_otro() {
-    const NOMBRES: [&str; 2] = ["a.md", "b.md"];
-    let (mut han_vuelto, mut se_han_quedado) = (0, 0);
-    // Para probar muchas más: LUP_HISTORIAS=1000-1999
-    let cuales = std::env::var("LUP_HISTORIAS").ok();
-    let cuales = cuales.as_deref().and_then(|dicho| dicho.split_once('-')).and_then(|(de, a)| Some((de.parse().ok()?, a.parse().ok()?)));
-    let (de, a): (u64, u64) = cuales.unwrap_or((1, 60));
-    for semilla in de..=a {
+/// Una IA y alguien más que mete líneas cuando quiere, en una carpeta con tres archivos.
+struct Historia {
+    obra: Obra,
+    azar: Azar,
+    diario: Diario,
+    a_solas: bool,
+    paso: usize,
+    ajenas: usize,
+    /// Los que ha cambiado sin que haya manera de saberlo.
+    sin_prueba: HashSet<usize>,
+    contada: String,
+}
+
+type Foto = [Option<String>; 3];
+
+const NOMBRES: [&str; 3] = ["a.md", "b.md", "c.md"];
+
+impl Historia {
+    fn nueva(semilla: u64) -> Self {
         let mut azar = Azar(semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let obra = Obra::nueva(&format!("azar-{semilla}"));
         if !azar.si(4) {
             obra.pon("a.md", b"principio\nmedio\nfinal\n");
         }
-        let mut diario = obra.hilo(1);
-        let (mut paso, mut ajenas) = (0, 0);
-        let a_solas = azar.si(3);
-        // Cómo ha ido estando cada archivo: de ahí tiene que salir lo que vuelva.
-        let estuvo = std::cell::RefCell::new(Vec::<(usize, Option<String>)>::new());
-        let historia = std::cell::RefCell::new(String::new());
-        let cuenta = |que: String| *historia.borrow_mut() += &format!("\n  {que}");
-        let apunta = |obra: &Obra| (0..2).for_each(|cual| estuvo.borrow_mut().push((cual, obra.hay(NOMBRES[cual]))));
-        let otro_mete = |obra: &Obra, azar: &mut Azar, ajenas: &mut usize| {
-            let cual = NOMBRES[azar.de(2)];
-            if a_solas {
-                return;
+        let (diario, a_solas) = (obra.hilo(1), azar.si(3));
+        Self { obra, azar, diario, a_solas, paso: 0, ajenas: 0, sin_prueba: HashSet::new(), contada: String::new() }
+    }
+
+    fn di(&mut self, que: String) {
+        self.contada += &format!("\n  {que}");
+    }
+
+    fn foto(&self) -> Foto {
+        NOMBRES.map(|nombre| self.obra.hay(nombre))
+    }
+
+    fn otro_mete(&mut self) {
+        if self.a_solas {
+            return;
+        }
+        let nombre = NOMBRES[self.azar.de(3)];
+        self.ajenas += 1;
+        let (habia, suya) = (self.obra.hay(nombre).unwrap_or_default(), format!("ajena {}\n", self.ajenas));
+        let queda = if self.azar.si(2) { habia + &suya } else { suya + &habia };
+        self.obra.pon(nombre, queda.as_bytes());
+        self.di(format!("otro mete «ajena {}» en {nombre}: {queda:?}", self.ajenas));
+    }
+
+    fn dice(&mut self, id: &str, nombre: &str, entrada: &Value) {
+        self.diario.va_a(id, nombre, entrada, &self.obra.sitio());
+    }
+
+    fn un_paso(&mut self) {
+        self.paso += 1;
+        let (cual, id) = (self.azar.de(3), format!("p{}", self.paso));
+        let hay = self.obra.hay(NOMBRES[cual]);
+        match self.azar.de(8) {
+            0 if hay.is_some() => self.borra(&id, cual),
+            1 if hay.is_some() => {
+                if let Some(a) = (0..3).find(|a| self.obra.hay(NOMBRES[*a]).is_none()) {
+                    self.mueve(&id, cual, a);
+                }
             }
-            *ajenas += 1;
-            let (habia, suya) = (obra.hay(cual).unwrap_or_default(), format!("ajena {ajenas}\n"));
-            let queda = if azar.si(2) { habia + &suya } else { suya + &habia };
-            obra.pon(cual, queda.as_bytes());
-            cuenta(format!("otro mete «ajena {ajenas}» en {cual}: {queda:?}"));
+            2 if hay.is_some() => self.dos_a_la_vez(&id, cual),
+            _ => self.cambia(&id, cual),
+        }
+    }
+
+    /// Cómo acaba un paso que ya ha hecho lo suyo. Casi siempre, bien.
+    fn acaba(&mut self, id: &str, cuales: &[usize], sabido: bool, dicho: &str) {
+        match self.azar.de(8) {
+            0 => {
+                self.di("  se corta sin decirlo".into());
+                self.diario.acaba();
+            }
+            1 => {
+                self.di("  dice que ha fallado, y lo ha hecho".into());
+                self.diario.hecho(id, true, "");
+            }
+            _ => return self.diario.hecho(id, false, dicho),
+        }
+        if !sabido {
+            self.sin_prueba.extend(cuales);
+        }
+    }
+
+    fn borra(&mut self, id: &str, cual: usize) {
+        let (nombre, ruta) = (NOMBRES[cual], self.obra.ruta(NOMBRES[cual]));
+        let (leido, a_tiempo, lo_dice) = (self.azar.si(2), self.azar.si(2), self.azar.si(2));
+        if leido {
+            self.obra.lee(&mut self.diario, nombre);
+        }
+        let texto = self.obra.hay(nombre).unwrap();
+        let mut suyo = json!({"ruta": ruta, "clase": "borra"});
+        if lo_dice {
+            suyo["parche"] = json!(texto);
+        }
+        let dicho = json!({"file_path": ruta, "archivos": [suyo]});
+        if a_tiempo {
+            self.dice(id, "Edit", &dicho);
+        }
+        self.obra.quita(nombre);
+        self.di(format!("{id}: borra {nombre}, leído {leido}, a tiempo {a_tiempo}, lo dice {lo_dice}"));
+        self.dice(id, "Edit", &dicho);
+        self.acaba(id, &[cual], leido || a_tiempo, "");
+    }
+
+    fn mueve(&mut self, id: &str, cual: usize, a: usize) {
+        let (de, al) = (self.obra.ruta(NOMBRES[cual]), self.obra.ruta(NOMBRES[a]));
+        let (a_tiempo, codex, cambia) = (self.azar.si(2), self.azar.si(2), self.azar.si(2));
+        let antes = self.obra.hay(NOMBRES[cual]).unwrap();
+        let ahora = if cambia { format!("{antes}ia {}\n", self.paso) } else { antes.clone() };
+        let dicho = if codex {
+            let largo = antes.lines().count();
+            let parche = if cambia { format!("@@ -{largo},0 +{},1 @@\n+ia {}\n", largo + 1, self.paso) } else { String::new() };
+            json!({"file_path": de, "archivos": [{"ruta": de, "a": al, "clase": "cambia", "parche": parche}]})
+        } else {
+            let suyo = json!({"ruta": al, "clase": "cambia", "antes": antes, "ahora": ahora});
+            json!({"file_path": al, "archivos": [suyo], "sitios": [de, al], "movidos": [{"de": NOMBRES[cual], "a": NOMBRES[a]}]})
         };
-        let mensajes = 1 + azar.de(3);
+        if a_tiempo {
+            self.dice(id, "Edit", &dicho);
+        }
+        fs::rename(&de, &al).unwrap();
+        self.obra.pon(NOMBRES[a], ahora.as_bytes());
+        self.di(format!("{id}: mueve {} a {}, a tiempo {a_tiempo}, como Codex {codex}: {ahora:?}", NOMBRES[cual], NOMBRES[a]));
+        self.dice(id, "Edit", &dicho);
+        self.acaba(id, &[cual, a], false, "");
+    }
+
+    /// Dos cambios en un mismo paso, con permiso o sin él. Del primero no cuenta nada.
+    fn dos_a_la_vez(&mut self, id: &str, cual: usize) {
+        let (nombre, ruta) = (NOMBRES[cual], self.obra.ruta(NOMBRES[cual]));
+        let (leido, permiso) = (self.azar.si(2), self.azar.si(2));
+        if leido {
+            self.obra.lee(&mut self.diario, nombre);
+        }
+        let habia = self.obra.hay(nombre).unwrap();
+        let suyas: Vec<String> = habia.lines().filter(|linea| !linea.starts_with("ajena")).map(String::from).collect();
+        if suyas.len() < 2 {
+            return self.cambia(id, cual);
+        }
+        let medio = habia.replacen(&suyas[0], &format!("uno {}", self.paso), 1);
+        let queda = medio.replacen(&suyas[1], &format!("dos {}", self.paso), 1);
+        let ids = [format!("{id}a"), format!("{id}b")];
+        let pasos = [(&suyas[0], "uno"), (&suyas[1], "dos")]
+            .map(|(quita, pone)| json!({"file_path": ruta, "old_string": quita, "new_string": format!("{pone} {}", self.paso)}));
+        self.di(format!("{id}: dos a la vez en {nombre}, leído {leido}, permiso {permiso}: {queda:?}"));
+        for (id, dicho) in ids.iter().zip(&pasos).filter(|_| permiso) {
+            self.dice(id, "Edit", dicho);
+            self.diario.permitido(id, Mirados::de(dicho, &self.obra.sitio()));
+        }
+        self.obra.pon(nombre, queda.as_bytes());
+        ids.iter().zip(&pasos).for_each(|(id, dicho)| self.dice(id, "Edit", dicho));
+        self.diario.hecho(&ids[0], false, "");
+        if self.azar.si(2) {
+            let suyo = json!({"ruta": ruta, "clase": "cambia", "antes": medio, "ahora": queda});
+            self.dice(&ids[1], "Edit", &json!({"file_path": ruta, "archivos": [suyo]}));
+        }
+        self.diario.hecho(&ids[1], false, "");
+    }
+
+    /// Escribe un archivo entero, o cambia una línea por otra. Con permiso o sin él.
+    fn cambia(&mut self, id: &str, cual: usize) {
+        let (nombre, ruta) = (NOMBRES[cual], self.obra.ruta(NOMBRES[cual]));
+        let suya = |linea: &&str| !linea.starts_with("ajena");
+        // Si no hay ninguna línea que cambiar, solo puede escribirlo entero.
+        let escribe = self.azar.si(3) || !self.obra.hay(nombre).is_some_and(|habia| habia.lines().any(|linea| suya(&linea)));
+        // La que escribe un archivo entero parte de lo que ha leído, aunque luego haya cambiado.
+        let (leido, ha_leido) = (self.obra.hay(nombre), escribe || self.azar.si(3));
+        if ha_leido {
+            self.obra.lee(&mut self.diario, nombre);
+        }
+        if self.azar.si(4) {
+            self.otro_mete();
+        }
+        let mut habia = self.obra.hay(nombre);
+        let suyas: Vec<String> = habia.iter().flat_map(|habia| habia.lines()).filter(suya).map(String::from).collect();
+        let mut quita = if suyas.is_empty() { String::new() } else { suyas[self.azar.de(suyas.len())].clone() };
+        let mut pone = format!("ia {}", self.paso);
+        if !escribe && self.azar.si(4) {
+            (quita, pone) = (format!("{quita}\n"), String::new());
+        }
+        let queda = |habia: &Option<String>| match escribe {
+            true => format!("{}{pone}\n", leido.clone().unwrap_or_default()),
+            false => habia.clone().unwrap_or_default().replacen(&quita, &pone, 1),
+        };
+        let entrada = |queda: &str| match escribe {
+            true => json!({"file_path": ruta, "content": queda}),
+            false => json!({"file_path": ruta, "old_string": quita, "new_string": pone}),
+        };
+        let (a_tiempo, espera) = (self.azar.si(2), self.azar.si(3));
+        let herramienta = if escribe { "Write" } else { "Edit" };
+        self.di(format!("{id}: {herramienta} {nombre}, leído {ha_leido}, a tiempo {a_tiempo}, espera {espera}, «{quita}» por «{pone}»"));
+        if a_tiempo || espera {
+            self.dice(id, herramienta, &entrada(&queda(&habia)));
+        }
+        if espera {
+            // La persona se lo piensa, y mientras tanto puede pasar de todo.
+            if self.azar.si(2) {
+                self.otro_mete();
+            }
+            if self.azar.si(3) {
+                self.diario.negado(id);
+                self.di("  se le dice que no".into());
+                return self.diario.hecho(id, true, "");
+            }
+            if self.azar.si(4) {
+                self.di("  se corta sin hacerlo".into());
+                return self.diario.acaba();
+            }
+            self.diario.permitido(id, Mirados::de(&json!({"file_path": ruta}), &self.obra.sitio()));
+            habia = self.obra.hay(nombre);
+        }
+        let nueva = queda(&habia);
+        if habia.as_deref() == Some(&nueva) {
+            return self.diario.hecho(id, true, "");
+        }
+        self.obra.pon(nombre, nueva.as_bytes());
+        self.di(format!("  lo hace: {nueva:?}"));
+        if !(a_tiempo || espera) {
+            self.dice(id, herramienta, &entrada(&nueva));
+        }
+        // Justo después, antes de que Lup mire.
+        if self.azar.si(6) {
+            self.otro_mete();
+        }
+        if self.azar.si(2) {
+            let clase = if habia.is_some() { "cambia" } else { "nuevo" };
+            let suyo = json!({"ruta": ruta, "clase": clase, "antes": habia, "ahora": nueva});
+            self.dice(id, "Edit", &json!({"file_path": ruta, "archivos": [suyo]}));
+            self.di("  lo cuenta entero".into());
+        }
+        let dicho = if habia.is_some() { "Wrote file" } else { "Created file" };
+        let dicho = if self.azar.si(3) { "" } else { dicho };
+        self.acaba(id, &[cual], ha_leido || a_tiempo || espera, dicho);
+    }
+
+    /// Vuelve a ese mensaje y mira que no falte nada. Devuelve cuántos han vuelto.
+    fn vuelve(&mut self, numero: &str, estaba: &Foto) -> usize {
+        let antes = self.foto();
+        let punto = self.diario.punto(numero).unwrap();
+        // Lo mismo que enseña la tarjeta.
+        let (vistos, sin_saber) = los_de_lup(&punto.archivos, &punto.hecho.archivos, self.diario.carpeta());
+        let marcados: Vec<_> = vistos.iter().filter(|uno| uno.otra_mano).map(|uno| uno.ruta.clone()).collect();
+        let vueltos = self.obra.vuelve(&mut self.diario, numero);
+        self.di(format!("vuelve a {numero}: {vueltos:?}"));
+        let (ahora, contada) = (self.foto(), &self.contada);
+        let ajenas = |foto: &Foto| -> HashSet<String> {
+            let lineas = foto.iter().flatten().flat_map(|texto| texto.lines()).filter(|linea| linea.starts_with("ajena"));
+            lineas.map(String::from).collect()
+        };
+        let (habia, quedan) = (ajenas(&antes), ajenas(&ahora));
+        let faltan: Vec<_> = habia.difference(&quedan).collect();
+        assert!(faltan.is_empty(), "se ha perdido {faltan:?} de otro{contada}");
+        for (cual, nombre) in NOMBRES.iter().enumerate() {
+            let es_el = |ruta: &PathBuf| mismo(ruta, &self.obra.ruta(nombre));
+            let vuelto = vueltos.iter().any(es_el);
+            assert!(vuelto || ahora[cual] == antes[cual], "{nombre} no volvía, y ha cambiado{contada}");
+            let dicho = marcados.iter().chain(&sin_saber).any(es_el);
+            if self.a_solas && !self.sin_prueba.contains(&cual) {
+                assert!(dicho || ahora[cual] == estaba[cual], "{nombre} no está como en {numero}, y no se dice: {:?}{contada}", ahora[cual]);
+            }
+        }
+        if self.a_solas && self.sin_prueba.is_empty() {
+            assert!(marcados.is_empty(), "no hay nadie más, y dice que sí: {marcados:?}{contada}");
+        }
+        vueltos.len()
+    }
+}
+
+/// Pase lo que pase, al volver ninguna línea de otro desaparece de la carpeta. En una de cada tres historias no hay nadie
+/// más: ahí todo tiene que quedar justo como estaba, o decirse que no, y no se puede sospechar de nadie.
+#[test]
+fn pase_lo_que_pase_no_se_pierde_nada_de_otro() {
+    // Para probar muchas más: LUP_HISTORIAS=1000-1999
+    let cuales = std::env::var("LUP_HISTORIAS").ok();
+    let cuales = cuales.as_deref().and_then(|dicho| dicho.split_once('-')).and_then(|(de, a)| Some((de.parse().ok()?, a.parse().ok()?)));
+    let (de, a): (u64, u64) = cuales.unwrap_or((1, 60));
+    let mut han_vuelto = 0;
+    for semilla in de..=a {
+        let mut una = Historia::nueva(semilla);
+        una.di(format!("semilla {semilla}, a solas {}", una.a_solas));
+        // Los mensajes que siguen en la conversación, y cómo estaba todo al mandarlos.
+        let mut siguen: Vec<(String, Foto)> = vec![];
+        let mensajes = 1 + una.azar.de(3);
         for mensaje in 0..mensajes {
-            let numero = format!("m{mensaje}");
-            let retrato: Vec<Option<String>> = NOMBRES.iter().map(|nombre| obra.hay(nombre)).collect();
-            apunta(&obra);
-            diario.mensaje(&numero);
-            cuenta(format!("mensaje {numero}"));
-            for _ in 0..1 + azar.de(4) {
-                paso += 1;
-                let (id, nombre) = (format!("p{paso}"), NOMBRES[azar.de(2)]);
-                let ruta = obra.ruta(nombre);
-                let suya = |linea: &&str| !linea.starts_with("ajena");
-                let hay_suyas = |obra: &Obra| obra.hay(nombre).is_some_and(|habia| habia.lines().any(|linea| suya(&linea)));
-                // Si no hay ninguna línea que cambiar, solo puede escribirlo entero.
-                let escribe = azar.si(3) || !hay_suyas(&obra);
-                // La que escribe un archivo entero parte de lo que ha leído, aunque luego haya cambiado.
-                let leido = obra.hay(nombre);
-                if escribe || azar.si(3) {
-                    obra.lee(&mut diario, nombre);
-                }
-                if azar.si(4) {
-                    otro_mete(&obra, &mut azar, &mut ajenas);
-                }
-                apunta(&obra);
-                // Qué hace: escribirlo entero, o cambiar una línea por otra.
-                let habia = obra.hay(nombre);
-                let linea = habia.as_ref().and_then(|habia| {
-                    let suyas: Vec<&str> = habia.lines().filter(suya).collect();
-                    (!suyas.is_empty()).then(|| suyas[azar.de(suyas.len())].to_string())
-                });
-                let (mut quita, mut pone) = (linea.clone().unwrap_or_default(), format!("ia {paso}"));
-                assert!(escribe || linea.is_some());
-                if !escribe && azar.si(4) {
-                    (quita, pone) = (format!("{quita}\n"), String::new());
-                }
-                let entrada = |queda: &str| match escribe {
-                    true => json!({"file_path": ruta, "content": queda}),
-                    false => json!({"file_path": ruta, "old_string": quita, "new_string": pone}),
-                };
-                let queda = |habia: &Option<String>| match (escribe, habia) {
-                    (true, _) => format!("{}ia {paso}\n", leido.clone().unwrap_or_default()),
-                    (false, habia) => habia.clone().unwrap_or_default().replacen(&quita, &pone, 1),
-                };
-                let (a_tiempo, espera) = (azar.si(2), azar.si(3));
-                let nombre_del_paso = if escribe { "Write" } else { "Edit" };
-                let mut habia = habia;
-                cuenta(format!("{id}: {nombre_del_paso} {nombre}, a tiempo {a_tiempo}, espera {espera}, «{quita}» por «{pone}»"));
-                if a_tiempo || espera {
-                    diario.va_a(&id, nombre_del_paso, &entrada(&queda(&habia)), &obra.sitio());
-                }
-                if espera {
-                    // La persona se lo piensa, y mientras tanto puede pasar de todo.
-                    if azar.si(2) {
-                        otro_mete(&obra, &mut azar, &mut ajenas);
-                        apunta(&obra);
-                    }
-                    if azar.si(3) {
-                        diario.negado(&id);
-                        diario.hecho(&id, true, "");
-                        cuenta("  se le dice que no".into());
-                        continue;
-                    }
-                    if azar.si(4) {
-                        // Se corta ahí.
-                        diario.acaba();
-                        cuenta("  se corta".into());
-                        continue;
-                    }
-                    diario.permitido(&id, Mirados::de(&json!({"file_path": ruta}), &obra.sitio()));
-                    habia = obra.hay(nombre);
-                }
-                let nueva = queda(&habia);
-                if habia.as_deref() == Some(&nueva) {
-                    diario.hecho(&id, true, "");
-                    continue;
-                }
-                obra.pon(nombre, nueva.as_bytes());
-                cuenta(format!("  lo hace: {nueva:?}"));
-                if !(a_tiempo || espera) {
-                    diario.va_a(&id, nombre_del_paso, &entrada(&nueva), &obra.sitio());
-                }
-                // Justo después, antes de que Lup mire.
-                if azar.si(6) {
-                    otro_mete(&obra, &mut azar, &mut ajenas);
-                }
-                if azar.si(2) {
-                    let clase = if habia.is_some() { "cambia" } else { "nuevo" };
-                    let suyo = json!({"ruta": ruta, "clase": clase, "antes": habia, "ahora": nueva});
-                    diario.va_a(&id, "Edit", &json!({"file_path": ruta, "archivos": [suyo]}), &obra.sitio());
-                    cuenta("  lo cuenta entero".into());
-                }
-                let dicho = if habia.is_some() { "Wrote file" } else { "Created file" };
-                diario.hecho(&id, false, if azar.si(3) { "" } else { dicho });
-                apunta(&obra);
+            let (numero, foto) = (format!("m{mensaje}"), una.foto());
+            siguen.push((numero.clone(), foto.clone()));
+            una.diario.mensaje(&numero);
+            una.di(format!("mensaje {numero}"));
+            for _ in 0..1 + una.azar.de(4) {
+                una.un_paso();
             }
-            diario.acaba();
-            if azar.si(2) {
-                cuenta("con el retrato".into());
-                diario.con_el_retrato(&numero, |ruta| {
-                    let cual = NOMBRES.iter().position(|nombre| mismo(ruta, &obra.ruta(nombre)))?;
-                    retrato[cual].clone().map(String::into_bytes)
+            una.diario.acaba();
+            if una.azar.si(2) {
+                una.di("con el retrato".into());
+                let rutas = NOMBRES.map(|nombre| una.obra.ruta(nombre));
+                una.diario.con_el_retrato(&numero, |ruta| {
+                    let cual = rutas.iter().position(|suya| mismo(ruta, suya)).unwrap();
+                    foto[cual].clone().map_or(DelRetrato::NoConsta, |texto| DelRetrato::Asi(texto.into_bytes()))
                 });
             }
-            if azar.si(4) {
-                otro_mete(&obra, &mut azar, &mut ajenas);
-                apunta(&obra);
+            if una.azar.si(4) {
+                una.otro_mete();
             }
-            if azar.si(5) {
-                diario = obra.hilo(1);
+            if una.azar.si(5) {
+                una.diario = una.obra.hilo(1);
             }
             // A veces vuelve, y sigue desde ahí.
-            if mensaje + 1 == mensajes || azar.si(3) {
-                let antes: Vec<Option<String>> = NOMBRES.iter().map(|nombre| obra.hay(nombre)).collect();
-                let a_cual = format!("m{}", azar.de(mensaje + 1));
-                let marcados: Vec<_> = diario.punto(&a_cual).unwrap().archivos.into_iter().filter(|uno| uno.otra_mano).collect();
-                assert!(!a_solas || marcados.is_empty(), "{semilla}: no hay nadie más, y dice que sí: {marcados:?}{}", historia.borrow());
-                let vueltos = obra.vuelve(&mut diario, &a_cual);
-                cuenta(format!("vuelve a {a_cual}: {vueltos:?}"));
-                let historia = historia.borrow().clone();
-                for (cual, nombre) in NOMBRES.iter().enumerate() {
-                    let ahora = obra.hay(nombre);
-                    if !vueltos.iter().any(|ruta| mismo(ruta, &obra.ruta(nombre))) {
-                        assert_eq!(ahora, antes[cual], "{semilla}: {nombre} no volvía, y ha cambiado{historia}");
-                        se_han_quedado += 1;
-                        continue;
-                    }
-                    han_vuelto += 1;
-                    let ajenas_en = |texto: &Option<String>| -> Vec<String> {
-                        let lineas = texto.iter().flat_map(|texto| texto.lines()).filter(|linea| linea.starts_with("ajena"));
-                        lineas.map(String::from).collect()
-                    };
-                    let quedan = ajenas_en(&ahora);
-                    let faltan: Vec<_> = ajenas_en(&antes[cual]).into_iter().filter(|linea| !quedan.contains(linea)).collect();
-                    assert_eq!(faltan, [] as [String; 0], "{semilla}: se ha perdido algo de otro en {nombre}{historia}");
-                    assert!(estuvo.borrow().contains(&(cual, ahora.clone())), "{semilla}: {nombre} nunca estuvo así: {ahora:?}{historia}");
-                }
-                apunta(&obra);
+            if mensaje + 1 == mensajes || una.azar.si(3) {
+                let a_cual = una.azar.de(siguen.len());
+                let (numero, estaba) = siguen[a_cual].clone();
+                han_vuelto += una.vuelve(&numero, &estaba);
+                siguen.truncate(a_cual);
             }
         }
     }
-    println!("han vuelto {han_vuelto} y se han quedado {se_han_quedado}");
+    println!("han vuelto {han_vuelto}");
     assert!(han_vuelto as u64 > (a - de) / 4, "si casi nada vuelve, esto no prueba nada: {han_vuelto}");
 }
 

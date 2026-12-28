@@ -9,7 +9,7 @@ use gpui_kit::{FocusHandle, Image, ImageFormat};
 
 use super::super::Adjunto;
 use super::Que;
-use crate::charla::Pieza;
+use crate::charla::{Paso, Pieza};
 use crate::guardado::HiloGuardado;
 use crate::historial;
 use crate::motor::herramienta::{Clase, describe};
@@ -85,9 +85,9 @@ impl Plan {
     /// apuntado no está, es que no se pudo apuntar, y hay que decirlo.
     pub fn con_lo_apuntado(self, punto: Option<Punto>, copias: &Path, piezas: &[Pieza], proyecto: &Path) -> Self {
         let Some(punto) = punto else { return Self { sin_archivos: Some(SIN_APUNTAR.into()), ..self } };
-        let (archivos, no) = los_de_lup(&punto.archivos, copias);
         let mut hecho = punto.hecho;
-        hecho.archivos.extend(no);
+        let (archivos, no) = los_de_lup(&punto.archivos, &hecho.archivos, copias);
+        hecho.archivos = no;
         for ruta in los_que_ha_cambiado(piezas, proyecto) {
             let consta = punto.archivos.iter().map(|uno| &uno.ruta).chain(&hecho.archivos).any(|otra| mismo(otra, &ruta));
             if !consta {
@@ -101,6 +101,16 @@ impl Plan {
             _ => Some(SIN_CAMBIOS),
         };
         Self { archivos, hecho, quien: Some(Quien::Lup), sin_archivos: sin_archivos.map(Into::into), ..self }
+    }
+
+    /// Que ese vuelva también, o que se quede, con los otros sitios por los que ha pasado.
+    pub fn cambia_de_idea(&mut self, ruta: &Path) {
+        let con = self.archivos.iter().find(|archivo| archivo.ruta == ruta).map(|archivo| archivo.con.clone()).unwrap_or_default();
+        let vuelve = !self.tambien.contains(ruta);
+        let juntos = self.archivos.iter().map(|archivo| &archivo.ruta).filter(|otra| *otra == ruta || con.iter().any(|con| mismo(con, otra)));
+        for uno in juntos.cloned().collect::<Vec<_>>() {
+            if vuelve { self.tambien.insert(uno) } else { self.tambien.remove(&uno) };
+        }
     }
 
     /// Los que no vuelven: alguien los ha cambiado después, y la persona no ha dicho que sí.
@@ -170,8 +180,9 @@ fn los_que_ha_cambiado(piezas: &[Pieza], proyecto: &Path) -> Vec<PathBuf> {
         _ => None,
     });
     let edita = suyos.filter(|paso| describe(&paso.nombre, &paso.entrada).clase == Clase::Edicion);
-    // Alguna dice un título donde va el archivo: eso no está en el disco.
-    edita.flat_map(|paso| los_que_nombra(&paso.entrada, proyecto)).filter(|ruta| ruta.is_file()).collect()
+    // Alguna dice un título donde va el archivo: eso no está en el disco. De los que cuenta uno a uno no hay duda.
+    let de_verdad = |paso: &Paso, ruta: &PathBuf| paso.entrada["archivos"].is_array() || ruta.is_file();
+    edita.flat_map(|paso| los_que_nombra(&paso.entrada, proyecto).into_iter().filter(|ruta| de_verdad(paso, ruta))).collect()
 }
 
 /// En cuál de sus conversaciones está ese mensaje, las que hay antes de esa, y lo que apuntó Claude de él.
@@ -258,6 +269,14 @@ mod pruebas {
         assert_eq!((plan.se_quedan(), plan.cuantos_vuelven()), (vec![PathBuf::from("C:\\pan\\b.md")], 1));
         plan.tambien.insert("C:\\pan\\b.md".into());
         assert_eq!((plan.se_quedan(), plan.cuantos_vuelven()), (vec![], 2));
+        // Los dos sitios de uno que se ha movido van juntos.
+        plan.archivos.iter_mut().for_each(|archivo| archivo.otra_mano = true);
+        plan.archivos[0].con = vec!["c:\\pan\\B.md".into()];
+        plan.tambien.clear();
+        plan.cambia_de_idea(Path::new("C:\\pan\\a.md"));
+        assert_eq!(plan.cuantos_vuelven(), 2);
+        plan.cambia_de_idea(Path::new("C:\\pan\\a.md"));
+        assert_eq!(plan.cuantos_vuelven(), 0);
     }
 
     #[test]

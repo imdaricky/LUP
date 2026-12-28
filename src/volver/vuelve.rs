@@ -31,6 +31,10 @@ pub struct Archivo {
     pub cambio: Cambio,
     /// Ha cambiado después de que la IA lo tocara: ese trabajo se perdería.
     pub otra_mano: bool,
+    /// Los sitios por los que ha pasado, si lo ha movido: vuelven todos, o ninguno.
+    pub con: Vec<PathBuf>,
+    /// Se queda porque se queda ese otro.
+    pub por: Option<PathBuf>,
     /// Cómo estaba al mirarlo. Si cambia antes de que la persona diga que sí, hay que mirarlo otra vez.
     huella: Option<u64>,
     /// Cómo tiene que quedar, si se sabe.
@@ -60,7 +64,7 @@ impl Archivo {
 impl Archivo {
     pub fn de_mentira(ruta: &str, otra_mano: bool) -> Self {
         let cambio = Cambio { ruta: ruta.into(), como: Como::Cambia, lineas: vec![] };
-        Self { ruta: ruta.into(), cambio, otra_mano, huella: None, era: Era::NoSeSabe }
+        Self { ruta: ruta.into(), cambio, otra_mano, con: vec![], por: None, huella: None, era: Era::NoSeSabe }
     }
 }
 
@@ -78,18 +82,62 @@ pub fn que_volveria(a_quien: &AQuien, tocados: &[Tocado], copias: &Path) -> Resu
     rutas.into_iter().map(|ruta| mira(ruta, tocados, copias)).collect()
 }
 
-/// Lo mismo, con las copias de Lup: los que no están ya como entonces. Aparte, los que no se dejan leer.
-pub fn los_de_lup(tocados: &[Tocado], copias: &Path) -> (Vec<Archivo>, Vec<PathBuf>) {
-    let (mut vuelven, mut no) = (vec![], vec![]);
+/// Lo mismo, con las copias de Lup: los que no están ya como entonces. Aparte, todos los que no se sabe cómo estaban, con
+/// los que ya venían en `sin_saber`.
+pub fn los_de_lup(tocados: &[Tocado], sin_saber: &[PathBuf], copias: &Path) -> (Vec<Archivo>, Vec<PathBuf>) {
+    let (mut vuelven, mut no, mut marcados) = (vec![], sin_saber.to_vec(), vec![]);
     for tocado in tocados {
         match mira(tocado.ruta.clone(), tocados, copias) {
             Ok(archivo) if archivo.era == Era::NoSeSabe => no.push(archivo.ruta),
-            Ok(archivo) if ha_vuelto(&archivo) => {}
-            Ok(archivo) => vuelven.push(archivo),
+            Ok(archivo) => {
+                // También si ya está como entonces: el otro sitio puede llevar dentro lo que alguien cambió en este.
+                if archivo.otra_mano {
+                    marcados.push(archivo.ruta.clone());
+                }
+                if !ha_vuelto(&archivo) {
+                    vuelven.push(archivo);
+                }
+            }
             Err(_) => no.push(tocado.ruta.clone()),
         }
     }
+    los_movidos_van_juntos(tocados, &marcados, &mut vuelven, &mut no);
     (vuelven, no)
+}
+
+/// Quitar un archivo del sitio nuevo sin devolverlo al de antes sería perderlo.
+fn los_movidos_van_juntos(tocados: &[Tocado], marcados: &[PathBuf], vuelven: &mut Vec<Archivo>, no: &mut Vec<PathBuf>) {
+    let grupos: Vec<Vec<PathBuf>> = vuelven.iter().map(|archivo| por_donde_ha_pasado(&archivo.ruta, tocados)).collect();
+    for (archivo, grupo) in vuelven.iter_mut().zip(grupos) {
+        archivo.con = grupo;
+    }
+    let es_de = |ruta: &Path, grupo: &[PathBuf]| grupo.iter().any(|otra| mismo(otra, ruta));
+    let sin_saber = no.clone();
+    for perdido in vuelven.extract_if(.., |archivo| sin_saber.iter().any(|ruta| es_de(ruta, &archivo.con))) {
+        no.push(perdido.ruta);
+    }
+    for archivo in vuelven.iter_mut().filter(|archivo| !archivo.otra_mano) {
+        archivo.por = marcados.iter().find(|ruta| es_de(ruta, &archivo.con)).cloned();
+        archivo.otra_mano = archivo.por.is_some();
+    }
+}
+
+/// De un sitio a otro, y a otro. Sin él.
+fn por_donde_ha_pasado(ruta: &Path, tocados: &[Tocado]) -> Vec<PathBuf> {
+    let mut grupo = vec![ruta.to_path_buf()];
+    let mut va = 0;
+    while va < grupo.len() {
+        let suyos = tocados.iter().filter(|tocado| mismo(&tocado.ruta, &grupo[va])).flat_map(|tocado| tocado.con.clone());
+        let a_el = tocados.iter().filter(|tocado| tocado.con.iter().any(|con| mismo(con, &grupo[va]))).map(|tocado| tocado.ruta.clone());
+        for otra in suyos.chain(a_el).collect::<Vec<_>>() {
+            if !grupo.iter().any(|ya| mismo(ya, &otra)) {
+                grupo.push(otra);
+            }
+        }
+        va += 1;
+    }
+    grupo.remove(0);
+    grupo
 }
 
 fn mira(ruta: PathBuf, tocados: &[Tocado], copias: &Path) -> Result<Archivo, NoVuelve> {
@@ -116,7 +164,7 @@ fn mira(ruta: PathBuf, tocados: &[Tocado], copias: &Path) -> Result<Archivo, NoV
     });
     let (como, lineas) = que_le_pasa(&hay, &era);
     let cambio = Cambio { ruta: ruta.to_string_lossy().into_owned(), como, lineas };
-    Ok(Archivo { cambio, otra_mano, huella: huella(&hay), era, ruta })
+    Ok(Archivo { cambio, otra_mano, con: vec![], por: None, huella: huella(&hay), era, ruta })
 }
 
 fn no_es_texto(bytes: &[u8]) -> bool {
@@ -225,7 +273,7 @@ mod pruebas {
     use super::*;
 
     fn tocado(ruta: &Path, copia: Option<&str>, dejo: Option<&str>) -> Tocado {
-        Tocado { ruta: ruta.into(), copia: copia.map(Into::into), dejo: dejo.map(Into::into), exacto: None, borro: false, cuando: None, otra_mano: false }
+        Tocado { ruta: ruta.into(), copia: copia.map(Into::into), dejo: dejo.map(Into::into), exacto: None, borro: false, cuando: None, otra_mano: false, con: vec![] }
     }
 
     #[test]
@@ -274,7 +322,7 @@ mod pruebas {
             // Lo borró ella, y así sigue: nadie más lo ha tocado.
             Tocado { borro: true, ..tocado(&ruta("borrado.md"), Some("a@v1"), None) },
         ];
-        let (vuelven, no) = los_de_lup(&tocados, casa.sitio());
+        let (vuelven, no) = los_de_lup(&tocados, &[], casa.sitio());
         let vistos: Vec<_> = vuelven.iter().map(|uno| (uno.ruta.clone(), uno.otra_mano)).collect();
         assert_eq!(vistos, [
             (ruta("a.md"), false), (ruta("nuevo.md"), false), (ruta("a mano.md"), true), (ruta("borrado.md"), false),
@@ -287,7 +335,7 @@ mod pruebas {
         assert_eq!([hay("otro.md"), hay("a mano.md")], [Some(del_otro.to_vec()), Some(b"tres".to_vec())]);
         // Si algo cambia entre que se enseña y se dice que sí, no se toca nada.
         std::fs::write(ruta("a.md"), "dos\r\n").unwrap();
-        let (vuelven, _) = los_de_lup(&tocados[..1], casa.sitio());
+        let (vuelven, _) = los_de_lup(&tocados[..1], &[], casa.sitio());
         std::fs::write(ruta("a.md"), "recién escrito").unwrap();
         assert!(vuelve(&Quien::Lup, &vuelven, &[], ruta("copia 2")).unwrap_err().contains("No se ha tocado nada"));
         assert_eq!(hay("a.md"), Some(b"reci\xc3\xa9n escrito".to_vec()));

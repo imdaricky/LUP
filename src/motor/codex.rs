@@ -343,11 +343,13 @@ impl Codex {
             }
             _ => return None,
         };
+        let aparte = datos["networkApprovalContext"].is_object() || texto(datos, "kind") == "writeStdin";
         if let Some(razon) = datos["reason"].as_str() {
             entrada["razon"] = json!(razon);
         }
         Some(Permiso {
-            paso: datos["itemId"].as_str().map(Into::into),
+            // El de conectarse o escribirle a un programa en marcha es otro permiso para la misma orden, que sigue su camino.
+            paso: datos["itemId"].as_str().filter(|_| !aparte).map(Into::into),
             id: linea["id"].to_string(),
             herramienta: herramienta.into(),
             entrada,
@@ -788,6 +790,21 @@ mod pruebas {
             ("Quiere conectarse a registry.npmjs.org.".into(), "Permitir siempre conectarse a registry.npmjs.org en este hilo".into())
         );
         assert_eq!(pide(json!({"kind":"writeStdin","command":"y"})).0, "Es para escribirle a un programa que ya está en marcha.");
+    }
+
+    /// Decir que no a que se conecte no es decir que no a la orden: esa sigue.
+    #[test]
+    fn el_permiso_dice_de_que_paso_es_si_es_para_hacerlo() {
+        let mut c = Codex::nueva("C:\\x", None, None, "default");
+        let mut paso = |metodo: &str, datos: Value| {
+            let (s, _) = c.oye(&json!({"id": 1, "method": metodo, "params": datos}));
+            s.into_iter().find_map(|suceso| if let Suceso::Permiso(permiso) = suceso { Some(permiso.paso) } else { None }).unwrap()
+        };
+        let orden = "item/commandExecution/requestApproval";
+        assert_eq!(paso(orden, json!({"itemId": "i1", "command": "npm i"})).as_deref(), Some("i1"));
+        assert_eq!(paso(orden, json!({"itemId": "i1", "command": "npm i", "networkApprovalContext": {"host": "x.com"}})), None);
+        assert_eq!(paso(orden, json!({"itemId": "i1", "command": "npm i", "kind": "writeStdin"})), None);
+        assert_eq!(paso("item/fileChange/requestApproval", json!({"itemId": "i2"})).as_deref(), Some("i2"));
     }
 
     #[test]

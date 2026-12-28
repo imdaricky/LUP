@@ -13,30 +13,39 @@ use crate::guardado;
 use crate::ias::Habla;
 use crate::motor::{ClaseOpcion, ClasePermiso, Permiso, Respuesta, Suceso};
 use crate::repo::en_bruto;
-use crate::volver::diario::{Diario, Mirados};
+use crate::volver::diario::{DelRetrato, Diario, Mirados};
 
-/// Cómo estaba un archivo en el retrato. Nada, si ahí no está: puede ser que git no lo siga, y no que no estuviera.
-fn del_retrato(raiz: &Path, foto: &str, ruta: &Path) -> Option<Vec<u8>> {
+/// Cómo estaba un archivo en el retrato.
+fn del_retrato(raiz: &Path, foto: &str, ruta: &Path) -> DelRetrato {
+    match busca_en(raiz, foto, ruta) {
+        None => DelRetrato::NoConsta,
+        Some(None) => DelRetrato::SinClaro,
+        Some(Some(bytes)) => DelRetrato::Asi(bytes),
+    }
+}
+
+/// Nada, si ahí no está. Está y nada, si no se sabe cómo era exactamente.
+fn busca_en(raiz: &Path, foto: &str, ruta: &Path) -> Option<Option<Vec<u8>>> {
     let entera = |ruta: &Path| ruta.to_string_lossy().replace('\\', "/");
     let (raiz_entera, ruta) = (format!("{}/", entera(raiz).trim_end_matches('/')), entera(ruta));
     let dentro = ruta.get(..raiz_entera.len()).filter(|suya| suya.to_lowercase() == raiz_entera.to_lowercase());
     let suya = dentro.map(|_| &ruta[raiz_entera.len()..])?;
     let en_git = format!("{foto}:{suya}");
     let guardado = en_bruto(raiz, &["cat-file", "blob", &en_git], b"").ok()?;
-    let en_el_disco = en_bruto(raiz, &["cat-file", "--filters", &en_git], b"").ok()?;
+    let Ok(en_el_disco) = en_bruto(raiz, &["cat-file", "--filters", &en_git], b"") else { return Some(None) };
     if guardado == en_el_disco {
-        return Some(guardado);
+        return Some(Some(guardado));
     }
     // Con «autocrlf», al sacarlo git le pone los finales de línea de Windows, los tuviera o no. Lo aclara lo que ocupaba la
     // última vez que se guardó. Si ni así se sabe, no se devuelve de cualquier manera.
-    let ocupaba = ocupaba(raiz, suya)?;
+    let Some(ocupaba) = ocupaba(raiz, suya) else { return Some(None) };
     let en_el_indice = format!(":{suya}");
     let largo = |como| en_bruto(raiz, &["cat-file", como, &en_el_indice], b"").ok().map(|bytes| bytes.len());
-    match () {
+    Some(match () {
         _ if largo("blob") == Some(ocupaba) => Some(guardado),
         _ if largo("--filters") == Some(ocupaba) => Some(en_el_disco),
         _ => None,
-    }
+    })
 }
 
 /// Lo que ocupaba en el disco la última vez que git lo miró y estaba como en su índice.
@@ -163,7 +172,7 @@ impl Conversacion {
 
 #[cfg(test)]
 mod pruebas {
-    use super::del_retrato;
+    use super::busca_en;
     use crate::copias::retrata;
     use crate::repo::en_bruto;
     use crate::repo::pruebas::{guarda_todo, pon, repo_de_usar_y_tirar};
@@ -179,12 +188,12 @@ mod pruebas {
         pon(&base, "secreto.txt", "x\n");
         let foto = retrata(&base).unwrap().guardado;
         pon(&base, "sub/ñu.txt", "de la IA\n");
-        let era = |ruta: &str| del_retrato(&base, &foto, &base.join(ruta)).map(|bytes| String::from_utf8(bytes).unwrap());
+        let era = |ruta: &str| busca_en(&base, &foto, &base.join(ruta)).map(|bytes| String::from_utf8(bytes.unwrap()).unwrap());
         assert_eq!(era("sub\\ñu.txt").as_deref(), Some("a mano\r\n"));
         assert_eq!(era("suelto.txt").as_deref(), Some("sin guardar\n"));
         // Uno que git no sigue no está en el retrato, y eso no quiere decir que no estuviera.
         assert_eq!([era("secreto.txt"), era("no está.txt")], [None, None]);
-        assert_eq!(del_retrato(&base, &foto, &base.with_file_name("fuera.txt")), None);
+        assert_eq!(busca_en(&base, &foto, &base.with_file_name("fuera.txt")), None);
     }
 
     /// Con «autocrlf», que en Windows viene puesto, git guarda todos los archivos con los mismos finales de línea.
@@ -200,10 +209,10 @@ mod pruebas {
         pon(&base, hay[0].0, hay[0].1);
         pon(&base, "nuevo.sh", "uno\n");
         let foto = retrata(&base).unwrap().guardado;
-        assert_eq!(del_retrato(&base, &foto, &base.join("nuevo.sh")), None);
+        assert_eq!(busca_en(&base, &foto, &base.join("nuevo.sh")), Some(None), "está, y no se sabe con qué finales");
         for (nombre, era) in hay {
             pon(&base, nombre, "de la IA\n");
-            let sale = del_retrato(&base, &foto, &base.join(nombre)).map(|bytes| String::from_utf8(bytes).unwrap());
+            let sale = busca_en(&base, &foto, &base.join(nombre)).flatten().map(|bytes| String::from_utf8(bytes).unwrap());
             assert_eq!(sale.as_deref(), Some(era), "{nombre}");
         }
     }

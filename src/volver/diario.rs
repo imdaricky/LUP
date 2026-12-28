@@ -30,7 +30,7 @@ use crate::motor::texto;
 use crate::piezas::ahora;
 
 pub use cuenta::los_que_nombra;
-use cuenta::{Cadena, Cambio, Contado, Deducido, Estado, Pide, Trozo, Visto, consta, contados, deduce, llega_a, los_que_mueve};
+use cuenta::{Cadena, Cambio, Contado, Deducido, Estado, Pide, Trozo, Visto, consta, contados, deduce, llega_a, los_que_mueve, quiza};
 
 const INDICE: &str = "indice.json";
 /// Lo mismo que se guardan las copias de haber vuelto.
@@ -65,6 +65,32 @@ struct Apunte {
     cadena: Option<Cadena>,
     #[serde(skip)]
     pide: Option<Pide>,
+    /// El otro sitio, si lo ha movido. Los dos vuelven juntos, o no vuelve ninguno.
+    #[serde(default)]
+    con: Vec<PathBuf>,
+}
+
+impl Apunte {
+    fn nuevo(ruta: PathBuf, habia: Guardado, dejo: Guardado) -> Self {
+        let (cadena, pide, con) = (None, None, vec![]);
+        Self { ruta, habia, dejo, cuando: ahora(), otra_mano: false, salto: false, dudoso: false, cadena, pide, con }
+    }
+}
+
+/// Un paso que ha fallado después de cambiar algo.
+struct Fallido {
+    ruta: PathBuf,
+    habia: Estado,
+    dejo: Estado,
+}
+
+/// Lo que dice el retrato de un archivo.
+pub enum DelRetrato {
+    /// No está ahí: o no estaba, o git no lo sigue.
+    NoConsta,
+    /// Estaba, y no se sabe cómo exactamente.
+    SinClaro,
+    Asi(Vec<u8>),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -98,7 +124,7 @@ pub struct Mirados(Vec<Visto>);
 impl Mirados {
     pub fn de(entrada: &Value, carpeta: &Path) -> Self {
         let rutas = los_que_nombra(entrada, carpeta).into_iter();
-        Self(rutas.map(|ruta| Visto { como: Estado::de(&ruta), ruta, seguro: true }).collect())
+        Self(rutas.map(|ruta| Visto::ahora(ruta, true)).collect())
     }
 }
 
@@ -106,6 +132,9 @@ pub struct Diario {
     carpeta: PathBuf,
     turnos: Vec<Turno>,
     pendientes: HashMap<String, Pendiente>,
+    fallidos: Vec<Fallido>,
+    /// Cuándo se mandó el último mensaje.
+    empezo: Option<SystemTime>,
     /// Los pasos a los que la persona ha dicho que no.
     negados: HashSet<String>,
     /// Cómo estaba lo último que se supo de cada archivo que ha leído o tocado. Con cada mensaje se mira otra vez.
@@ -134,7 +163,7 @@ impl Diario {
             Lectura::Bien(turnos) => turnos,
             _ => vec![],
         };
-        Self { carpeta, turnos, pendientes: HashMap::new(), negados: HashSet::new(), sabidos: vec![] }
+        Self { carpeta, turnos, pendientes: HashMap::new(), fallidos: vec![], empezo: None, negados: HashSet::new(), sabidos: vec![] }
     }
 
     /// Donde están guardadas las copias que nombra `punto`.
@@ -152,6 +181,7 @@ impl Diario {
         }
         self.acaba();
         self.negados.clear();
+        self.empezo = Some(SystemTime::now());
         self.mira_lo_sabido();
         self.turnos.push(Turno { numero: Some(numero.into()), ..Turno::default() });
         self.apunta();
@@ -180,7 +210,7 @@ impl Diario {
         if clase == Clase::Edicion {
             for ruta in los_que_nombra(entrada, carpeta) {
                 if !suyo.vistos.iter().any(|visto| mismo(&visto.ruta, &ruta)) {
-                    suyo.vistos.push(Visto { como: Estado::de(&ruta), ruta, seguro: false });
+                    suyo.vistos.push(Visto::ahora(ruta, false));
                 }
             }
         }
@@ -214,6 +244,12 @@ impl Diario {
         quedan.sort_by(|uno, otro| uno.0.cmp(&otro.0));
         let habia = !quedan.is_empty();
         quedan.into_iter().for_each(|(_, suyo)| self.cierra(suyo, Fin::Cortado));
+        // Lo que cambió antes de fallar no se ha vuelto a tocar: consta, y que puede no ser todo suyo.
+        for Fallido { ruta, habia, dejo } in std::mem::take(&mut self.fallidos) {
+            if self.en_este(&ruta).is_none() {
+                self.toca(ruta, Cambio { dudoso: true, ..Cambio::seguro(habia, dejo) }, None);
+            }
+        }
         if self.comprueba_lo_que_queda() || habia {
             self.apunta();
         }
@@ -266,21 +302,30 @@ impl Diario {
             let visto_de = |ruta: &Path| vistos.iter().find(|visto| mismo(&visto.ruta, ruta)).cloned();
             let Some(visto) = visto_de(de.unwrap_or(&uno.ruta)) else { continue };
             // Si no ha acabado bien, solo si lo que hay es lo que iba a dejar.
-            if !matches!(fin, Fin::Bien(_)) && !consta(&uno.como, &visto, &Estado::de(&uno.ruta)) {
-                continue;
+            if !matches!(fin, Fin::Bien(_)) {
+                let (hay, sabido) = (Estado::de(&uno.ruta), self.sabido(de.unwrap_or(&uno.ruta)));
+                if !consta(&uno.como, &visto, &sabido, &hay) {
+                    if matches!(fin, Fin::Cortado) && self.en_este(&uno.ruta).is_none() && quiza(&uno.como, &visto, &sabido, &hay) {
+                        quedan.retain(|otro| !mismo(&otro.ruta, &uno.ruta));
+                        self.toca(uno.ruta, Cambio::a_ciegas(hay), None);
+                    }
+                    continue;
+                }
             }
             quedan.retain(|otro| !mismo(&otro.ruta, &uno.ruta) && !de.is_some_and(|de| mismo(&otro.ruta, de)));
             self.cuenta(uno, de, visto, &visto_de);
         }
-        for Visto { ruta, como, seguro } in quedan {
+        for Visto { ruta, como, seguro, .. } in quedan {
             let hay = Estado::de(&ruta);
             let ya_consta = self.en_este(&ruta).is_some() && self.como_lo_dejo(&ruta).is_some_and(|dejo| dejo.igual(&hay));
             match fin {
                 // Lo ha cambiado, y no cuenta cómo.
-                Fin::Bien(_) if como != hay && (seguro || !como.a_medias_de(&hay)) => self.toca(ruta, Cambio::seguro(como, hay)),
+                Fin::Bien(_) if como != hay && (seguro || !como.a_medias_de(&hay)) => self.toca(ruta, Cambio::seguro(como, hay), None),
                 // O no lo ha cambiado, o cuando se miró ya lo había hecho, o estaba en ello.
-                Fin::Bien(_) if hay != Estado::NoEsta || como != hay => self.toca(ruta, Cambio::a_ciegas(hay)),
-                Fin::Cortado if como != hay && !ya_consta => self.toca(ruta, Cambio::a_ciegas(hay)),
+                Fin::Bien(_) if hay != Estado::NoEsta || como != hay => self.toca(ruta, Cambio::a_ciegas(hay), None),
+                Fin::Cortado if como != hay && !ya_consta => self.toca(ruta, Cambio::a_ciegas(hay), None),
+                // Tenía permiso, y algo ha cambiado: ha podido fallar a la mitad.
+                Fin::Mal if seguro && como != hay && !ya_consta => self.fallidos.push(Fallido { ruta, habia: como, dejo: hay }),
                 // Lo que haya cambiado no ha sido ella.
                 _ => {}
             }
@@ -288,11 +333,13 @@ impl Diario {
     }
 
     /// Apunta un cambio del que cuenta algo. Si lo ha traído de otro sitio, son dos.
-    fn cuenta(&mut self, uno: Contado, de: Option<&PathBuf>, visto: Visto, visto_de: &dyn Fn(&Path) -> Option<Visto>) {
+    fn cuenta(&mut self, uno: Contado, de: Option<&PathBuf>, mut visto: Visto, visto_de: &dyn Fn(&Path) -> Option<Visto>) {
         let hay = Estado::de(&uno.ruta);
         let sabido = self.sabido(de.unwrap_or(&uno.ruta));
+        // Al mover un archivo se lleva la fecha: ahí no dice nada.
+        visto.ya_existia = de.is_none() && self.ya_existia(&uno.ruta);
         match (deduce(&uno.como, &visto, &hay, &sabido), de) {
-            (Deducido::Cierto(cambio), None) => self.toca(uno.ruta, cambio),
+            (Deducido::Cierto(cambio), None) => self.toca(uno.ruta, cambio, None),
             (Deducido::Solo(trozo), None) => self.encadena(uno.ruta, trozo, visto.como, hay),
             (deducido, Some(de)) => {
                 let mut origen = match deducido {
@@ -300,13 +347,19 @@ impl Diario {
                     Deducido::Solo(_) => Cambio::a_ciegas(hay.clone()),
                 };
                 let dejo = std::mem::replace(&mut origen.dejo, Estado::NoEsta);
-                self.toca(de.clone(), origen);
+                self.toca(de.clone(), origen, Some(&uno.ruta));
                 // En el sitio nuevo puede que ya hubiera otro.
                 let Some(alli) = visto_de(&uno.ruta) else { return };
                 let cambio = llega_a(&alli, &hay, &self.sabido(&uno.ruta), dejo);
-                self.toca(uno.ruta, cambio);
+                self.toca(uno.ruta, cambio, Some(de));
             }
         }
+    }
+
+    /// Lo que hay ahí se creó antes de mandar el mensaje. Con dos segundos de margen, que no todos los discos afinan más.
+    fn ya_existia(&self, ruta: &Path) -> bool {
+        let creado = fs::metadata(ruta).and_then(|datos| datos.created()).ok();
+        creado.zip(self.empezo).is_some_and(|(creado, empezo)| creado + Duration::from_secs(2) < empezo)
     }
 
     /// Dónde está lo apuntado de ese archivo en este mensaje.
@@ -318,15 +371,24 @@ impl Diario {
         self.turnos.last_mut()?.archivos.get_mut(ix)
     }
 
-    /// Consta que ha cambiado ese archivo.
-    fn toca(&mut self, ruta: PathBuf, cambio: Cambio) {
-        let Cambio { habia, dejo, pide, dudoso } = cambio;
+    /// Consta que ha cambiado ese archivo. `con` es el otro sitio, si lo ha movido.
+    fn toca(&mut self, ruta: PathBuf, cambio: Cambio, con: Option<&PathBuf>) {
+        let Cambio { mut habia, dejo, pide, mut dudoso } = cambio;
         self.se_sabe(&ruta, dejo.clone());
+        // Si empieza donde se quedó uno que falló a medias, estaba como antes de aquel.
+        if let Some(ix) = self.fallidos.iter().position(|fallido| mismo(&fallido.ruta, &ruta)) {
+            let fallido = self.fallidos.remove(ix);
+            if self.en_este(&ruta).is_none() && fallido.dejo.igual(&habia) {
+                (habia, dudoso) = (fallido.habia, true);
+            }
+        }
+        self.ya_no_vale_lo_visto(&ruta, &dejo);
         let queda = self.guarda(&dejo);
         let Some(ix) = self.en_este(&ruta) else {
             let salto = self.no_sigue(self.turnos.len(), &ruta, &habia);
             let habia = self.guarda(&habia);
-            let apunte = Apunte { ruta, habia, dejo: queda, cuando: ahora(), otra_mano: false, salto, dudoso, cadena: None, pide };
+            let con = con.cloned().into_iter().collect();
+            let apunte = Apunte { salto, dudoso, pide, con, ..Apunte::nuevo(ruta, habia, queda) };
             return self.turnos.last_mut().into_iter().for_each(|turno| turno.archivos.push(apunte.clone()));
         };
         // Lo que quedaba por comprobar acaba donde empieza este.
@@ -337,13 +399,22 @@ impl Diario {
         if let Some(apunte) = self.este(ix) {
             (apunte.dejo, apunte.cuando) = (queda, ahora());
             apunte.otra_mano |= !sigue || dudoso;
+            apunte.con.extend(con.cloned());
         }
+    }
+
+    /// Lo que se vio de ese archivo para otros pasos es de antes de este cambio.
+    fn ya_no_vale_lo_visto(&mut self, ruta: &Path, dejo: &Estado) {
+        let vistos = self.pendientes.values_mut().flat_map(|suyo| &mut suyo.vistos);
+        vistos.filter(|visto| mismo(&visto.ruta, ruta)).for_each(|visto| (visto.como, visto.seguro) = (dejo.clone(), false));
     }
 
     /// Consta que ha cambiado ese trozo, pero no cómo estaba el archivo.
     fn encadena(&mut self, ruta: PathBuf, trozo: Trozo, visto: Estado, hay: Estado) {
         let quizas = vec![self.sabido(&ruta), visto];
+        self.se_sabe(&ruta, hay.clone());
         let queda = self.guarda(&hay);
+        self.ya_no_vale_lo_visto(&ruta, &Estado::NoSeSabe);
         let ix = self.en_este(&ruta);
         let desde = ix.and_then(|_| self.como_lo_dejo(&ruta));
         if let Some(apunte) = ix.and_then(|ix| self.este(ix)) {
@@ -352,9 +423,7 @@ impl Diario {
             return;
         }
         let cadena = Some(Cadena { desde: None, quizas, trozos: vec![trozo] });
-        let habia = Guardado::NoSeSabe;
-        let apunte =
-            Apunte { ruta, habia, dejo: queda, cuando: ahora(), otra_mano: false, salto: false, dudoso: true, cadena, pide: None };
+        let apunte = Apunte { dudoso: true, cadena, ..Apunte::nuevo(ruta, Guardado::NoSeSabe, queda) };
         self.turnos.last_mut().into_iter().for_each(|turno| turno.archivos.push(apunte.clone()));
     }
 
@@ -393,14 +462,22 @@ impl Diario {
     }
 
     /// Lo que faltaba por saber de ese mensaje, con el retrato que se hizo de la carpeta al mandarlo.
-    pub fn con_el_retrato(&mut self, numero: &str, busca: impl Fn(&Path) -> Option<Vec<u8>>) {
+    pub fn con_el_retrato(&mut self, numero: &str, busca: impl Fn(&Path) -> DelRetrato) {
         let Some(turno) = self.turnos.iter().position(|turno| turno.numero.as_deref() == Some(numero)) else { return };
         let mut hay = false;
         for ix in 0..self.turnos[turno].archivos.len() {
             let apunte = &mut self.turnos[turno].archivos[ix];
             let Some(pide) = apunte.pide.take() else { continue };
             let ruta = apunte.ruta.clone();
-            let Some(habia) = busca(&ruta).map(Estado::Asi) else { continue };
+            let habia = match busca(&ruta) {
+                DelRetrato::Asi(bytes) => Estado::Asi(bytes),
+                // Dice que no estaba, y sí: de cómo estaba no se sabe.
+                DelRetrato::SinClaro if pide == Pide::SiEstaba => {
+                    (apunte.habia, apunte.dudoso, hay) = (Guardado::NoSeSabe, true, true);
+                    continue;
+                }
+                _ => continue,
+            };
             hay = true;
             if let Pide::SiEncaja(cadena, acaban) = pide {
                 let encaja = cadena.encaja(&habia, &acaban);
@@ -484,16 +561,8 @@ impl Diario {
     /// Lup ha devuelto estos archivos: cómo estaban y cómo han quedado.
     pub fn han_vuelto(&mut self, archivos: Vec<Cambiado>) {
         let estado = |bytes: Option<Vec<u8>>| bytes.map_or(Estado::NoEsta, Estado::Asi);
-        let apuntes = archivos.into_iter().map(|(ruta, habia, dejo)| Apunte {
-            ruta,
-            habia: self.guarda(&estado(habia)),
-            dejo: self.guarda(&estado(dejo)),
-            cuando: ahora(),
-            otra_mano: false,
-            salto: false,
-            dudoso: false,
-            cadena: None,
-            pide: None,
+        let apuntes = archivos.into_iter().map(|(ruta, habia, dejo)| {
+            Apunte::nuevo(ruta, self.guarda(&estado(habia)), self.guarda(&estado(dejo)))
         });
         let turno = Turno { archivos: apuntes.collect(), ..Turno::default() };
         self.turnos.push(turno);
@@ -510,7 +579,7 @@ impl Diario {
 
     /// El hilo trabaja ahora en otra carpeta: lo apuntado era de la otra, y ahí ya no hay que tocar nada.
     pub fn olvida(&mut self) {
-        (self.turnos, self.pendientes, self.sabidos) = (vec![], HashMap::new(), vec![]);
+        (self.turnos, self.pendientes, self.sabidos, self.fallidos) = (vec![], HashMap::new(), vec![], vec![]);
         self.apunta();
     }
 
@@ -542,6 +611,7 @@ impl Diario {
                 if let Some(ya) = punto.archivos.iter_mut().find(|ya| mismo(&ya.ruta, &uno.ruta)) {
                     ya.otra_mano |= otra_mano || uno.salto;
                     (ya.dejo, ya.exacto, ya.borro, ya.cuando) = (dejo, exacto, borro, Some(uno.cuando));
+                    ya.con.extend(uno.con.iter().cloned());
                     continue;
                 }
                 let copia = match &uno.habia {
@@ -553,7 +623,7 @@ impl Diario {
                     }
                 };
                 let (ruta, cuando) = (uno.ruta.clone(), Some(uno.cuando));
-                punto.archivos.push(Tocado { ruta, copia, dejo, exacto, borro, cuando, otra_mano });
+                punto.archivos.push(Tocado { ruta, copia, dejo, exacto, borro, cuando, otra_mano, con: uno.con.clone() });
             }
         }
         punto.hecho.archivos = sin_saber;

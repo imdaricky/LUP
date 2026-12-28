@@ -31,6 +31,14 @@ pub struct Visto {
     pub como: Estado,
     /// Se miró justo antes de darle permiso: seguro que aún no lo había tocado.
     pub seguro: bool,
+    /// Lo que hay ahora ya existía antes de mandarle el mensaje, según Windows: no lo ha creado ella.
+    pub ya_existia: bool,
+}
+
+impl Visto {
+    pub fn ahora(ruta: PathBuf, seguro: bool) -> Self {
+        Self { como: Estado::de(&ruta), ruta, seguro, ya_existia: false }
+    }
 }
 
 /// Quita un texto y pone otro, una vez o en todos los sitios.
@@ -76,6 +84,10 @@ pub enum Dicho {
     Trozo(Trozo),
     /// Lo escribe entero. De cómo estaba, como mucho, dice si estaba.
     Escribe { ahora: String, estaba: Option<bool> },
+    /// Lo borra, y no dice qué ponía.
+    Borra,
+    /// Lo cambia de sitio tal como está.
+    SoloMueve,
     /// Lo que cuenta no cuadra con lo que hay: alguien más lo ha tocado.
     NoCuadra,
 }
@@ -245,12 +257,14 @@ pub fn contados(entrada: &Value, vistos: &[Visto], respuesta: &str) -> Vec<Conta
             (None, Some(parche)) => match texto(archivo, "clase") {
                 "nuevo" => Dicho::Entero { antes: None, ahora: parche },
                 "borra" => Dicho::Entero { antes: Some(parche), ahora: String::new() },
+                _ if parche.trim().is_empty() && !texto(archivo, "a").is_empty() => Dicho::SoloMueve,
                 _ => {
                     let hay = Estado::de(ruta).texto();
                     let antes = hay.as_deref().and_then(|hay| deshaz_el_parche(&parche, hay));
                     antes.zip(hay).map_or(Dicho::NoCuadra, |(antes, ahora)| Dicho::Entero { antes: Some(antes), ahora })
                 }
             },
+            _ if texto(archivo, "clase") == "borra" => Dicho::Borra,
             _ => return None,
         };
         Some(Contado { ruta: ruta.clone(), como })
@@ -300,16 +314,33 @@ fn en_limpio(ruta: &Path) -> PathBuf {
     limpia
 }
 
-/// Si lo que hay es lo que ella dice que iba a dejar, y antes no estaba así.
-pub fn consta(dicho: &Dicho, visto: &Visto, hay: &Estado) -> bool {
+/// Si lo que hay es lo que ella dice que iba a dejar, y antes no estaba así. Para cuando no ha llegado a decir que lo ha hecho.
+pub fn consta(dicho: &Dicho, visto: &Visto, sabido: &Estado, hay: &Estado) -> bool {
+    let de_antes = [Some(&visto.como), (!visto.seguro).then_some(sabido)].into_iter().flatten();
+    let de_antes: Vec<&Estado> = de_antes.filter(|como| **como != Estado::NoSeSabe && *como != hay).collect();
+    let igual_que_antes = de_antes.is_empty() && (visto.seguro || sabido == hay);
     let queda = |ahora: &str| {
         let borrado = ahora.is_empty() && *hay == Estado::NoEsta;
-        (borrado || (hay.dice(ahora) && !ahora.is_empty())) && !visto.como.dice(ahora) && visto.como != *hay
+        // Que esté vacío no prueba nada, si no se sabe que antes no lo estaba.
+        !igual_que_antes && (borrado || (hay.dice(ahora) && !(ahora.is_empty() && de_antes.is_empty())))
     };
     match dicho {
         Dicho::Entero { ahora, .. } | Dicho::Escribe { ahora, .. } => queda(ahora),
-        Dicho::Trozo(trozo) => visto.como != *hay && trozo.hace(&visto.como).is_some_and(|sale| sale.igual(hay)),
+        Dicho::Trozo(trozo) => de_antes.iter().any(|como| trozo.hace(como).is_some_and(|sale| sale.igual(hay))),
+        Dicho::Borra => *hay == Estado::NoEsta && de_antes.iter().any(|como| como.esta()),
+        Dicho::SoloMueve => hay.esta() && [&visto.como, sabido].contains(&hay),
         Dicho::NoCuadra => false,
+    }
+}
+
+/// Se cortó, y nadie había visto el archivo antes. Si lleva lo que iba a poner, puede que lo haya hecho.
+pub fn quiza(dicho: &Dicho, visto: &Visto, sabido: &Estado, hay: &Estado) -> bool {
+    let pone = |dicho: &str| !dicho.is_empty() && hay.lleva(dicho);
+    let nadie_lo_vio = !visto.seguro && *sabido == Estado::NoSeSabe;
+    match dicho {
+        Dicho::Trozo(trozo) => nadie_lo_vio && pone(&trozo.ahora),
+        Dicho::Entero { ahora, .. } => nadie_lo_vio && pone(ahora),
+        _ => false,
     }
 }
 
@@ -323,7 +354,7 @@ pub fn deduce(dicho: &Dicho, visto: &Visto, hay: &Estado, sabido: &Estado) -> De
     match dicho {
         Dicho::Entero { antes: None, ahora } => Deducido::Cierto(era_nuevo(visto, hay, sabido, ahora, queda(ahora))),
         // Vacío, o es que no estaba. Si lo que hay no es solo lo suyo, puede ser un trozo que ha metido.
-        Dicho::Entero { antes: Some(antes), ahora } if antes.is_empty() => match hay.dice(ahora) {
+        Dicho::Entero { antes: Some(antes), ahora } if antes.is_empty() && !(ahora.is_empty() && *hay == Estado::NoEsta) => match hay.dice(ahora) {
             true if sabido.dice("") || (visto.seguro && visto.como.dice("")) => cierto(Estado::Asi(vec![]), hay.clone()),
             true => Deducido::Cierto(era_nuevo(visto, hay, sabido, ahora, hay.clone())),
             false => no_cuadra(visto, hay, sabido),
@@ -363,6 +394,14 @@ pub fn deduce(dicho: &Dicho, visto: &Visto, hay: &Estado, sabido: &Estado) -> De
                 Deducido::Cierto(Cambio { dudoso: false, ..Cambio::a_ciegas(dejo) })
             }
         }
+        Dicho::Borra if visto.como.esta() => cierto(visto.como.clone(), Estado::NoEsta),
+        Dicho::Borra if sabido.esta() => cierto(sabido.clone(), Estado::NoEsta),
+        Dicho::Borra => Deducido::Cierto(Cambio { dudoso: false, ..Cambio::a_ciegas(Estado::NoEsta) }),
+        // Aquí lo que se vio es de donde estaba, y lo que hay, de donde está.
+        Dicho::SoloMueve if visto.como.esta() && visto.como != *hay => {
+            Deducido::Cierto(Cambio { dudoso: true, ..Cambio::seguro(visto.como.clone(), hay.clone()) })
+        }
+        Dicho::SoloMueve => cierto(hay.clone(), hay.clone()),
         Dicho::NoCuadra => no_cuadra(visto, hay, sabido),
     }
 }
@@ -376,7 +415,7 @@ fn era_nuevo(visto: &Visto, hay: &Estado, sabido: &Estado, ahora: &str, dejo: Es
     match (sabido, &visto.como) {
         (Estado::Asi(_), _) => lo_sabido(visto, sabido, ahora, dejo),
         (Estado::NoEsta, _) | (_, Estado::NoEsta) => Cambio::seguro(Estado::NoEsta, dejo),
-        _ if a_medias => Cambio::a_ciegas(dejo),
+        _ if a_medias || visto.ya_existia => Cambio::a_ciegas(dejo),
         _ => Cambio { pide: Some(Pide::SiEstaba), ..Cambio::seguro(Estado::NoEsta, dejo) },
     }
 }

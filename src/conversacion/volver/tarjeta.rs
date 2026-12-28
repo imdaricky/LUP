@@ -268,10 +268,11 @@ impl Conversacion {
             });
         let suyo = archivo.ruta.clone();
         let otra_mano = archivo.otra_mano.then(|| {
-            let (dicho, nombre) = if vuelve {
-                ("Vuelve, y se va lo que cambió después", "Dejarlo como está")
-            } else {
-                ("Ha cambiado después: se queda como está", "Que vuelva también")
+            let el_otro = archivo.por.as_ref().map(|otro| ruta_corta(&otro.to_string_lossy(), &self.hilo.proyecto));
+            let (dicho, nombre) = match (vuelve, el_otro) {
+                (true, _) => ("Vuelve, y se va lo que cambió después".to_string(), "Dejarlo como está"),
+                (false, None) => ("Ha cambiado después: se queda como está".into(), "Que vuelva también"),
+                (false, Some(otro)) => (format!("Es el mismo que {otro}, que ha cambiado después: se quedan los dos"), "Que vuelvan los dos"),
             };
             div()
                 .h_flex()
@@ -283,9 +284,7 @@ impl Conversacion {
                 .child(Button::new(("tambien", ix)).xsmall().outline().label(nombre).on_click(cx.listener(
                     move |este, _, _, cx| {
                         if let Volver::Ensena(plan) = &mut este.volver {
-                            if !plan.tambien.remove(&suyo) {
-                                plan.tambien.insert(suyo.clone());
-                            }
+                            plan.cambia_de_idea(&suyo);
                             cx.notify();
                         }
                     },
