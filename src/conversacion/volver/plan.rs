@@ -23,7 +23,7 @@ use crate::volver::{Corte, Tramo};
 
 pub const YA_NO: &str = "Ese mensaje ya no está en lo que guarda Claude: no se puede seguir desde ahí.";
 const SIN_COPIAS: &str = "Los archivos se quedan como están: Claude no guarda cómo estaban en ese mensaje.";
-const SIN_APUNTAR: &str = "Los archivos se quedan como están: Lup ya no tiene apuntado cómo estaban en ese mensaje.";
+const SIN_APUNTAR: &str = "Los archivos se quedan como están: Lup no tiene apuntado cómo estaban en ese mensaje.";
 const YA_ESTAN: &str = "Los archivos ya están como entonces.";
 const NO_SE_SABE: &str = "Los archivos se quedan como están: no se sabe cómo estaban en ese mensaje.";
 const SIN_CAMBIOS: &str = "Desde ese mensaje no ha cambiado ningún archivo con sus herramientas.";
@@ -55,7 +55,7 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// Para una IA que solo sabe volver en lo hablado.
+    /// Con lo hablado. Los archivos vienen después, si se sabe cómo estaban.
     pub fn sin_archivos(numero: String, texto: String, se_van: usize, corte: Corte, hilo: &HiloGuardado) -> Self {
         Self {
             numero,

@@ -4,7 +4,7 @@
 //! Lo cuenta ella con cada cambio, y se comprueba con el disco. Si un cambio no empieza donde acabó el anterior, entre
 //! medias lo ha tocado otro. Lo que no cuadra no se adivina: ese archivo no vuelve, y se dice.
 //!
-//! OpenCode 2.6.7 manda con cada cambio el archivo entero, antes y después. Otras mandan solo el trozo.
+//! OpenCode 2.6.7 manda con cada cambio el archivo entero, antes y después. Otras mandan solo el trozo, y Codex, un parche.
 
 use std::collections::HashMap;
 use std::fs;
@@ -111,6 +111,9 @@ impl Diario {
 
     /// Se le acaba de mandar uno.
     pub fn mensaje(&mut self, numero: &str) {
+        if self.turnos.last().is_some_and(|turno| turno.numero.as_deref() == Some(numero)) {
+            return;
+        }
         self.acaba();
         self.turnos.push(Turno { numero: Some(numero.into()), ..Turno::default() });
         self.limpia();
@@ -392,21 +395,33 @@ struct Contado {
 
 fn contados(entrada: &Value, vistos: &[(PathBuf, Estado)]) -> Vec<Contado> {
     let de_la_lista = entrada["archivos"].as_array().into_iter().flatten();
-    // De los que solo dice que los borra no cuenta nada: sale de lo que se vio.
-    let con_texto = de_la_lista.filter(|archivo| archivo["ahora"].is_string());
-    let suyos = con_texto.filter_map(|archivo| {
-        let dicha = Path::new(texto(archivo, "ruta"));
+    // De los que no cuenta nada, o no cuadra, sale de lo que se vio.
+    let suyos = de_la_lista.filter_map(|archivo| {
+        let dicha = Path::new(Some(texto(archivo, "a")).filter(|a| !a.is_empty()).unwrap_or(texto(archivo, "ruta")));
         // Con la ruta entera, que ya se hizo al mirarlo.
         let ruta = vistos.iter().map(|(ruta, _)| ruta).find(|ruta| mismo(ruta, dicha) || ruta.ends_with(dicha))?;
         let suelto = |clave: &str| archivo[clave].as_str().map(String::from);
-        Some(Contado { ruta: ruta.clone(), antes: suelto("antes"), ahora: suelto("ahora") })
+        let (antes, ahora) = match (suelto("ahora"), suelto("parche")) {
+            (Some(ahora), _) => (suelto("antes"), Some(ahora)),
+            // Codex: el texto de los nuevos y de los que borra, y un parche de los que cambia.
+            (None, Some(parche)) => match texto(archivo, "clase") {
+                "nuevo" => (None, Some(parche)),
+                "borra" => (Some(parche), Some(String::new())),
+                _ => {
+                    let hay = Estado::de(ruta).texto()?;
+                    (Some(deshaz_el_parche(&parche, &hay)?), Some(hay))
+                }
+            },
+            _ => return None,
+        };
+        Some(Contado { ruta: ruta.clone(), antes, ahora })
     });
     suyos.collect()
 }
 
 /// Los archivos de los que habla un paso suyo.
 pub fn los_que_nombra(entrada: &Value, carpeta: &Path) -> Vec<PathBuf> {
-    let de_la_lista = entrada["archivos"].as_array().into_iter().flatten().map(|archivo| texto(archivo, "ruta"));
+    let de_la_lista = entrada["archivos"].as_array().into_iter().flatten().flat_map(|archivo| [texto(archivo, "ruta"), texto(archivo, "a")]);
     let sitios = entrada["sitios"].as_array().into_iter().flatten().filter_map(Value::as_str);
     let sueltos = ["file_path", "notebook_path"].map(|clave| texto(entrada, clave));
     // Mientras no dice cuál, el nombre es el de la herramienta: eso no es un archivo.
@@ -471,6 +486,85 @@ fn con_lo_suyo(texto: &str, hay: &Estado) -> Estado {
     let la_lleva = matches!(hay, Estado::Asi(bytes) if bytes.starts_with(MARCA.as_bytes()));
     let marca = if la_lleva && !texto.starts_with(MARCA) { MARCA } else { "" };
     Estado::Asi(format!("{marca}{texto}").into_bytes())
+}
+
+/// Cómo estaba un archivo antes de un parche, con lo que hay ahora.
+///
+/// O cuadra todo, línea a línea y en su sitio, o nada: media vuelta atrás sería peor que ninguna.
+fn deshaz_el_parche(parche: &str, hay: &str) -> Option<String> {
+    let suelta = |linea: &str| linea.trim_end_matches('\n').trim_end_matches('\r').to_string();
+    let mut lineas: Vec<String> = hay.split_inclusive('\n').map(String::from).collect();
+    let final_ = if hay.contains("\r\n") { "\r\n" } else { "\n" };
+    let trozos = trozos_de(parche)?;
+    // Del último al primero: así no se mueve el sitio de los que faltan.
+    for trozo in trozos.iter().rev() {
+        let mut va = trozo.desde;
+        for linea in &trozo.lineas {
+            let esta = || lineas.get(va).is_some_and(|hay| suelta(hay) == suelta(&linea.texto) && hay.ends_with('\n') != linea.sin_final);
+            match linea.signo {
+                ' ' if esta() => va += 1,
+                '+' if esta() => {
+                    lineas.remove(va);
+                }
+                '-' => {
+                    let final_ = if linea.sin_final { "" } else { final_ };
+                    lineas.insert(va, format!("{}{final_}", suelta(&linea.texto)));
+                    va += 1;
+                }
+                _ => return None,
+            }
+        }
+    }
+    Some(lineas.concat())
+}
+
+struct Trozo {
+    /// En qué línea de lo de ahora empieza, contando desde cero.
+    desde: usize,
+    lineas: Vec<Linea>,
+}
+
+struct Linea {
+    signo: char,
+    texto: String,
+    /// Es la última del archivo, y no acaba en salto de línea.
+    sin_final: bool,
+}
+
+/// Los trozos de un parche de los de siempre. Nada, si no tiene ninguno o sus números no salen.
+fn trozos_de(parche: &str) -> Option<Vec<Trozo>> {
+    let mut trozos: Vec<Trozo> = vec![];
+    let (mut antes, mut ahora) = (0, 0);
+    for linea in parche.split_terminator('\n') {
+        if let Some(ultima) = trozos.last_mut().and_then(|trozo| trozo.lineas.last_mut()).filter(|_| linea.starts_with("\\ ")) {
+            ultima.sin_final = true;
+        } else if (antes, ahora) == (0, 0) {
+            // Entre un trozo y otro solo puede haber cabeceras.
+            if let Some(numeros) = linea.strip_prefix("@@ ") {
+                let mut partes = numeros.split(' ');
+                let mut lee = |marca| numeros_de(partes.next()?.strip_prefix(marca)?);
+                let ((_, de_antes), (empieza, de_ahora)) = (lee('-')?, lee('+')?);
+                (antes, ahora) = (de_antes, de_ahora);
+                // Sin ninguna línea, dice la que va delante.
+                let desde = if de_ahora == 0 { empieza } else { empieza.checked_sub(1)? };
+                trozos.push(Trozo { desde, lineas: vec![] });
+            }
+        } else {
+            // Una vacía es de las que no cambian, sin su espacio delante.
+            let signo = linea.chars().next().filter(|letra| *letra != '\r').unwrap_or(' ');
+            let texto = linea.strip_prefix(signo).unwrap_or(linea).to_string();
+            antes = if signo == '+' { antes } else { antes.checked_sub(1)? };
+            ahora = if signo == '-' { ahora } else { ahora.checked_sub(1)? };
+            trozos.last_mut()?.lineas.push(Linea { signo, texto, sin_final: false });
+        }
+    }
+    (!trozos.is_empty() && (antes, ahora) == (0, 0)).then_some(trozos)
+}
+
+/// «12,3» → (12, 3). Sin la coma es una sola línea.
+fn numeros_de(dicho: &str) -> Option<(usize, usize)> {
+    let (desde, cuantas) = dicho.split_once(',').unwrap_or((dicho, "1"));
+    Some((desde.parse().ok()?, cuantas.parse().ok()?))
 }
 
 /// Lo que ha hecho sin pasar por sus herramientas de editar.
@@ -710,6 +804,64 @@ mod pruebas {
         obra.cuenta(&mut diario, "a", "carta.md", None, "suyo\n");
         // Se vio cómo estaba: es a eso a lo que vuelve.
         assert_eq!(obra.era(&mut diario, "m1", "carta.md"), Some(Some(b"de la persona\n".to_vec())));
+    }
+
+    #[test]
+    fn un_parche_se_deshace_solo_si_cuadra_linea_a_linea() {
+        let hay = "uno\r\nDOS\r\ntres\r\ncuatro\r\nmás\r\ncinco";
+        let parche = "@@ -1,3 +1,3 @@\n uno\n-dos\n-y medio\n+DOS\n tres\n@@ -5,2 +4,3 @@\n cuatro\n+más\n cinco\n\\ No newline at end of file\n";
+        let malo = |parche: &str, hay: &str| assert_eq!(deshaz_el_parche(parche, hay), None, "{parche}");
+        // La cabecera dice tres líneas y trae otras: no es de fiar.
+        malo(&parche.replace("-1,3", "-1,2"), hay);
+        let parche = parche.replace("-1,3", "-1,4").replace("-5,2", "-5,2");
+        assert_eq!(deshaz_el_parche(&parche, hay).as_deref(), Some("uno\r\ndos\r\ny medio\r\ntres\r\ncuatro\r\ncinco"));
+        // Alguien ha tocado una línea de las que nombra, o ya no hay tantas.
+        malo(&parche, &hay.replace("tres", "3"));
+        malo(&parche, "uno\r\nDOS\r\n");
+        malo("esto no es un parche", hay);
+        malo("", hay);
+        // Al principio de un archivo que estaba vacío, y quitando el final de la última línea.
+        assert_eq!(deshaz_el_parche("@@ -0,0 +1,2 @@\n+a\n+b\n", "a\nb\n").as_deref(), Some(""));
+        assert_eq!(deshaz_el_parche("@@ -1 +0,0 @@\n-a\n", "").as_deref(), Some("a\n"));
+        let sin_final = "@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n";
+        assert_eq!(deshaz_el_parche(sin_final, "a\n").as_deref(), Some("a"));
+        // Quitar «-- nota» se escribe «--- nota».
+        assert_eq!(deshaz_el_parche("@@ -1,2 +1 @@\n--- nota\n b\n", "b\n").as_deref(), Some("-- nota\nb\n"));
+    }
+
+    #[test]
+    fn lo_que_cambia_codex_tambien_vuelve() {
+        let obra = Obra::nueva("codex");
+        let mut diario = obra.hilo(1);
+        diario.mensaje("t1");
+        let hace = |diario: &mut Diario, id: &str, archivos: Value| {
+            // Lo que cuenta al empezar y al acabar es lo mismo. Aquí ya estaba hecho cuando Lup miró.
+            for _ in 0..2 {
+                diario.va_a(id, "Edit", &json!({"file_path": archivos[0]["ruta"], "archivos": archivos}), &obra.sitio());
+            }
+            diario.hecho(id, false);
+        };
+        obra.pon("a.md", b"uno\r\nDOS\r\n");
+        obra.pon("nuevo.md", b"hola\n");
+        hace(&mut diario, "1", json!([
+            {"ruta": obra.ruta("a.md"), "a": "", "clase": "cambia", "parche": "@@ -1,2 +1,2 @@\n uno\n-dos\n+DOS\n"},
+            {"ruta": obra.ruta("nuevo.md"), "a": "", "clase": "nuevo", "parche": "hola\n"},
+            {"ruta": obra.ruta("borrado.md"), "a": "", "clase": "borra", "parche": "adiós\n"},
+        ]));
+        obra.pon("sub/b.md", b"DOS\n");
+        hace(&mut diario, "2", json!([{"ruta": obra.ruta("b.md"), "a": obra.ruta("sub/b.md"), "clase": "cambia", "parche": "@@ -1 +1 @@\n-dos\n+DOS\n"}]));
+        // Este no cuadra con lo que hay: se dice, y no se toca.
+        obra.pon("c.md", b"otra cosa\n");
+        hace(&mut diario, "3", json!([{"ruta": obra.ruta("c.md"), "a": "", "clase": "cambia", "parche": "@@ -1 +1 @@\n-dos\n+DOS\n"}]));
+        for (nombre, era) in [
+            ("a.md", Some(&b"uno\r\ndos\r\n"[..])), ("nuevo.md", None), ("borrado.md", Some("adiós\n".as_bytes())), ("b.md", Some(b"dos\n")), ("sub/b.md", None),
+        ] {
+            assert_eq!(obra.era(&mut diario, "t1", nombre), Some(era.map(<[u8]>::to_vec)), "{nombre}");
+        }
+        assert_eq!(diario.punto("t1").unwrap().hecho.archivos, [obra.ruta("c.md")]);
+        // Codex dice el número de su turno más de una vez.
+        diario.mensaje("t1");
+        assert_eq!(diario.punto("t1").unwrap().archivos.len(), 5);
     }
 
     /// Quien escribe un archivo primero lo vacía y luego lo llena: Lup puede mirar justo en medio.

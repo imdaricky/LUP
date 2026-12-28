@@ -222,12 +222,14 @@ impl Conversacion {
         }
         let se_van = self.charla.piezas[ix..].iter().filter(|pieza| matches!(pieza, Pieza::Persona { .. })).count();
         if self.lleva_diario() {
-            return self.quiere_volver_con_lo_apuntado(ix, numero, texto, se_van, con_el_teclado, window, cx);
-        }
-        if self.hilo.ia != Ia::Claude {
-            let Some(corte) = corte_por_turnos(&self.charla.piezas, ix, numero.clone()) else { return };
-            let plan = Plan::sin_archivos(numero, texto, se_van, corte, &self.hilo);
-            return self.ensena_el_plan(plan, con_el_teclado, window, cx);
+            // Codex sabe seguir desde un turno suyo. Las demás empiezan otra conversación.
+            let (corte, se_le_cuenta) = match self.hilo.ia.ficha().habla {
+                Habla::Codex => (corte_por_turnos(&self.charla.piezas, ix, numero.clone()), false),
+                _ => (Some(Corte { antes_de: Some(numero.clone()), ..Corte::default() }), self.lo_que_se_le_cuenta(ix).is_some()),
+            };
+            let Some(corte) = corte else { return };
+            let plan = Plan { se_le_cuenta, ..Plan::sin_archivos(numero, texto, se_van, corte, &self.hilo) };
+            return self.mira_lo_apuntado(plan, ix, con_el_teclado, window, cx);
         }
         let Some(claude) = Instaladas::de(Ia::Claude, cx) else {
             return self.dice_de_volver(super::FALTA_PROGRAMA, cx);
@@ -253,25 +255,11 @@ impl Conversacion {
         .detach();
     }
 
-    /// Con una IA de la que lo apunta Lup.
-    #[expect(clippy::too_many_arguments)]
-    fn quiere_volver_con_lo_apuntado(
-        &mut self,
-        ix: usize,
-        numero: String,
-        texto: String,
-        se_van: usize,
-        con_el_teclado: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// Al plan le faltan los archivos: los sabe quien los va apuntando.
+    fn mira_lo_apuntado(&mut self, plan: Plan, ix: usize, con_el_teclado: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let numero = plan.numero.clone();
         self.volver = Volver::Mirando(numero.clone());
         cx.notify();
-        let corte = Corte { hasta: None, antes_de: Some(numero.clone()), resumio: None };
-        let plan = Plan {
-            se_le_cuenta: self.lo_que_se_le_cuenta(ix).is_some(),
-            ..Plan::sin_archivos(numero.clone(), texto, se_van, corte, &self.hilo)
-        };
         let (piezas, proyecto, busca) = (self.charla.piezas[ix..].to_vec(), self.hilo.proyecto.clone(), numero.clone());
         let (contesta, plan_hecho) = smol::channel::bounded(1);
         self.apuntador(cx).haz(move |diario| {
