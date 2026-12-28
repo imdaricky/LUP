@@ -991,6 +991,14 @@ impl Taller {
                 self.memoria.sin_copias = lanzador.copias.sin_ellas;
                 self.memoria.con_claves = lanzador.copias.con_claves.clone();
                 self.guarda(cx);
+                // Un chat nuevo desde los comentarios iría con lo que se acaba de elegir: que lo diga ya.
+                let abiertos = self.mesa.huecos().filter_map(|hueco| match &hueco.cosa {
+                    Puesto::Cambios(_, cambios) => Some(cambios.clone()),
+                    _ => None,
+                });
+                for cambios in abiertos.collect::<Vec<_>>() {
+                    self.dice_los_chats(&cambios, cx);
+                }
             }
         }
     }
