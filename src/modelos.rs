@@ -129,9 +129,9 @@ impl Uso {
         }
     }
 
-    /// `None` si del modelo con el que va no se sabe nada.
+    /// `None` si del modelo con el que va no se sabe nada, o no si se elige.
     pub fn regla(&self, sabe: &Capacidades) -> Option<Regla> {
-        let modelo = busca(self.va_con(sabe)?, sabe)?;
+        let modelo = busca(self.va_con(sabe)?, sabe).filter(|modelo| !modelo.sin_abrir)?;
         let suyo = sabe.de_siempre.as_ref().filter(|suyo| busca(&suyo.modelo, sabe) == Some(modelo));
         let nivel = self.esfuerzo.as_deref().or(self.gusto.esfuerzo.as_deref());
         let nivel = nivel.or_else(|| suyo?.esfuerzo.as_deref());
@@ -219,6 +219,25 @@ mod pruebas {
     use super::*;
     use crate::ias::Ia;
     use crate::motor::DeSiempre;
+
+    #[test]
+    fn de_uno_sin_abrir_no_se_dice_cuanto_piensa() {
+        let modelo = |valor: &str, esfuerzos: &[&str], sin_abrir| Modelo {
+            valor: valor.into(),
+            nombre: valor.into(),
+            esfuerzos: esfuerzos.iter().map(ToString::to_string).collect(),
+            sin_abrir,
+            ..Default::default()
+        };
+        let mut sabe = Capacidades { modelos: vec![modelo("grande", &["low", "high"], false), modelo("rapido", &[], true)], ..Default::default() };
+        let con = |cual: &str| Uso::sin_empezar(Gusto { modelo: Some(cual.into()), ..Gusto::de_serie(Ia::OpenCode) });
+        assert_eq!(con("grande").regla(&sabe).unwrap().pasos.len(), 2);
+        assert_eq!(con("rapido").regla(&sabe), None, "ni que se elige ni que no");
+        // Al ponerlo lo dice, y al volver al otro no se olvida.
+        sabe.junta(Capacidades { modelos: vec![modelo("grande", &[], true), modelo("rapido", &["max"], false)], ..Default::default() });
+        assert_eq!(con("rapido").regla(&sabe).unwrap().pasos.len(), 1);
+        assert_eq!(con("grande").regla(&sabe).unwrap().pasos.len(), 2);
+    }
 
     /// Tres de los que dice la 2.1.358, y con qué va si no se le elige nada.
     fn sabe() -> Capacidades {

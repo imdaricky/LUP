@@ -56,6 +56,7 @@ pub fn con_los_suyos(ia: Ia, suya: &Suya, modelos: &[Suyo], propias: &Capacidade
         detalle: detalle(uno),
         esfuerzos: vec![],
         antiguo,
+        sin_abrir: false,
     };
     let todos = delante.iter().map(|uno| modelo(uno, false)).chain(detras.map(|uno| modelo(uno, true)));
     let hay_alguno = !el_de_siempre.is_empty();

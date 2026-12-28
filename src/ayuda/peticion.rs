@@ -160,6 +160,7 @@ mod pruebas {
             detalle: detalle.into(),
             esfuerzos: esfuerzos.split_whitespace().map(String::from).collect(),
             antiguo,
+            sin_abrir: false,
         };
         vec![
             modelo("opus", "Opus 5.6", "Para lo difícil", "low medium high", false),

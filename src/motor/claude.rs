@@ -736,6 +736,7 @@ fn capacidades(respuesta: &Value) -> Capacidades {
                 detalle: texto(m, "description").into(),
                 esfuerzos: textos(&m["supportedEffortLevels"]),
                 antiguo: m["overflow"] == true,
+                sin_abrir: false,
             })
             .collect(),
         ordenes: lista("commands").filter(|c| se_ensena(c)).map(orden).collect(),

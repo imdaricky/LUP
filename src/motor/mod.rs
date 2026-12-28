@@ -206,7 +206,14 @@ impl Capacidades {
                 *sabe = dice;
             }
         }
-        pon(&mut self.modelos, nuevas.modelos);
+        let mut modelos = nuevas.modelos;
+        for sin_abrir in modelos.iter_mut().filter(|modelo| modelo.sin_abrir) {
+            // Lo que dijo cuando estuvo puesto sigue siendo verdad.
+            if let Some(ya) = self.modelos.iter().find(|ya| ya.valor == sin_abrir.valor && !ya.sin_abrir) {
+                (sin_abrir.esfuerzos, sin_abrir.sin_abrir) = (ya.esfuerzos.clone(), false);
+            }
+        }
+        pon(&mut self.modelos, modelos);
         pon(&mut self.ordenes, nuevas.ordenes);
         pon(&mut self.agentes, nuevas.agentes);
         self.de_siempre = nuevas.de_siempre.or(self.de_siempre.take());
@@ -223,6 +230,9 @@ pub struct Modelo {
     pub esfuerzos: Vec<String>,
     /// De los de antes, que ella misma aparta de su lista corta.
     pub antiguo: bool,
+    /// No se sabe cuánto puede pensar: su IA solo lo dice del que está puesto.
+    #[serde(default)]
+    pub sin_abrir: bool,
 }
 
 /// Una de las que se escriben con «/».

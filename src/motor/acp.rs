@@ -268,7 +268,13 @@ impl Acp {
             }
         }
         // Lo que se puede pensar no lo dice modelo a modelo, sino para el que está puesto.
-        modelos.iter_mut().for_each(|modelo: &mut Modelo| modelo.esfuerzos = niveles.clone());
+        let en_uso = puesto.iter().find_map(|una| if let Suceso::Modelo(valor) = una { Some(valor) } else { None });
+        for modelo in &mut modelos {
+            modelo.sin_abrir = Some(&modelo.valor) != en_uso;
+            if !modelo.sin_abrir {
+                modelo.esfuerzos = niveles.clone();
+            }
+        }
         for una in &puesto {
             self.pone(una.clone());
         }
@@ -1039,8 +1045,9 @@ mod pruebas {
             sabe.clone()
         };
         let nueva = sabe(None, json!("s1"));
-        let modelos: Vec<_> = nueva.modelos.iter().map(|m| (m.valor.as_str(), m.esfuerzos.join(" "))).collect();
-        assert_eq!(modelos, [("grande", "low high".to_string()), ("rapido", "low high".to_string())]);
+        let modelos: Vec<_> = nueva.modelos.iter().map(|m| (m.valor.as_str(), m.esfuerzos.join(" "), m.sin_abrir)).collect();
+        // De los demás no lo dice hasta que se ponen: no se les cuelga lo que puede este.
+        assert_eq!(modelos, [("grande", "low high".to_string(), false), ("rapido", String::new(), true)]);
         assert_eq!(nueva.de_siempre, Some(DeSiempre { modelo: "grande".into(), esfuerzo: Some("high".into()) }));
         // Una de antes puede ir con lo que se eligió entonces.
         assert_eq!(sabe(Some("s0"), Value::Null).de_siempre, None);

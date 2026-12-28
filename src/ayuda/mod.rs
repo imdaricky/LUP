@@ -310,6 +310,7 @@ mod pruebas {
             detalle: detalle.into(),
             esfuerzos: esfuerzos.iter().map(|uno| uno.to_string()).collect(),
             antiguo: false,
+            sin_abrir: false,
         };
         let modelos = [
             modelo("opus", "Opus 5.6", "Most capable for complex work", &["low", "medium", "high", "xhigh", "max"]),

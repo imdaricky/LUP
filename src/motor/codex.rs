@@ -151,6 +151,7 @@ impl Codex {
                         detalle: texto(m, "description").into(),
                         esfuerzos: esfuerzos(m),
                         antiguo: false,
+                        sin_abrir: false,
                     })
                     .collect();
                 (vec![Suceso::Lista(Capacidades { modelos, ..Default::default() })], vec![])

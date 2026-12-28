@@ -659,6 +659,7 @@ mod pruebas {
                 detalle: "Fastest for quick answers".into(),
                 esfuerzos: vec![],
                 antiguo,
+                sin_abrir: false,
             };
             let agente = |nombre: &str| Agente { nombre: nombre.into(), detalle: String::new() };
             let archivos = ["src/pan.rs", "src/motor/masa.rs", "LEEME.md", "mi carpeta/x.md"];

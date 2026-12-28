@@ -790,7 +790,7 @@ mod pruebas {
     fn sabe() -> Capacidades {
         let modelo = |valor: &str, nombre: &str, detalle: &str, antiguo| {
             let esfuerzos = vec!["low".into(), "high".into()];
-            Modelo { valor: valor.into(), nombre: nombre.into(), detalle: detalle.into(), esfuerzos, antiguo }
+            Modelo { valor: valor.into(), nombre: nombre.into(), detalle: detalle.into(), esfuerzos, antiguo, sin_abrir: false }
         };
         Capacidades {
             modelos: vec![
