@@ -537,6 +537,93 @@ fn los_dos_sitios_de_un_archivo_movido_vuelven_juntos_o_ninguno() {
     assert_eq!(obra.hay("b.md").as_deref(), Some("otra cosa\n"));
 }
 
+/// Muchas no mueven: escriben el archivo en otro sitio y borran el de antes.
+#[test]
+fn copiar_y_borrar_es_mover() {
+    let obra = Obra::nueva("copiar-y-borrar");
+    let texto = "uno\ndos\ntres\n";
+    let copia = |diario: &mut Diario, queda: &str| {
+        diario.va_a("w", "Write", &json!({"file_path": obra.ruta("b.md"), "content": queda}), &obra.sitio());
+        obra.pon("b.md", queda.as_bytes());
+        diario.hecho("w", false, "Created file successfully: b.md");
+    };
+    let borra = |diario: &mut Diario, con_su_herramienta: bool| {
+        if con_su_herramienta {
+            let dicho = json!({"file_path": obra.ruta("a.md"), "archivos": [{"ruta": obra.ruta("a.md"), "clase": "borra"}]});
+            diario.va_a("d", "Edit", &dicho, &obra.sitio());
+        } else {
+            diario.va_a("d", "Bash", &json!({"command": "rm a.md"}), &obra.sitio());
+        }
+        obra.quita("a.md");
+        diario.hecho("d", false, "");
+    };
+    let mut hilo = 0;
+    for con_su_herramienta in [true, false] {
+        for borra_antes in [true, false] {
+            for queda in [texto.to_string(), texto.replace("dos", "DOS")] {
+                for (lo_edita, algo_de_otro) in [(true, true), (true, false), (false, false)] {
+                    let caso = format!("herramienta {con_su_herramienta}, antes {borra_antes}, edita {lo_edita}, de otro {algo_de_otro}: {queda:?}");
+                    hilo += 1;
+                    let mut diario = obra.hilo(hilo);
+                    let al_principio = if lo_edita { "uno\ntres\n" } else { texto };
+                    obra.pon("a.md", al_principio.as_bytes());
+                    diario.mensaje("m1");
+                    if lo_edita {
+                        obra.cambia(&mut diario, "e", "a.md", texto);
+                    }
+                    let suyo = if algo_de_otro { "de la persona\n" } else { "" };
+                    obra.pon("a.md", format!("{texto}{suyo}").as_bytes());
+                    diario.mensaje("m2");
+                    obra.lee(&mut diario, "a.md");
+                    if borra_antes {
+                        borra(&mut diario, con_su_herramienta);
+                    }
+                    copia(&mut diario, &format!("{queda}{suyo}"));
+                    if !borra_antes {
+                        borra(&mut diario, con_su_herramienta);
+                    }
+                    diario.acaba();
+                    if algo_de_otro {
+                        // Lo de la persona solo está en el nuevo: no se quita.
+                        assert_eq!(obra.vuelve(&mut diario, "m1"), [] as [PathBuf; 0], "{caso}");
+                        assert_eq!(obra.hay("b.md"), Some(format!("{queda}{suyo}")), "{caso}");
+                        // Volviendo solo a antes de moverlo, sí: el de antes vuelve con lo de la persona.
+                        obra.vuelve(&mut diario, "m2");
+                        assert_eq!((obra.hay("a.md"), obra.hay("b.md")), (Some(format!("{texto}{suyo}")), None), "{caso}");
+                    } else {
+                        obra.vuelve(&mut diario, "m1");
+                        assert_eq!((obra.hay("a.md").as_deref(), obra.hay("b.md")), (Some(al_principio), None), "{caso}");
+                    }
+                    obra.quita("b.md");
+                }
+            }
+        }
+    }
+    // Una copia de verdad, con el de antes en su sitio, no ata a nadie.
+    let mut diario = obra.hilo(100);
+    obra.pon("a.md", texto.as_bytes());
+    diario.mensaje("m1");
+    obra.lee(&mut diario, "a.md");
+    copia(&mut diario, texto);
+    diario.acaba();
+    assert_eq!(obra.vuelve(&mut diario, "m1"), [obra.ruta("b.md")]);
+    assert_eq!(obra.hay("a.md").as_deref(), Some(texto));
+}
+
+/// Codex no ha podido, porque la persona ya había hecho ese mismo cambio.
+#[test]
+fn si_falla_y_nadie_sabe_como_estaba_no_es_suyo() {
+    let obra = Obra::nueva("ya-estaba");
+    let mut diario = obra.hilo(1);
+    diario.mensaje("m1");
+    obra.pon("a.md", b"DOS\n");
+    let suyo = json!({"ruta": obra.ruta("a.md"), "a": "", "clase": "cambia", "parche": "@@ -1 +1 @@\n-dos\n+DOS\n"});
+    diario.va_a("1", "Edit", &json!({"file_path": obra.ruta("a.md"), "archivos": [suyo]}), &obra.sitio());
+    diario.hecho("1", true, "");
+    diario.acaba();
+    assert_eq!(diario.punto("m1").unwrap(), Punto::default());
+}
+
 #[test]
 fn lo_que_borra_sin_decir_que_ponia_consta() {
     let obra = Obra::nueva("borra-callada");
@@ -739,7 +826,12 @@ impl Historia {
         self.paso += 1;
         let (cual, id) = (self.azar.de(3), format!("p{}", self.paso));
         let hay = self.obra.hay(NOMBRES[cual]);
-        match self.azar.de(8) {
+        match self.azar.de(9) {
+            8 if hay.is_some() => {
+                if let Some(a) = (0..3).find(|a| self.obra.hay(NOMBRES[*a]).is_none()) {
+                    self.copia_y_borra(&id, cual, a);
+                }
+            }
             0 if hay.is_some() => self.borra(&id, cual),
             1 if hay.is_some() => {
                 if let Some(a) = (0..3).find(|a| self.obra.hay(NOMBRES[*a]).is_none()) {
@@ -811,6 +903,36 @@ impl Historia {
         self.di(format!("{id}: mueve {} a {}, a tiempo {a_tiempo}, como Codex {codex}: {ahora:?}", NOMBRES[cual], NOMBRES[a]));
         self.dice(id, "Edit", &dicho);
         self.acaba(id, &[cual, a], false, "");
+    }
+
+    /// Lo mueve sin decirlo: lo escribe en otro sitio, tal cual o con algo más, y borra el de antes, a veces con una orden.
+    fn copia_y_borra(&mut self, id: &str, cual: usize, a: usize) {
+        let (de, al) = (self.obra.ruta(NOMBRES[cual]), self.obra.ruta(NOMBRES[a]));
+        let (cambia, orden, borra_antes) = (self.azar.si(2), self.azar.si(2), self.azar.si(3));
+        self.obra.lee(&mut self.diario, NOMBRES[cual]);
+        let texto = self.obra.hay(NOMBRES[cual]).unwrap();
+        // De uno vacío no se puede decir que se parezca a otro: si lo borra con una orden, no hay manera de saber que ha sido ella.
+        if texto.is_empty() && orden {
+            self.sin_prueba.insert(cual);
+        }
+        let queda = if cambia { format!("{texto}ia {}\n", self.paso) } else { texto };
+        self.di(format!("{id}: copia {} a {} y lo borra, con una orden {orden}, borra antes {borra_antes}: {queda:?}", NOMBRES[cual], NOMBRES[a]));
+        let (borrar, copiar) = (format!("{id}b"), format!("{id}c"));
+        for toca_borrar in if borra_antes { [true, false] } else { [false, true] } {
+            if toca_borrar && orden {
+                self.dice(&borrar, "Bash", &json!({"command": "rm"}));
+                self.obra.quita(NOMBRES[cual]);
+                self.diario.hecho(&borrar, false, "");
+            } else if toca_borrar {
+                self.dice(&borrar, "Edit", &json!({"file_path": de, "archivos": [{"ruta": de, "clase": "borra"}]}));
+                self.obra.quita(NOMBRES[cual]);
+                self.diario.hecho(&borrar, false, "");
+            } else {
+                self.obra.pon(NOMBRES[a], queda.as_bytes());
+                self.dice(&copiar, "Write", &json!({"file_path": al, "content": queda}));
+                self.diario.hecho(&copiar, false, "Created file");
+            }
+        }
     }
 
     /// Dos cambios en un mismo paso, con permiso o sin él. Del primero no cuenta nada.
@@ -938,6 +1060,11 @@ impl Historia {
         let (habia, quedan) = (ajenas(&antes), ajenas(&ahora));
         let faltan: Vec<_> = habia.difference(&quedan).collect();
         assert!(faltan.is_empty(), "se ha perdido {faltan:?} de otro{contada}");
+        // Lo que ya estaba al mandar ese mensaje, y sigue en algún sitio, no puede desaparecer.
+        let lineas = |foto: &Foto| -> HashSet<String> { foto.iter().flatten().flat_map(|texto| texto.lines()).map(String::from).collect() };
+        let (hay, queda) = (lineas(&antes), lineas(&ahora));
+        let faltan: Vec<_> = lineas(estaba).into_iter().filter(|linea| hay.contains(linea) && !queda.contains(linea)).collect();
+        assert!(faltan.is_empty(), "ya no está {faltan:?}, que estaba en {numero}{contada}");
         for (cual, nombre) in NOMBRES.iter().enumerate() {
             let es_el = |ruta: &PathBuf| mismo(ruta, &self.obra.ruta(nombre));
             let vuelto = vueltos.iter().any(es_el);

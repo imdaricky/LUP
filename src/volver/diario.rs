@@ -68,12 +68,15 @@ struct Apunte {
     /// El otro sitio, si lo ha movido. Los dos vuelven juntos, o no vuelve ninguno.
     #[serde(default)]
     con: Vec<PathBuf>,
+    /// Es nuevo, y se parece a estos. Si ya no están, lo que ha hecho es moverlos: copiar y borrar.
+    #[serde(default)]
+    parecidos: Vec<PathBuf>,
 }
 
 impl Apunte {
     fn nuevo(ruta: PathBuf, habia: Guardado, dejo: Guardado) -> Self {
-        let (cadena, pide, con) = (None, None, vec![]);
-        Self { ruta, habia, dejo, cuando: ahora(), otra_mano: false, salto: false, dudoso: false, cadena, pide, con }
+        let (cadena, pide, con, parecidos) = (None, None, vec![], vec![]);
+        Self { ruta, habia, dejo, cuando: ahora(), otra_mano: false, salto: false, dudoso: false, cadena, pide, con, parecidos }
     }
 }
 
@@ -139,6 +142,8 @@ pub struct Diario {
     negados: HashSet<String>,
     /// Cómo estaba lo último que se supo de cada archivo que ha leído o tocado. Con cada mensaje se mira otra vez.
     sabidos: Vec<(PathBuf, Estado)>,
+    /// Los que se sabía cómo estaban, y ya no están.
+    idos: Vec<(PathBuf, Estado)>,
 }
 
 /// Cuántos se vuelven a mirar con cada mensaje, los últimos, y cuánto pueden ocupar entre todos.
@@ -163,7 +168,7 @@ impl Diario {
             Lectura::Bien(turnos) => turnos,
             _ => vec![],
         };
-        Self { carpeta, turnos, pendientes: HashMap::new(), fallidos: vec![], empezo: None, negados: HashSet::new(), sabidos: vec![] }
+        Self { carpeta, turnos, pendientes: HashMap::new(), fallidos: vec![], empezo: None, negados: HashSet::new(), sabidos: vec![], idos: vec![] }
     }
 
     /// Donde están guardadas las copias que nombra `punto`.
@@ -195,7 +200,9 @@ impl Diario {
         let clase = describe(nombre, entrada).clase;
         if clase == Clase::Lectura {
             for ruta in los_que_nombra(entrada, carpeta) {
-                if let como @ Estado::Asi(_) = Estado::de(&ruta) {
+                // Que no esté también es saber cómo estaba.
+                let como = Estado::de(&ruta);
+                if como != Estado::NoSeSabe {
                     self.se_sabe(&ruta, como);
                 }
             }
@@ -235,6 +242,8 @@ impl Diario {
     pub fn hecho(&mut self, id: &str, error: bool, dicho: &str) {
         let Some(suyo) = self.pendientes.remove(id) else { return };
         self.cierra(suyo, if error { Fin::Mal } else { Fin::Bien(dicho) });
+        // Ahora mismo, y no al final: alguien puede poner otro donde estaba.
+        self.une_lo_copiado_y_borrado();
         self.apunta();
     }
 
@@ -250,9 +259,42 @@ impl Diario {
                 self.toca(ruta, Cambio { dudoso: true, ..Cambio::seguro(habia, dejo) }, None);
             }
         }
-        if self.comprueba_lo_que_queda() || habia {
+        let ha_movido = self.une_lo_copiado_y_borrado();
+        if self.comprueba_lo_que_queda() || habia || ha_movido {
             self.apunta();
         }
+    }
+
+    /// Muchas mueven un archivo escribiéndolo en otro sitio y borrando el de antes, a veces con una orden. Para volver son el
+    /// mismo: quitar el nuevo sin devolver el otro sería perderlo.
+    fn une_lo_copiado_y_borrado(&mut self) -> bool {
+        let nuevos = self.turnos.iter().flat_map(|turno| &turno.archivos).filter(|uno| !uno.parecidos.is_empty());
+        let pares: Vec<(PathBuf, PathBuf)> =
+            nuevos.flat_map(|uno| uno.parecidos.iter().map(|de| (de.clone(), uno.ruta.clone()))).collect();
+        let mut hay = false;
+        for (de, a) in pares {
+            if Estado::de(&de) != Estado::NoEsta || !Estado::de(&a).esta() {
+                continue;
+            }
+            hay = true;
+            // Queda dicho para siempre: donde estaba puede aparecer luego otro.
+            for uno in self.turnos.iter_mut().flat_map(|turno| &mut turno.archivos).filter(|uno| mismo(&uno.ruta, &a)) {
+                let suyos = uno.parecidos.extract_if(.., |otro| mismo(otro, &de)).count();
+                uno.con.extend((suyos > 0).then(|| de.clone()));
+            }
+            // Si lo borró con su herramienta ya consta. Si fue con una orden, se sabe porque estaba y ya no está.
+            let habia = self.sabido(&de);
+            if habia.esta() {
+                self.toca(de, Cambio::seguro(habia, Estado::NoEsta), Some(&a));
+            }
+        }
+        hay
+    }
+
+    /// Los que se parecen a uno que acaba de aparecer.
+    fn los_que_se_parecen(&self, ruta: &Path, dejo: &Estado) -> Vec<PathBuf> {
+        let otros = self.sabidos.iter().chain(&self.idos).filter(|(otra, como)| !mismo(otra, ruta) && dejo.se_parece_a(como));
+        otros.map(|(otra, _)| otra.clone()).collect()
     }
 
     fn se_sabe(&mut self, ruta: &Path, como: Estado) {
@@ -265,6 +307,7 @@ impl Diario {
     }
 
     fn mira_lo_sabido(&mut self) {
+        self.idos = self.sabidos.iter().filter(|(ruta, como)| como.esta() && Estado::de(ruta) == Estado::NoEsta).cloned().collect();
         let tocados = self.turnos.iter().rev().flat_map(|turno| &turno.archivos).map(|uno| uno.ruta.clone());
         let (mut sabidos, mut ocupan): (Vec<(PathBuf, Estado)>, _) = (vec![], 0);
         for ruta in self.sabidos.drain(..).rev().map(|(ruta, _)| ruta).chain(tocados) {
@@ -304,7 +347,7 @@ impl Diario {
             // Si no ha acabado bien, solo si lo que hay es lo que iba a dejar.
             if !matches!(fin, Fin::Bien(_)) {
                 let (hay, sabido) = (Estado::de(&uno.ruta), self.sabido(de.unwrap_or(&uno.ruta)));
-                if !consta(&uno.como, &visto, &sabido, &hay) {
+                if !consta(&uno.como, &visto, &sabido, &hay, matches!(fin, Fin::Mal)) {
                     if matches!(fin, Fin::Cortado) && self.en_este(&uno.ruta).is_none() && quiza(&uno.como, &visto, &sabido, &hay) {
                         quedan.retain(|otro| !mismo(&otro.ruta, &uno.ruta));
                         self.toca(uno.ruta, Cambio::a_ciegas(hay), None);
@@ -374,6 +417,10 @@ impl Diario {
     /// Consta que ha cambiado ese archivo. `con` es el otro sitio, si lo ha movido.
     fn toca(&mut self, ruta: PathBuf, cambio: Cambio, con: Option<&PathBuf>) {
         let Cambio { mut habia, dejo, pide, mut dudoso } = cambio;
+        let parecidos = if habia.esta() { vec![] } else { self.los_que_se_parecen(&ruta, &dejo) };
+        if habia.esta() && dejo == Estado::NoEsta {
+            self.idos.push((ruta.clone(), habia.clone()));
+        }
         self.se_sabe(&ruta, dejo.clone());
         // Si empieza donde se quedó uno que falló a medias, estaba como antes de aquel.
         if let Some(ix) = self.fallidos.iter().position(|fallido| mismo(&fallido.ruta, &ruta)) {
@@ -388,7 +435,7 @@ impl Diario {
             let salto = self.no_sigue(self.turnos.len(), &ruta, &habia);
             let habia = self.guarda(&habia);
             let con = con.cloned().into_iter().collect();
-            let apunte = Apunte { salto, dudoso, pide, con, ..Apunte::nuevo(ruta, habia, queda) };
+            let apunte = Apunte { salto, dudoso, pide, con, parecidos, ..Apunte::nuevo(ruta, habia, queda) };
             return self.turnos.last_mut().into_iter().for_each(|turno| turno.archivos.push(apunte.clone()));
         };
         // Lo que quedaba por comprobar acaba donde empieza este.
@@ -400,6 +447,7 @@ impl Diario {
             (apunte.dejo, apunte.cuando) = (queda, ahora());
             apunte.otra_mano |= !sigue || dudoso;
             apunte.con.extend(con.cloned());
+            apunte.parecidos.extend(parecidos);
         }
     }
 
@@ -562,7 +610,9 @@ impl Diario {
     pub fn han_vuelto(&mut self, archivos: Vec<Cambiado>) {
         let estado = |bytes: Option<Vec<u8>>| bytes.map_or(Estado::NoEsta, Estado::Asi);
         let apuntes = archivos.into_iter().map(|(ruta, habia, dejo)| {
-            Apunte::nuevo(ruta, self.guarda(&estado(habia)), self.guarda(&estado(dejo)))
+            let suyos = self.turnos.iter().flat_map(|turno| &turno.archivos).filter(|uno| mismo(&uno.ruta, &ruta));
+            let con = suyos.flat_map(|uno| uno.con.clone()).collect();
+            Apunte { con, ..Apunte::nuevo(ruta, self.guarda(&estado(habia)), self.guarda(&estado(dejo))) }
         });
         let turno = Turno { archivos: apuntes.collect(), ..Turno::default() };
         self.turnos.push(turno);
@@ -580,6 +630,7 @@ impl Diario {
     /// El hilo trabaja ahora en otra carpeta: lo apuntado era de la otra, y ahí ya no hay que tocar nada.
     pub fn olvida(&mut self) {
         (self.turnos, self.pendientes, self.sabidos, self.fallidos) = (vec![], HashMap::new(), vec![], vec![]);
+        self.idos.clear();
         self.apunta();
     }
 
@@ -612,6 +663,7 @@ impl Diario {
                     ya.otra_mano |= otra_mano || uno.salto;
                     (ya.dejo, ya.exacto, ya.borro, ya.cuando) = (dejo, exacto, borro, Some(uno.cuando));
                     ya.con.extend(uno.con.iter().cloned());
+                    ya.parecidos.extend(uno.parecidos.iter().cloned());
                     continue;
                 }
                 let copia = match &uno.habia {
@@ -623,7 +675,7 @@ impl Diario {
                     }
                 };
                 let (ruta, cuando) = (uno.ruta.clone(), Some(uno.cuando));
-                punto.archivos.push(Tocado { ruta, copia, dejo, exacto, borro, cuando, otra_mano, con: uno.con.clone() });
+                punto.archivos.push(Tocado { ruta, copia, dejo, exacto, borro, cuando, otra_mano, con: uno.con.clone(), parecidos: uno.parecidos.clone() });
             }
         }
         punto.hecho.archivos = sin_saber;

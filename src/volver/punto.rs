@@ -68,6 +68,8 @@ pub struct Tocado {
     pub otra_mano: bool,
     /// El otro sitio, si lo ha movido.
     pub con: Vec<PathBuf>,
+    /// Los que se le parecían cuando apareció.
+    pub parecidos: Vec<PathBuf>,
 }
 
 /// Lee todo lo de ese mensaje. Nada, si no está en ese archivo.
@@ -138,7 +140,7 @@ impl Tocados {
         };
         if self.de(&ruta).is_none() {
             let copia = copia["backupFileName"].as_str().map(Into::into);
-            self.0.push(Tocado { ruta, copia, dejo: None, exacto: None, borro: false, cuando: None, otra_mano: false, con: vec![] });
+            self.0.push(Tocado { ruta, copia, dejo: None, exacto: None, borro: false, cuando: None, otra_mano: false, con: vec![], parecidos: vec![] });
         }
     }
 
@@ -297,6 +299,7 @@ mod pruebas {
             cuando: segundos("2026-12-27T10:15:00.000Z"),
             otra_mano: true,
             con: vec![],
+            parecidos: vec![],
         };
         let nuevo = Tocado {
             ruta: r"C:\obra\src\nuevo.rs".into(),

@@ -112,9 +112,16 @@ fn los_movidos_van_juntos(tocados: &[Tocado], marcados: &[PathBuf], vuelven: &mu
         archivo.con = grupo;
     }
     let es_de = |ruta: &Path, grupo: &[PathBuf]| grupo.iter().any(|otra| mismo(otra, ruta));
+    // De uno que se ha quedado sin sitio y del que no consta nada tampoco se sabe: el que se le parece puede ser lo único que queda.
+    let consta = |ruta: &Path| tocados.iter().any(|tocado| mismo(&tocado.ruta, ruta));
     let sin_saber = no.clone();
-    for perdido in vuelven.extract_if(.., |archivo| sin_saber.iter().any(|ruta| es_de(ruta, &archivo.con))) {
+    let suelto = |archivo: &Archivo| archivo.con.iter().any(|ruta| !consta(ruta) || es_de(ruta, &sin_saber));
+    for perdido in vuelven.extract_if(.., |archivo| suelto(archivo)) {
         no.push(perdido.ruta);
+    }
+    // Donde no hay nada no se pisa nada: lo que se sabe cómo estaba, vuelve.
+    for archivo in vuelven.iter_mut().filter(|archivo| archivo.con.is_empty() && archivo.huella.is_none()) {
+        archivo.otra_mano = false;
     }
     for archivo in vuelven.iter_mut().filter(|archivo| !archivo.otra_mano) {
         archivo.por = marcados.iter().find(|ruta| es_de(ruta, &archivo.con)).cloned();
@@ -122,13 +129,18 @@ fn los_movidos_van_juntos(tocados: &[Tocado], marcados: &[PathBuf], vuelven: &mu
     }
 }
 
+/// Los otros sitios de ese archivo. Uno que se le parece cuenta si ya no está: si sigue ahí, solo era una copia.
+fn enlaces(tocado: &Tocado) -> impl Iterator<Item = PathBuf> + '_ {
+    tocado.con.iter().chain(tocado.parecidos.iter().filter(|ruta| !ruta.exists())).cloned()
+}
+
 /// De un sitio a otro, y a otro. Sin él.
 fn por_donde_ha_pasado(ruta: &Path, tocados: &[Tocado]) -> Vec<PathBuf> {
     let mut grupo = vec![ruta.to_path_buf()];
     let mut va = 0;
     while va < grupo.len() {
-        let suyos = tocados.iter().filter(|tocado| mismo(&tocado.ruta, &grupo[va])).flat_map(|tocado| tocado.con.clone());
-        let a_el = tocados.iter().filter(|tocado| tocado.con.iter().any(|con| mismo(con, &grupo[va]))).map(|tocado| tocado.ruta.clone());
+        let suyos = tocados.iter().filter(|tocado| mismo(&tocado.ruta, &grupo[va])).flat_map(enlaces);
+        let a_el = tocados.iter().filter(|tocado| enlaces(tocado).any(|con| mismo(&con, &grupo[va]))).map(|tocado| tocado.ruta.clone());
         for otra in suyos.chain(a_el).collect::<Vec<_>>() {
             if !grupo.iter().any(|ya| mismo(ya, &otra)) {
                 grupo.push(otra);
@@ -273,7 +285,7 @@ mod pruebas {
     use super::*;
 
     fn tocado(ruta: &Path, copia: Option<&str>, dejo: Option<&str>) -> Tocado {
-        Tocado { ruta: ruta.into(), copia: copia.map(Into::into), dejo: dejo.map(Into::into), exacto: None, borro: false, cuando: None, otra_mano: false, con: vec![] }
+        Tocado { ruta: ruta.into(), copia: copia.map(Into::into), dejo: dejo.map(Into::into), exacto: None, borro: false, cuando: None, otra_mano: false, con: vec![], parecidos: vec![] }
     }
 
     #[test]

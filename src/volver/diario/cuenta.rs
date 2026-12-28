@@ -2,6 +2,7 @@
 //!
 //! La regla es que sin una prueba de que lo ha cambiado ella, es de otro; y sin una prueba de cómo estaba, no se sabe.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
@@ -159,7 +160,20 @@ impl Estado {
         matches!(self, Self::Asi(bytes) if dice(bytes, texto))
     }
 
-    fn esta(&self) -> bool {
+    /// Lleva lo mismo, o casi: puede ser el mismo archivo en otro sitio, con algo cambiado.
+    pub fn se_parece_a(&self, otro: &Self) -> bool {
+        let (Self::Asi(uno), Self::Asi(dos)) = (self, otro) else { return false };
+        if uno.is_empty() || dos.is_empty() {
+            return false;
+        }
+        let (Some(uno), Some(dos)) = (self.texto(), otro.texto()) else { return uno == dos };
+        let lineas = |texto: &str| -> HashSet<String> { texto.lines().map(|linea| linea.trim().to_string()).filter(|linea| !linea.is_empty()).collect() };
+        let (de_uno, de_dos) = (lineas(&uno), lineas(&dos));
+        let comunes = de_uno.intersection(&de_dos).count();
+        sin_vuelta(&uno) == sin_vuelta(&dos) || (comunes > 0 && comunes * 2 >= de_uno.len().min(de_dos.len()))
+    }
+
+    pub fn esta(&self) -> bool {
         matches!(self, Self::Asi(_))
     }
 
@@ -316,10 +330,11 @@ fn en_limpio(ruta: &Path) -> PathBuf {
 }
 
 /// Si lo que hay es lo que ella dice que iba a dejar, y antes no estaba así. Para cuando no ha llegado a decir que lo ha hecho.
-pub fn consta(dicho: &Dicho, visto: &Visto, sabido: &Estado, hay: &Estado) -> bool {
+/// Si ha dicho que no ha podido, hay que saber que antes estaba de otra manera: puede haberlo cambiado la persona igual.
+pub fn consta(dicho: &Dicho, visto: &Visto, sabido: &Estado, hay: &Estado, ha_fallado: bool) -> bool {
     let de_antes = [Some(&visto.como), (!visto.seguro).then_some(sabido)].into_iter().flatten();
     let de_antes: Vec<&Estado> = de_antes.filter(|como| **como != Estado::NoSeSabe && *como != hay).collect();
-    let igual_que_antes = de_antes.is_empty() && (visto.seguro || sabido == hay);
+    let igual_que_antes = de_antes.is_empty() && (ha_fallado || visto.seguro || sabido == hay);
     let queda = |ahora: &str| {
         let borrado = ahora.is_empty() && *hay == Estado::NoEsta;
         // Que esté vacío no prueba nada, si no se sabe que antes no lo estaba.
