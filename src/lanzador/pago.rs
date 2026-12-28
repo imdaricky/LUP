@@ -20,48 +20,81 @@ fn para_guardar(gustos: &[Gusto], antes: &[Gusto]) -> Vec<Gusto> {
     gustos.iter().map(de_siempre).collect()
 }
 
-/// Un programa que se ha elegido con un modelo que puede cobrar. Al empezar el hilo se va, y vuelve el que tenía su sitio.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Un programa que se acaba de elegir en la lista. Si con su modelo puede costar dinero, al empezar el hilo se va: vuelve
+/// el que tenía su sitio, y él vuelve a lo que llevaba. Se mira entonces, y no al elegirlo: puede que aún no lo haya dicho.
+#[derive(Debug, Clone, PartialEq)]
 pub(super) struct Relevo {
-    pub entra: Ia,
-    /// `None` si se añadió sin quitar a ninguno.
+    /// De quién es el sitio. `None` si se añadió sin quitar a ninguno.
     por: Option<Ia>,
+    /// Cómo iba el que entra, la última vez que se usó.
+    antes: Gusto,
 }
 
-/// Apunta que `entra` se pone en el sitio de `cambia` o, sin decir de cuál, además de las que hay. `cobra`, si con ese
-/// modelo puede costar dinero.
-fn relevados(mut relevos: Vec<Relevo>, cambia: Option<Ia>, entra: Ia, cobra: bool, se_puede_volver: impl Fn(Ia) -> bool) -> Vec<Relevo> {
-    let ya = relevos.iter().position(|relevo| Some(relevo.entra) == cambia).map(|ya| relevos.remove(ya));
-    let por = match ya {
-        // El que se quita ya estaba de paso: vuelve el de antes que él.
-        Some(ya) => ya.por,
-        // El mismo programa con otro modelo: era el de siempre, y lo sigue siendo.
-        None if cambia == Some(entra) => return relevos,
-        None => cambia,
-    };
-    if cobra && por != Some(entra) && por.is_none_or(se_puede_volver) {
-        relevos.push(Relevo { entra, por });
+impl Relevo {
+    fn entra(&self) -> Ia {
+        self.antes.ia
+    }
+}
+
+/// Apunta que entra el de `antes` en el sitio de `cambia` o, sin decir de cuál, además de los que hay.
+fn relevados(mut relevos: Vec<Relevo>, cambia: Option<Ia>, antes: Gusto) -> Vec<Relevo> {
+    // El mismo programa con otro modelo: si era el de siempre lo sigue siendo, y si estaba de paso, también.
+    if cambia == Some(antes.ia) {
+        return relevos;
+    }
+    let ya = relevos.iter().position(|relevo| Some(relevo.entra()) == cambia).map(|ya| relevos.remove(ya));
+    // Si el que se quita ya estaba de paso, el sitio es del de antes que él.
+    let por = ya.map_or(cambia, |ya| ya.por);
+    if por != Some(antes.ia) {
+        relevos.push(Relevo { por, antes });
     }
     relevos
 }
 
-/// Los programas que quedan cuando se van los que estaban de paso. Si no quedara ninguno, los que hay.
-fn sin_relevos(elegidas: &[Ia], relevos: &[Relevo]) -> Vec<Ia> {
+/// Apunta que se ha quitado a `sale`, y de quién era su sitio. Si solo quedan los que se acaban de elegir, uno de ellos
+/// lo ocupa: cuando se vayan, tiene que haber a quien volver.
+fn sin_el(mut relevos: Vec<Relevo>, quedan: &[Ia], sale: Ia) -> (Vec<Relevo>, Option<Ia>) {
+    let suyo = relevos.iter().position(|relevo| relevo.entra() == sale).map(|ya| relevos.remove(ya));
+    let sitio_de = suyo.map_or(Some(sale), |suyo| suyo.por);
+    if quedan.iter().all(|ia| relevos.iter().any(|relevo| relevo.entra() == *ia))
+        && let Some(libre) = relevos.iter_mut().find(|relevo| relevo.por.is_none())
+    {
+        libre.por = sitio_de;
+    }
+    (relevos, sitio_de)
+}
+
+/// Los programas que quedan cuando se van los que están de paso, y a qué vuelven esos. Si no quedara ninguno, no se va
+/// nadie.
+fn sin_los_de_paso(elegidas: &[Ia], de_paso: &[&Relevo]) -> (Vec<Ia>, Vec<Gusto>) {
     let mut quedan: Vec<Ia> = vec![];
     for ia in elegidas {
-        let relevo = relevos.iter().find(|relevo| relevo.entra == *ia);
+        let relevo = de_paso.iter().find(|relevo| relevo.entra() == *ia);
         quedan.extend(relevo.map_or(Some(*ia), |relevo| relevo.por).filter(|ia| !quedan.contains(ia)));
     }
-    if quedan.is_empty() { elegidas.to_vec() } else { quedan }
+    if quedan.is_empty() {
+        return (elegidas.to_vec(), vec![]);
+    }
+    let se_van = de_paso.iter().filter(|relevo| !quedan.contains(&relevo.entra()));
+    let vuelven = se_van.map(|relevo| relevo.antes.clone()).collect();
+    (quedan, vuelven)
 }
 
 impl Lanzador {
-    pub fn gustos_para_guardar(&self) -> Vec<Gusto> {
-        para_guardar(&self.gustos, &self.antes_de_la_clave)
+    /// Con qué programas se empieza la próxima vez que se abra Lup, y cómo va cada uno.
+    pub fn para_la_proxima(&self, cx: &App) -> (Vec<Ia>, Vec<Gusto>) {
+        let gustos = para_guardar(&self.gustos, &self.antes_de_la_clave);
+        let (elegidas, vuelven) = self.sin_los_de_paso(&gustos, cx);
+        (elegidas, para_guardar(&gustos, &vuelven))
     }
 
-    pub fn elegidas_para_guardar(&self) -> Vec<Ia> {
-        sin_relevos(&self.elegidas, &self.relevos)
+    fn sin_los_de_paso(&self, gustos: &[Gusto], cx: &App) -> (Vec<Ia>, Vec<Gusto>) {
+        let de_paso = |relevo: &&Relevo| {
+            // Quien no tiene cuenta en la de antes no tiene a qué volver.
+            let se_puede_volver = relevo.por.is_none_or(|ia| Cuentas::como_esta(ia, cx) != Situacion::FaltaEntrar);
+            se_puede_volver && !self.cobro(&Gusto::de(relevo.entra(), gustos), cx).seguro_que_no()
+        };
+        sin_los_de_paso(&self.elegidas, &self.relevos.iter().filter(de_paso).collect::<Vec<_>>())
     }
 
     /// Cómo se paga yendo así.
@@ -73,23 +106,49 @@ impl Lanzador {
         Claves::cobro(ia, clave_de, modelo.as_deref(), &sabe, cx)
     }
 
-    /// Quien no tiene cuenta en la de antes no tiene a qué volver.
-    pub(super) fn apunta_el_relevo(&mut self, cambia: Option<Ia>, gusto: &Gusto, cx: &App) {
-        let cobra = self.cobro(gusto, cx).puede_costar();
-        let se_puede_volver = |ia| Cuentas::como_esta(ia, cx) != Situacion::FaltaEntrar;
-        self.relevos = relevados(std::mem::take(&mut self.relevos), cambia, gusto.ia, cobra, se_puede_volver);
+    /// Se ha elegido en la lista uno de otro programa.
+    pub(super) fn apunta_el_relevo(&mut self, cambia: Option<Ia>, antes: Gusto) {
+        // Si se habían quitado todas, el sitio sigue siendo de la última.
+        let cambia = cambia.or(self.hueco.take().filter(|_| self.elegidas.is_empty()));
+        self.relevos = relevados(std::mem::take(&mut self.relevos), cambia, antes);
+    }
+
+    /// Se quita a esa. Lo que valía para un hilo se acaba aquí: si se la vuelve a elegir, es con lo suyo.
+    pub(super) fn deja_de_ir(&mut self, ia: Ia, cx: &mut Context<Self>) {
+        // En este orden: el lobo pudo proponer cuando ya iba con una clave.
+        if self.antes_del_lobo.as_ref().is_some_and(|antes| antes.ia == ia) {
+            self.vuelve_del_lobo(cx);
+        }
+        if let Some(ya) = self.antes_de_la_clave.iter().position(|antes| antes.ia == ia) {
+            let antes = self.antes_de_la_clave.remove(ya);
+            self.pon_gusto(&antes, cx);
+        }
+        let suyo = self.relevos.iter().find(|relevo| relevo.entra() == ia).map(|relevo| relevo.antes.clone());
+        if let Some(antes) = suyo.filter(|_| !self.cobro(&Gusto::de(ia, &self.gustos), cx).seguro_que_no()) {
+            self.pon_gusto(&antes, cx);
+        }
+    }
+
+    /// La persona la ha quitado de las elegidas, sin poner otra.
+    pub(super) fn apunta_que_se_quita(&mut self, ia: Ia) {
+        let (relevos, sitio_de) = sin_el(std::mem::take(&mut self.relevos), &self.elegidas, ia);
+        self.relevos = relevos;
+        self.hueco = sitio_de.filter(|_| self.elegidas.is_empty());
     }
 
     /// El hilo ya ha empezado: el siguiente, otra vez con los programas que había antes de elegir uno que cobra.
     pub(super) fn vuelven_las_de_siempre(&mut self, cx: &mut Context<Self>) {
-        let quedan = self.elegidas_para_guardar();
-        self.relevos.clear();
-        if self.elegidas != quedan {
-            self.elegidas = quedan;
-            self.pide_listas(cx);
-            cx.emit(AvisoLanzador::Gustos);
-            cx.notify();
+        let (quedan, vuelven) = self.sin_los_de_paso(&self.gustos, cx);
+        if std::mem::take(&mut self.relevos).is_empty() {
+            return;
         }
+        self.elegidas = quedan;
+        for antes in vuelven {
+            self.pon_gusto(&antes, cx);
+        }
+        self.pide_listas(cx);
+        cx.emit(AvisoLanzador::Gustos);
+        cx.notify();
     }
 
     /// «Con tu clave de OpenRouter (••••1234): se paga por uso», si con esa IA es que sí.
@@ -163,7 +222,7 @@ pub(super) fn en_macizo(dicho: &'static str, cx: &App) -> Div {
 
 #[cfg(test)]
 mod pruebas {
-    use super::{Relevo, para_guardar, relevados, sin_relevos};
+    use super::{Relevo, para_guardar, relevados, sin_el, sin_los_de_paso};
     use crate::guardado::Gusto;
     use crate::ias::Ia;
 
@@ -180,45 +239,85 @@ mod pruebas {
 
     use Ia::{Claude, Codex, Grok, OpenCode};
 
-    /// Quiénes quedan para el hilo siguiente después de elegir varios, uno detrás de otro: a cuál se le cambia, cuál es el
-    /// nuevo y si cobra.
-    fn quedan(elegidas: &[Ia], elige: &[(Option<Ia>, Ia, bool)]) -> Vec<Ia> {
-        let (mut elegidas, mut relevos) = (elegidas.to_vec(), vec![]);
-        for (cambia, entra, cobra) in elige {
-            relevos = relevados(relevos, *cambia, *entra, *cobra, |ia| ia != Grok);
-            super::super::pon_en_su_sitio(&mut elegidas, *cambia, *entra);
+    fn con(ia: Ia, modelo: &str) -> Gusto {
+        Gusto { modelo: Some(modelo.into()), ..Gusto::de_serie(ia) }
+    }
+
+    /// Lo que se toca al empezar: elegir en la lista un modelo, que cobra o no, en el sitio de una o además; y quitar una.
+    enum Toca {
+        Pone(Option<Ia>, Ia, bool),
+        Quita(Ia),
+    }
+    use Toca::{Pone, Quita};
+
+    /// Con quiénes se empieza el hilo siguiente, y cómo queda el que se va. En Grok no se ha entrado.
+    fn queda(elegidas: &[Ia], tocan: &[Toca]) -> (Vec<Ia>, Vec<Gusto>) {
+        let (mut elegidas, mut relevos, mut cobran, mut hueco) = (elegidas.to_vec(), vec![], vec![], None);
+        for toca in tocan {
+            match toca {
+                Pone(cambia, entra, cobra) => {
+                    let cambia_o_hueco = cambia.or(hueco.take().filter(|_| elegidas.is_empty()));
+                    relevos = relevados(relevos, cambia_o_hueco, con(*entra, "el de antes"));
+                    super::super::pon_en_su_sitio(&mut elegidas, *cambia, *entra);
+                    cobran.retain(|ia| ia != entra);
+                    cobran.extend(cobra.then_some(*entra));
+                }
+                Quita(ia) => {
+                    elegidas.retain(|otra| otra != ia);
+                    let (quedan, sitio_de) = sin_el(relevos, &elegidas, *ia);
+                    (relevos, hueco) = (quedan, sitio_de);
+                }
+            }
         }
-        sin_relevos(&elegidas, &relevos)
+        let de_paso = |relevo: &&Relevo| cobran.contains(&relevo.entra()) && relevo.por != Some(Grok);
+        sin_los_de_paso(&elegidas, &relevos.iter().filter(de_paso).collect::<Vec<_>>())
+    }
+
+    fn quedan(elegidas: &[Ia], tocan: &[Toca]) -> Vec<Ia> {
+        queda(elegidas, tocan).0
     }
 
     #[test]
     fn el_que_cobra_vale_para_un_hilo_y_vuelve_el_que_tenia_su_sitio() {
-        assert_eq!(quedan(&[Claude, Codex], &[(Some(Claude), OpenCode, true)]), [Claude, Codex]);
-        assert_eq!(quedan(&[Claude], &[(None, OpenCode, true)]), [Claude], "el que se añadió se va");
-        // Uno gratis, o de tu cuenta, sí se queda.
-        assert_eq!(quedan(&[Claude], &[(Some(Claude), OpenCode, false)]), [OpenCode]);
-        assert_eq!(quedan(&[Claude], &[(None, OpenCode, false)]), [Claude, OpenCode]);
+        // Y él vuelve a lo que llevaba: si no, desde el móvil o con otro botón se seguiría pagando.
+        assert_eq!(queda(&[Claude, Codex], &[Pone(Some(Claude), OpenCode, true)]), (vec![Claude, Codex], vec![con(OpenCode, "el de antes")]));
+        assert_eq!(quedan(&[Claude], &[Pone(None, OpenCode, true)]), [Claude], "el que se añadió se va");
+        // Uno gratis, o de tu cuenta, sí se queda, y con lo elegido.
+        assert_eq!(queda(&[Claude], &[Pone(Some(Claude), OpenCode, false)]), (vec![OpenCode], vec![]));
+        assert_eq!(quedan(&[Claude], &[Pone(None, OpenCode, false)]), [Claude, OpenCode]);
     }
 
     #[test]
     fn cambiando_varias_veces_antes_de_empezar_se_vuelve_al_primero() {
-        assert_eq!(quedan(&[Claude], &[(Some(Claude), OpenCode, true), (Some(OpenCode), Codex, true)]), [Claude]);
-        // Con el mismo programa, y otro que también cobra.
-        assert_eq!(quedan(&[Claude], &[(Some(Claude), OpenCode, true), (Some(OpenCode), OpenCode, true)]), [Claude]);
+        assert_eq!(quedan(&[Claude], &[Pone(Some(Claude), OpenCode, true), Pone(Some(OpenCode), Codex, true)]), [Claude]);
+        // Con el mismo programa y otro que también cobra, o primero uno gratis.
+        for primero in [true, false] {
+            assert_eq!(quedan(&[Claude], &[Pone(Some(Claude), OpenCode, primero), Pone(Some(OpenCode), OpenCode, true)]), [Claude]);
+        }
         // Si al final se elige uno que no cobra, ese es el que se queda.
-        assert_eq!(quedan(&[Claude], &[(Some(Claude), OpenCode, true), (Some(OpenCode), OpenCode, false)]), [OpenCode]);
-        assert_eq!(quedan(&[Claude], &[(Some(Claude), OpenCode, true), (Some(OpenCode), Claude, false)]), [Claude]);
+        assert_eq!(quedan(&[Claude], &[Pone(Some(Claude), OpenCode, true), Pone(Some(OpenCode), OpenCode, false)]), [OpenCode]);
+        assert_eq!(quedan(&[Claude], &[Pone(Some(Claude), OpenCode, true), Pone(Some(OpenCode), Claude, false)]), [Claude]);
         // Y si vuelve el primero por su cuenta, no sale dos veces.
-        assert_eq!(quedan(&[Claude], &[(Some(Claude), OpenCode, true), (None, Claude, false)]), [Claude]);
+        assert_eq!(quedan(&[Claude], &[Pone(Some(Claude), OpenCode, true), Pone(None, Claude, false)]), [Claude]);
+    }
+
+    #[test]
+    fn quitar_al_de_siempre_no_deja_fijo_al_que_cobra() {
+        assert_eq!(quedan(&[Claude], &[Pone(None, OpenCode, true), Quita(Claude)]), [Claude]);
+        assert_eq!(quedan(&[Claude], &[Quita(Claude), Pone(None, OpenCode, true)]), [Claude]);
+        assert_eq!(quedan(&[Claude], &[Pone(None, OpenCode, true), Pone(None, Codex, true), Quita(Claude)]), [Claude]);
+        // De paso el que se quita: el sitio sigue siendo del de antes que él.
+        assert_eq!(quedan(&[Claude], &[Pone(Some(Claude), Codex, true), Pone(None, OpenCode, true), Quita(Codex)]), [Claude]);
+        // Con otro de los de siempre, o si el nuevo no cobra, quitarlo es quitarlo.
+        assert_eq!(quedan(&[Claude, Codex], &[Pone(None, OpenCode, true), Quita(Claude)]), [Codex]);
+        assert_eq!(quedan(&[Claude], &[Pone(None, OpenCode, false), Quita(Claude)]), [OpenCode]);
     }
 
     #[test]
     fn sin_nada_a_lo_que_volver_se_queda_el_que_cobra() {
-        // En Grok no se ha entrado.
-        assert_eq!(quedan(&[Grok], &[(Some(Grok), OpenCode, true)]), [OpenCode]);
-        assert_eq!(quedan(&[], &[(None, OpenCode, true)]), [OpenCode]);
+        assert_eq!(queda(&[Grok], &[Pone(Some(Grok), OpenCode, true)]), (vec![OpenCode], vec![]));
+        assert_eq!(queda(&[], &[Pone(None, OpenCode, true)]), (vec![OpenCode], vec![]));
         // Quien ya iba con ese programa y le cambia el modelo sigue con él.
-        assert_eq!(quedan(&[OpenCode], &[(Some(OpenCode), OpenCode, true)]), [OpenCode]);
-        assert_eq!(sin_relevos(&[OpenCode, Codex], &[Relevo { entra: OpenCode, por: None }]), [Codex]);
+        assert_eq!(quedan(&[OpenCode], &[Pone(Some(OpenCode), OpenCode, true)]), [OpenCode]);
     }
 }

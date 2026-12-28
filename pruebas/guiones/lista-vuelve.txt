@@ -30,7 +30,12 @@ pausa 3000
 screenshot 05-en-el-hilo.png
 ha pedido
 key secondary-n
-pausa 1500
-find label:"Opus 5.6"
+hasta label:"Opus 5.6"
+pausa 1200
 screenshot 06-el-siguiente-con-tu-cuenta.png
+# Y a OpenCode tampoco se le queda puesto: al volver a él, va con el suyo.
+key alt-3
+hasta label:"Big Pickle"
+pausa 600
+screenshot 07-opencode-con-el-suyo.png
 cierra

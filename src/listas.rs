@@ -83,6 +83,15 @@ impl Listas {
         }
     }
 
+    /// Lo pide la persona: se le pregunta aunque antes no contestara.
+    pub fn pregunta(ia: Ia, carpeta: &Path, cx: &mut App) {
+        if !Self::preguntando(ia, carpeta, cx) {
+            let quien = quien(ia, carpeta, cx);
+            cx.default_global::<Self>().pedidas.remove(&quien);
+        }
+        Self::pide(ia, carpeta, true, cx);
+    }
+
     pub fn preguntando(ia: Ia, carpeta: &Path, cx: &App) -> bool {
         cx.try_global::<Self>().is_some_and(|listas| listas.preguntando.contains(&quien(ia, carpeta, cx)))
     }

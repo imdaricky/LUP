@@ -106,6 +106,11 @@ impl Cobro {
         matches!(self, Self::PorUso | Self::PuedeCobrar)
     }
 
+    /// Si es seguro que no. De una que aún no lo ha dicho no se sabe ni una cosa ni la otra.
+    pub fn seguro_que_no(self) -> bool {
+        !self.puede_costar() && self != Self::NoSeSabe
+    }
+
     /// Lo que se lee a la derecha. De lo que corre en casa no hay nada que decir.
     pub fn dicho(self) -> &'static str {
         match self {

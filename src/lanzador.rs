@@ -83,8 +83,10 @@ pub struct Lanzador {
     antes_del_lobo: Option<Gusto>,
     /// Lo que había elegido en cada una antes de pagar con una clave, que también vale para un hilo y no más.
     antes_de_la_clave: Vec<Gusto>,
-    /// Los programas que se han elegido con un modelo que puede cobrar, y a cuál le han quitado el sitio. Lo mismo.
+    /// Los programas que se han elegido en la lista desde el último hilo, y a cuál le han quitado el sitio.
     relevos: Vec<Relevo>,
+    /// De quién era el sitio, si se han quitado todos.
+    hueco: Option<Ia>,
     /// La lista de uno de los botones, mientras está abierta.
     selector: Option<(Entity<Selector>, Subscription)>,
     /// Dónde está el cuadro de escribir: esa lista sale de su borde y no se pasa de sus lados, y según lo ancho que
@@ -202,6 +204,7 @@ impl Lanzador {
             antes_del_lobo: None,
             antes_de_la_clave: vec![],
             relevos: vec![],
+            hueco: None,
         }
     }
 
@@ -380,12 +383,13 @@ impl Lanzador {
     fn elige(&mut self, ia: Ia, window: &mut Window, cx: &mut Context<Self>) {
         if self.elegidas.contains(&ia) {
             self.elegidas.retain(|otra| *otra != ia);
-            self.relevos.retain(|relevo| relevo.entra != ia);
             self.deja_de_ir(ia, cx);
+            self.apunta_que_se_quita(ia);
         } else {
             self.elegidas.push(ia);
+            self.hueco = None;
         }
-        self.preparador.update(cx, |preparador, cx| preparador.olvida_el_modelo(cx));
+        self.van_otras(cx);
         // Puede haberse ido el botón del que colgaba la lista.
         if self.abierta(cx).is_some_and(|cual| !self.tiene_boton(cual, cx)) {
             self.cierra(window, cx);
@@ -397,11 +401,11 @@ impl Lanzador {
 
     /// Recién conectada, se empieza con ella.
     pub fn solo_con(&mut self, ia: Ia, cx: &mut Context<Self>) {
-        for sale in std::mem::replace(&mut self.elegidas, vec![ia]).into_iter().filter(|sale| *sale != ia) {
-            self.deja_de_ir(sale, cx);
+        for estaba in std::mem::replace(&mut self.elegidas, vec![ia]) {
+            self.deja_de_ir(estaba, cx);
         }
-        self.relevos.clear();
-        self.preparador.update(cx, |preparador, cx| preparador.olvida_el_modelo(cx));
+        (self.relevos, self.hueco) = (vec![], None);
+        self.van_otras(cx);
         self.pide_listas(cx);
         cx.emit(AvisoLanzador::Gustos);
         cx.notify();
@@ -540,28 +544,21 @@ impl Lanzador {
             Some(Cual::Modelo(ia)) => Some(ia),
             _ => None,
         };
-        self.apunta_el_relevo(cambia, gusto, cx);
         if cambia != Some(gusto.ia) {
             if let Some(sale) = cambia {
                 self.deja_de_ir(sale, cx);
             }
+            self.apunta_el_relevo(cambia, Gusto::de(gusto.ia, &self.gustos));
             pon_en_su_sitio(&mut self.elegidas, cambia, gusto.ia);
-            self.preparador.update(cx, |preparador, cx| preparador.olvida_el_modelo(cx));
+            self.van_otras(cx);
             self.pide_listas(cx);
         }
         self.elige_gusto(gusto, cx);
     }
 
-    /// Se quita a esa. Lo que valía para un hilo se acaba aquí: si se la vuelve a elegir, es con lo suyo.
-    fn deja_de_ir(&mut self, ia: Ia, cx: &mut Context<Self>) {
-        // En este orden: el lobo pudo proponer cuando ya iba con una clave.
-        if self.antes_del_lobo.as_ref().is_some_and(|antes| antes.ia == ia) {
-            self.vuelve_del_lobo(cx);
-        }
-        if let Some(ya) = self.antes_de_la_clave.iter().position(|antes| antes.ia == ia) {
-            let antes = self.antes_de_la_clave.remove(ya);
-            self.pon_gusto(&antes, cx);
-        }
+    /// Las elegidas ya no son las mismas: el modelo que propusiera el lobo era para las de antes.
+    fn van_otras(&self, cx: &mut Context<Self>) {
+        self.preparador.update(cx, |preparador, cx| preparador.van_otras(&self.elegidas, cx));
     }
 
     /// Lo elige la persona: se queda para la próxima vez, aunque antes hubiera puesto otro el lobo.

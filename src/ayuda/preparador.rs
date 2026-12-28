@@ -12,6 +12,7 @@ use super::peticion::{Propuesta, con_cual, no_se_puede};
 use super::{Ayuda, prepara, tarjeta};
 use crate::guardado::Gusto;
 use crate::historial::Dicho;
+use crate::ias::Ia;
 use crate::marca::{self, Cara};
 use crate::motor::Capacidades;
 use crate::tema::ConTintes as _;
@@ -40,10 +41,11 @@ enum Como {
 }
 
 impl Como {
-    fn sin_modelo(mut self) -> Self {
+    /// Con lo que vale si van esas. El modelo que propone era para otra; volver al que había, si esa sigue, sí se puede.
+    fn si_van(mut self, esas: &[Ia]) -> Self {
         match &mut self {
             Self::Propone(propuesta) => propuesta.modelo = None,
-            Self::Puesta { gusto, .. } => *gusto = None,
+            Self::Puesta { gusto, .. } => _ = gusto.take_if(|gusto| !esas.contains(&gusto.ia)),
             _ => {}
         }
         self
@@ -59,8 +61,8 @@ pub struct Preparador {
     ya_va_con: Option<(String, Option<String>)>,
     /// Lo que se pidió antes ya no interesa.
     vez: u64,
-    /// Va a ir a otra IA que cuando se pidió: el texto vale igual, pero el modelo era de la de antes.
-    para_otra: bool,
+    /// Las que van, si han cambiado desde que se pidió: el texto vale igual, pero el modelo era para las de antes.
+    van_otras: Option<Vec<Ia>>,
 }
 
 impl EventEmitter<AvisoPreparador> for Preparador {}
@@ -88,7 +90,7 @@ impl Preparador {
     pub fn pide(&mut self, borrador: Borrador, cx: &mut Context<Self>) {
         let Borrador { escrito, antes, sabe, ya_va_con } = borrador;
         self.vez += 1;
-        (self.sabe, self.ya_va_con, self.para_otra) = (sabe, ya_va_con, false);
+        (self.sabe, self.ya_va_con, self.van_otras) = (sabe, ya_va_con, None);
         cx.notify();
         if let Some(porque) = no_se_puede(&escrito) {
             self.como = Como::NoPuede(porque.into());
@@ -114,8 +116,8 @@ impl Preparador {
                         ),
                         Err(porque) => Como::NoPuede(porque),
                     };
-                    if este.para_otra {
-                        este.como = std::mem::take(&mut este.como).sin_modelo();
+                    if let Some(esas) = &este.van_otras {
+                        este.como = std::mem::take(&mut este.como).si_van(esas);
                     }
                     cx.notify();
                 }
@@ -131,10 +133,10 @@ impl Preparador {
         cx.notify();
     }
 
-    /// Se ha elegido otra IA: lo que proponga de texto sigue valiendo, y el modelo no.
-    pub fn olvida_el_modelo(&mut self, cx: &mut Context<Self>) {
-        self.para_otra = true;
-        self.como = std::mem::take(&mut self.como).sin_modelo();
+    /// Se han elegido otras IA: lo que proponga de texto sigue valiendo, y el modelo no.
+    pub fn van_otras(&mut self, esas: &[Ia], cx: &mut Context<Self>) {
+        self.van_otras = Some(esas.to_vec());
+        self.como = std::mem::take(&mut self.como).si_van(esas);
         cx.notify();
     }
 
@@ -267,11 +269,16 @@ mod pruebas {
     #[test]
     fn al_elegir_otra_ia_se_queda_el_texto_y_no_el_modelo() {
         let propuesta = Propuesta { texto: "Quita el helado".into(), modelo: Some(("opus".into(), None)), porque: String::new(), falta: vec![] };
-        let Como::Propone(queda) = Como::Propone(propuesta).sin_modelo() else { panic!() };
+        let Como::Propone(queda) = Como::Propone(propuesta).si_van(&[Ia::OpenCode]) else { panic!() };
         assert_eq!((queda.texto.as_str(), queda.modelo), ("Quita el helado", None));
-        // Volver a lo suyo no le cambia el modelo a la que ya no va.
-        let puesta = Como::Puesta { texto: "a ver".into(), gusto: Some(Gusto::de_serie(Ia::Claude)) };
-        assert!(matches!(puesta.sin_modelo(), Como::Puesta { gusto: None, texto } if texto == "a ver"));
+        // Volver a lo suyo no le cambia el modelo a la que ya no va. Si solo se ha añadido otra, sí.
+        let vuelve = |esas: &[Ia]| {
+            let puesta = Como::Puesta { texto: "a ver".into(), gusto: Some(Gusto::de_serie(Ia::Claude)) };
+            let Como::Puesta { texto, gusto } = puesta.si_van(esas) else { panic!() };
+            (texto, gusto.is_some())
+        };
+        assert_eq!(vuelve(&[Ia::OpenCode]), ("a ver".into(), false));
+        assert_eq!(vuelve(&[Ia::Claude, Ia::Codex]), ("a ver".into(), true));
     }
 
     #[test]

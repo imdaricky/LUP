@@ -138,8 +138,9 @@ fn pon_los_de(fuente: &Fuente, mira: &Mira, cobro: &impl Fn(&Fuente, Option<&str
     let (marcado, es_la_que_cambia) = (fuente.uso.marcado(sabe), mira.cambia == Some(ia));
     let mut pon = |quien: &str, cual: &str, icono: IconName, detalle: String, valor: Option<String>, antiguo: bool, paga: Cobro| {
         let marcada = es_la_que_cambia && marcado == valor;
+        let es = valor.clone().or_else(|| modelos::cual_es_el_de_siempre(sabe));
         let pide = AvisoSelector::Modelo(fuente.uso.con_modelo(valor, sabe));
-        let fila = Fila::nueva(icono, cual.to_string(), detalle, Some(pide)).marcada(marcada).con_valor(paga.dicho());
+        let fila = Fila::nueva(icono, cual.to_string(), detalle, Some(pide)).marcada(marcada).con_valor(paga.dicho()).que_es(es);
         la_casa(casas, if paga == Cobro::EnCasa { DE_AQUI } else { quien }).unos.push(Uno { fila, antiguo });
     };
 
@@ -239,6 +240,15 @@ mod pruebas {
     use crate::motor::DeSiempre;
     use crate::selector::pruebas::se_ve;
     use crate::selector::{Senas, con_sus_senas, el_primero, por_cual_va};
+
+    /// El nombre del renglón por el que se va.
+    fn va_por(vistos: &[Grupo], en: &Senas, buscando: bool) -> Option<String> {
+        por_cual_va(vistos, Some(en), buscando).map(|en| con_sus_senas(vistos).nth(en).unwrap().1.renglon.nombre.to_string())
+    }
+
+    fn el_que_se_llama(vistos: &[Grupo], nombre: &str) -> Senas {
+        con_sus_senas(vistos).find(|(_, fila)| fila.renglon.nombre == nombre).unwrap().0
+    }
 
     fn modelo(valor: &str, nombre: &str) -> Modelo {
         Modelo { valor: valor.into(), nombre: nombre.into(), ..Default::default() }
@@ -405,17 +415,29 @@ mod pruebas {
     #[test]
     fn el_renglon_por_el_que_se_va_es_el_mismo_aunque_lleguen_otros_por_encima() {
         let nada = |ia| fuente(ia, "", &[]);
-        let en = |vistos: &[Grupo], cual: &Senas| por_cual_va(vistos, Some(cual), false);
-        let deepseek = Senas::Modelo(Ia::OpenCode, Some("deepseek/deepseek-flash".into()));
         let antes = cambiando(Ia::Claude, &[claude(), nada(Ia::Codex), opencode()], "");
         let despues = cambiando(Ia::Claude, &[claude(), codex(), opencode()], "");
-        assert_eq!(en(&despues, &deepseek), en(&antes, &deepseek) + 1, "Codex ha dicho uno más");
-        for vistos in [&antes, &despues] {
-            assert_eq!(con_sus_senas(vistos).nth(en(vistos, &deepseek)).unwrap().1.renglon.nombre, "DeepSeek V4.1 Flash");
+        let deepseek = el_que_se_llama(&antes, "DeepSeek V4.1 Flash");
+        let puesto = |vistos: &[Grupo]| por_cual_va(vistos, Some(&deepseek), false).unwrap();
+        assert_eq!(puesto(&despues), puesto(&antes) + 1, "Codex ha dicho uno más");
+        assert_eq!(va_por(&despues, &deepseek, false).as_deref(), Some("DeepSeek V4.1 Flash"));
+        // El suyo de siempre es el mismo antes y después de decir cuál es.
+        let el_de_codex = el_que_se_llama(&antes, "Codex, el de siempre");
+        assert_eq!(va_por(&despues, &el_de_codex, false).as_deref(), Some("GPT 6"));
+        // Y uno cualquiera lo sigue siendo aunque resulte ser el de siempre, o deje de serlo.
+        let con_otro = |de_siempre: &str| {
+            let mut otro = opencode();
+            Arc::make_mut(&mut otro.sabe).de_siempre = (!de_siempre.is_empty()).then(|| DeSiempre { modelo: de_siempre.into(), esfuerzo: None });
+            cambiando(Ia::Claude, &[claude(), otro], "")
+        };
+        for (uno, otro) in [("", "deepseek/deepseek-flash"), ("deepseek/deepseek-flash", "opencode/big-pickle")] {
+            let deepseek = el_que_se_llama(&con_otro(uno), "DeepSeek V4.1 Flash");
+            assert_eq!(va_por(&con_otro(otro), &deepseek, false).as_deref(), Some("DeepSeek V4.1 Flash"));
         }
-        // Si ya no está, se vuelve al que se lleva.
-        let sin_ellos = cambiando(Ia::Claude, &[claude(), codex()], "");
-        assert_eq!(con_sus_senas(&sin_ellos).nth(en(&sin_ellos, &deepseek)).unwrap().1.renglon.marcado, Some(true));
+        // Si ya no está, Intro no elige ninguno en su lugar.
+        for buscando in [true, false] {
+            assert_eq!(va_por(&cambiando(Ia::Claude, &[claude(), codex()], ""), &deepseek, buscando), None);
+        }
     }
 
     #[test]
@@ -427,7 +449,7 @@ mod pruebas {
         let grok = fuente(Ia::Grok, "", &[("flash", "Flash")]);
         let despues = cambiando(Ia::Claude, &[claude(), mini, grok], "flash");
         assert_eq!(despues[0].filas[0].renglon.nombre, "Flash");
-        assert_eq!(con_sus_senas(&despues).nth(por_cual_va(&despues, Some(&elegido), true)).unwrap().1.renglon.nombre, "GPT 6 Flash Mini");
+        assert_eq!(va_por(&despues, &elegido, true).as_deref(), Some("GPT 6 Flash Mini"));
         // Lo que se ofrece cuando no hay ninguno no se queda: en cuanto llega uno, va delante.
         let nadie = [super::super::si_no_esta(false, vec![super::super::usar_tu_clave()], None)];
         assert_eq!(el_primero(&nadie), None);

@@ -119,6 +119,8 @@ pub enum AvisoSelector {
 struct Fila {
     renglon: Renglon,
     pide: Option<AvisoSelector>,
+    /// Qué modelo es, si se sabe. El de siempre no se pide por su nombre, pero es uno.
+    es: Option<String>,
 }
 
 impl Fila {
@@ -129,7 +131,12 @@ impl Fila {
         pide: Option<AvisoSelector>,
     ) -> Self {
         let (nombre, detalle) = (nombre.into(), detalle.into());
-        Self { renglon: Renglon { icono, nombre, letras: vec![], detalle, valor: "".into(), marcado: None }, pide }
+        Self { renglon: Renglon { icono, nombre, letras: vec![], detalle, valor: "".into(), marcado: None }, pide, es: None }
+    }
+
+    fn que_es(mut self, modelo: Option<String>) -> Self {
+        self.es = modelo;
+        self
     }
 
     fn marcada(mut self, si: bool) -> Self {
@@ -154,8 +161,8 @@ struct Grupo {
 /// mueven. Por el puesto, Intro elegiría otro.
 #[derive(Debug, Clone, PartialEq)]
 enum Senas {
-    /// Sin lo que piensa, que cambia con la regla y el renglón sigue siendo el mismo.
-    Modelo(Ia, Option<String>),
+    /// Cuál se pide y cuál es. Sin lo que piensa, que cambia con la regla y el renglón sigue siendo el mismo.
+    Modelo { ia: Ia, pide: Option<String>, es: Option<String> },
     Paga(Option<String>),
     /// El de «Más», de ese grupo.
     Mas(String),
@@ -167,9 +174,21 @@ impl Senas {
     fn de(grupo: &str, fila: &Fila) -> Self {
         match &fila.pide {
             None => Self::Mas(grupo.into()),
-            Some(AvisoSelector::Modelo(gusto)) => Self::Modelo(gusto.ia, gusto.modelo.clone()),
+            Some(AvisoSelector::Modelo(gusto)) => Self::Modelo { ia: gusto.ia, pide: gusto.modelo.clone(), es: fila.es.clone() },
             Some(AvisoSelector::Paga(gusto)) => Self::Paga(gusto.clave_de.clone()),
             Some(otro) => Self::Otro(grupo.into(), otro.clone()),
+        }
+    }
+
+    /// Si `otras` son las del mismo renglón, aunque mientras tanto su IA haya dicho que ese es el de siempre o cuál es el
+    /// de siempre, o su grupo haya cambiado de nombre.
+    fn casi(&self, otras: &Self) -> bool {
+        match (self, otras) {
+            (Self::Modelo { ia, pide, es }, Self::Modelo { ia: otra, pide: pide_otro, es: es_otro }) => {
+                ia == otra && if es.is_some() && es_otro.is_some() { es == es_otro } else { pide == pide_otro }
+            }
+            (Self::Otro(_, pide), Self::Otro(_, pide_otro)) => pide == pide_otro,
+            _ => self == otras,
         }
     }
 }
@@ -179,22 +198,29 @@ fn con_sus_senas(grupos: &[Grupo]) -> impl Iterator<Item = (Senas, &Fila)> {
     grupos.iter().flat_map(|grupo| grupo.filas.iter().map(|fila| (Senas::de(&grupo.nombre, fila), fila)))
 }
 
-/// En qué puesto está ahora el renglón por el que se va. Si no se ha movido nadie, o ese ya no está, es el marcado;
-/// buscando, el primero.
-fn por_cual_va(grupos: &[Grupo], en: Option<&Senas>, buscando: bool) -> usize {
-    let ese = en.and_then(|en| con_sus_senas(grupos).position(|(senas, _)| senas == *en));
-    let marcado = || {
-        // Lo que se viene a cambiar es el modelo, y no con qué se paga ni los programas de más abajo.
-        let es_otra_cosa = |fila: &Fila| matches!(fila.pide, Some(AvisoSelector::Paga(_) | AvisoSelector::Marca(_)));
-        con_sus_senas(grupos).position(|(_, fila)| fila.renglon.marcado == Some(true) && !es_otra_cosa(fila))
-    };
-    ese.or_else(|| if buscando { None } else { marcado() }).unwrap_or(0)
+/// En qué puesto está ahora ese renglón.
+fn donde_esta(grupos: &[Grupo], cual: &Senas) -> Option<usize> {
+    let el_mismo = con_sus_senas(grupos).position(|(senas, _)| senas == *cual);
+    el_mismo.or_else(|| con_sus_senas(grupos).position(|(senas, _)| senas.casi(cual)))
+}
+
+/// De cuál se sale: del marcado o, buscando, del primero.
+fn de_donde_sale(grupos: &[Grupo], buscando: bool) -> usize {
+    // Lo que se viene a cambiar es el modelo, y no con qué se paga ni los programas de más abajo.
+    let es_otra_cosa = |fila: &Fila| matches!(fila.pide, Some(AvisoSelector::Paga(_) | AvisoSelector::Marca(_)));
+    let marcado = |(_, fila): (Senas, &Fila)| fila.renglon.marcado == Some(true) && !es_otra_cosa(fila);
+    if buscando { 0 } else { con_sus_senas(grupos).position(marcado).unwrap_or(0) }
+}
+
+/// Por cuál se va. Si el renglón en el que se estaba ya no está, por ninguno: Intro no puede elegir otro en su lugar.
+fn por_cual_va(grupos: &[Grupo], en: Option<&Senas>, buscando: bool) -> Option<usize> {
+    en.map_or_else(|| Some(de_donde_sale(grupos, buscando)), |en| donde_esta(grupos, en))
 }
 
 /// El primero de lo que se busca, si es un modelo: se sigue yendo por él aunque luego llegue uno que case mejor. Lo que
 /// se ofrece cuando no hay ninguno, no: ahí sí se quiere el que llegue.
 fn el_primero(grupos: &[Grupo]) -> Option<Senas> {
-    con_sus_senas(grupos).next().map(|(senas, _)| senas).filter(|senas| matches!(senas, Senas::Modelo(..)))
+    con_sus_senas(grupos).next().map(|(senas, _)| senas).filter(|senas| matches!(senas, Senas::Modelo { .. }))
 }
 
 /// Lo que se ve con lo que se lleva escrito. `todos` enseña también los modelos de antes.
@@ -341,8 +367,9 @@ fn de_modelos(uso: &Uso, sabe: &Capacidades, todos: bool) -> Vec<Fila> {
     let marcado = uso.marcado(sabe);
     let una = |icono, nombre: &str, detalle: &str, valor: Option<String>| {
         let marcada = marcado == valor;
+        let es = valor.clone().or_else(|| modelos::cual_es_el_de_siempre(sabe));
         let pide = AvisoSelector::Modelo(uso.con_modelo(valor, sabe));
-        Fila::nueva(icono, nombre.to_string(), detalle.to_string(), Some(pide)).marcada(marcada)
+        Fila::nueva(icono, nombre.to_string(), detalle.to_string(), Some(pide)).marcada(marcada).que_es(es)
     };
     let suyo = modelos::el_de_siempre(sabe);
     let (nombre, detalle) = con_que_nombre(suyo, uso.gusto.ia, sabe);
@@ -596,7 +623,7 @@ impl Selector {
                     let ia = uso.gusto.ia;
                     if *cambia != Some(ia) && !se_le_puede_preguntar(uso, carpeta, cx) {
                         // Lo que dijera la última vez sí se trae: para eso no hace falta abrirla.
-                        Listas::pide(ia, carpeta, false, cx);
+                        Listas::recuerda(ia, carpeta, cx);
                     } else if self.preguntadas.insert(ia) {
                         Listas::pide(ia, carpeta, true, cx);
                     }
@@ -610,9 +637,9 @@ impl Selector {
     fn pregunta(&mut self, ia: Ia, cx: &mut Context<Self>) {
         if let Para::Todos { carpeta: Some(carpeta), .. } = &self.para {
             self.preguntadas.insert(ia);
-            Listas::pide(ia, carpeta, true, cx);
+            Listas::pregunta(ia, carpeta, cx);
             // Su renglón se va: se sigue en el de la misma IA que está encima.
-            self.en = Some(Senas::Modelo(ia, None));
+            self.en = Some(Senas::Modelo { ia, pide: None, es: None });
         }
     }
 
@@ -731,7 +758,7 @@ impl Selector {
         Some(Regla { modelo: modelos::quien_y_cual(uso.gusto.ia, &regla.modelo).1.to_string(), ..regla })
     }
 
-    fn elegido(&self, grupos: &[Grupo], cx: &App) -> usize {
+    fn elegido(&self, grupos: &[Grupo], cx: &App) -> Option<usize> {
         por_cual_va(grupos, self.en.as_ref(), self.buscando(cx))
     }
 
@@ -744,7 +771,9 @@ impl Selector {
         let grupos = self.grupos(cx);
         let cuantos: usize = grupos.iter().map(|grupo| grupo.filas.len()).sum();
         if cuantos > 0 {
-            let en = (self.elegido(&grupos, cx) as isize + paso).rem_euclid(cuantos as isize) as usize;
+            // Si el suyo se ha ido, se vuelve a salir de donde siempre.
+            let en = self.elegido(&grupos, cx).map(|en| (en as isize + paso).rem_euclid(cuantos as isize) as usize);
+            let en = en.unwrap_or_else(|| de_donde_sale(&grupos, self.buscando(cx)));
             self.en = con_sus_senas(&grupos).nth(en).map(|(senas, _)| senas);
             self.corre.scroll_to_item(entre_todo(&grupos, en));
             cx.notify();
@@ -753,8 +782,8 @@ impl Selector {
 
     fn elige(&mut self, senas: Senas, cx: &mut Context<Self>) {
         let grupos = self.grupos(cx);
-        let ese = con_sus_senas(&grupos).enumerate().find(|(_, (suyas, _))| *suyas == senas);
-        let Some((en, pide)) = ese.map(|(en, (_, fila))| (en, fila.pide.clone())) else { return };
+        let Some(en) = donde_esta(&grupos, &senas) else { return };
+        let Some(pide) = con_sus_senas(&grupos).nth(en).map(|(_, fila)| fila.pide.clone()) else { return };
         self.en = Some(senas.clone());
         match pide {
             Some(AvisoSelector::Pregunta(ia)) => self.pregunta(ia, cx),
@@ -773,8 +802,8 @@ impl Selector {
     fn elige_en_el_que_va(&mut self, cx: &mut Context<Self>) {
         cx.stop_propagation();
         let grupos = self.grupos(cx);
-        let senas = con_sus_senas(&grupos).nth(self.elegido(&grupos, cx)).map(|(senas, _)| senas);
-        if let Some(senas) = senas {
+        let en = self.elegido(&grupos, cx);
+        if let Some(senas) = en.and_then(|en| Some(con_sus_senas(&grupos).nth(en)?.0)) {
             self.elige(senas, cx);
         }
     }
@@ -915,7 +944,7 @@ impl Selector {
         for grupo in grupos {
             filas.push(cabecera(grupo.nombre.clone(), cx).into_any_element());
             for fila in &grupo.filas {
-                filas.push(self.pinta_fila(en, Senas::de(&grupo.nombre, fila), fila, en == elegido, cx));
+                filas.push(self.pinta_fila(Senas::de(&grupo.nombre, fila), fila, Some(en) == elegido, cx));
                 en += 1;
             }
             filas.extend(grupo.nota.clone().map(|dicho| nota(dicho, cx).into_any_element()));
@@ -931,7 +960,7 @@ impl Selector {
             .children(nada)
     }
 
-    fn pinta_fila(&self, en: usize, senas: Senas, fila: &Fila, elegida: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn pinta_fila(&self, senas: Senas, fila: &Fila, elegida: bool, cx: &mut Context<Self>) -> AnyElement {
         let renglon = match fila.pide {
             // Lo que se le permite hay que leerlo entero antes de elegir.
             Some(AvisoSelector::Modo(_)) => fila.renglon.pinta_explicado(elegida, cx),
@@ -941,7 +970,8 @@ impl Selector {
         };
         let al_pasar = senas.clone();
         renglon
-            .id(("fila", en))
+            // Por lo que es: si se mueve mientras se pulsa, soltar no elige el que haya quedado debajo del ratón.
+            .id(SharedString::from(format!("{senas:?}")))
             .pulsable(fila.renglon.nombre.clone())
             .cursor_pointer()
             .on_mouse_move(cx.listener(move |este, _, _, cx| {
@@ -981,8 +1011,8 @@ mod pruebas {
     use std::path::PathBuf;
 
     use super::{
-        AvisoSelector, Cuenta, Fila, Grupo, Para, con_lo_que_se_paga, con_su_cuenta, con_sus_senas, entre_todo, grupos,
-        por_cual_va, usar_tu_clave,
+        AvisoSelector, Cuenta, Fila, Grupo, Para, con_lo_que_se_paga, con_su_cuenta, con_sus_senas, conectar_otra, entre_todo,
+        grupos, por_cual_va, usar_tu_clave,
     };
     use crate::claves::Forma;
     use crate::conversacion::modos;
@@ -1097,8 +1127,12 @@ mod pruebas {
         let vistos = [claves("Con qué se paga Claude"), claves("Si no está")];
         for en in 0..2 {
             let senas = con_sus_senas(&vistos).nth(en).unwrap().0;
-            assert_eq!(por_cual_va(&vistos, Some(&senas), false), en);
+            assert_eq!(por_cual_va(&vistos, Some(&senas), false), Some(en));
         }
+        // Con el grupo ya con otro nombre, sigue siendo el mismo renglón.
+        let conectar = |nombre: &str| Grupo { nombre: nombre.into(), filas: vec![usar_tu_clave(), conectar_otra()], nota: None };
+        let senas = con_sus_senas(&[conectar("No hay ninguno que se llame así")]).nth(1).unwrap().0;
+        assert_eq!(por_cual_va(&[conectar("Si no está")], Some(&senas), true), Some(1));
     }
 
     #[test]
@@ -1108,7 +1142,7 @@ mod pruebas {
             grupos(&Para::Modelo { uso: Uso::sin_empezar(gusto), carpeta: PathBuf::new() }, &sabe(), &[], "", false)
         };
         let senas = con_sus_senas(&con_nivel("low")).nth(1).unwrap().0;
-        assert_eq!(por_cual_va(&con_nivel("high"), Some(&senas), false), 1);
+        assert_eq!(por_cual_va(&con_nivel("high"), Some(&senas), false), Some(1));
     }
 
     #[test]

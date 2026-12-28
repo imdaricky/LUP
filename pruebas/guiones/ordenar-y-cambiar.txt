@@ -1,5 +1,5 @@
-# Lo que propone el lobo es para la IA que iba a ir: si luego se elige otra, se queda el texto y no el modelo. Y a la de
-# antes no se le queda puesto el que propuso.
+# Lo que propone el lobo es para la IA que iba a ir. Si se elige otra antes de usarlo, se queda el texto y no el modelo. Y si
+# ya se había usado, a la que se quita no se le queda puesto.
 cuentas {"puestas":["claude","opencode"],"dentro":["claude"]}
 claude de mentira
 proveedores {"puestos":["deepseek"]}
@@ -20,14 +20,39 @@ pausa 500
 click label:"Ordenar lo escrito con el lobo. No se manda nada"
 pausa 2700
 screenshot 01-propone.png
+# Antes de usarlo.
 click label:"Opus 5.6"
 pausa 3000
 type flash
 pausa 500
 key enter
+hasta label:"deepseek-flash"
 pausa 800
 screenshot 02-con-otra-solo-el-texto.png
 click id:"usa-la-del-lobo"
 pausa 700
-screenshot 03-puesta-y-con-el-mismo-modelo.png
+hasta label:"deepseek-flash"
+click label:"deepseek-flash"
+pausa 700
+type opus
+pausa 500
+key enter
+hasta label:"Opus 5.6"
+# Después de usarlo: va con el que propuso, y al quitarla y volver a ponerla, con el suyo.
+click label:"Ordenar lo escrito con el lobo. No se manda nada"
+pausa 2700
+click id:"usa-la-del-lobo"
+hasta label:"Sonnet 5.6"
+pausa 500
+screenshot 03-con-el-que-propuso.png
+click label:"Sonnet 5.6"
+pausa 700
+type flash
+pausa 500
+key enter
+hasta label:"deepseek-flash"
+key alt-1
+hasta label:"Opus 5.6"
+pausa 500
+screenshot 04-claude-otra-vez-con-el-suyo.png
 cierra

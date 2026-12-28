@@ -176,6 +176,12 @@ pub fn el_de_siempre(sabe: &Capacidades) -> Option<&Modelo> {
     busca(&sabe.de_siempre.as_ref()?.modelo, sabe)
 }
 
+/// Cómo lo llama ella: el de la lista o, si no está ahí, como lo haya dicho.
+pub fn cual_es_el_de_siempre(sabe: &Capacidades) -> Option<String> {
+    let suyo = &sabe.de_siempre.as_ref()?.modelo;
+    Some(busca(suyo, sabe).map_or(suyo, |modelo| &modelo.valor).clone())
+}
+
 /// «Opus 5.6, y piensa mucho», de lo que usa si no se le elige nada.
 pub fn lo_de_siempre(sabe: &Capacidades) -> Option<String> {
     let suyo = sabe.de_siempre.as_ref()?;
