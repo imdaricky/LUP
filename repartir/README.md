@@ -44,6 +44,11 @@
 
 Hace falta Windows 11.
 
+## Lo que está volviendo
+Lup está rehecho desde su base, con otra cara. Aún no están todas las cosas de la 0.5, y van volviendo una a una: la lista única de modelos, volver atrás con los archivos en cualquier IA, seguir con la ventana cerrada, `/away`, continuar cuando se reinicia tu plan, la memoria de cada proyecto y el programa en inglés, entre otras. Si las usas a diario, quédate de momento con la que tienes.
+
+*Lup has been rebuilt with a new look. Some of what 0.5 did is still on its way back, English included. If you rely on it, keep the version you have for now.*
+
 ## Mr. Lup
 Es la segunda edición: el mismo programa, con otra cara, para aprender ciberseguridad con una IA que te acompaña. Su código ya está aquí. Aún se está haciendo lo que tendrá de más, un laboratorio con su máquina virtual, y por eso todavía no hay descarga.
 

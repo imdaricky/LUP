@@ -482,7 +482,10 @@ impl Conversacion {
             _ => return None,
         };
         let cifra = div().id("tiempo").flex_none().px_1().text_sm().text_color(cx.t().lana_tenue());
-        Some(cifra.child(duracion(segundos)).tooltip(move |window, cx| Tooltip::new(explica).build(window, cx)))
+        let cifra = cifra.child(duracion(segundos)).tooltip(move |window, cx| Tooltip::new(explica).build(window, cx));
+        // Si no cabe entero salta al renglón de abajo, que no se ve: a medias, lo pisaría el botón de al lado.
+        let hueco = div().flex().flex_1().flex_wrap().items_center().content_start().min_w_0().h(px(28.)).overflow_hidden();
+        Some(hueco.child(div().w(px(0.)).h_full()).child(div().h_flex().h_full().flex_none().child(cifra)))
     }
 
     fn mandos(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
