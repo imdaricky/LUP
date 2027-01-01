@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Una casa de mentira con conversaciones inventadas, para probar a buscar dentro de ellas sin que salgan las de nadie:
 // hilos de Claude y de otras IA, y conversaciones de Claude que no son de ningún hilo, en dos carpetas.
 //

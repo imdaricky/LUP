@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El taller: la ventana entera. Sabe qué hilos hay, dónde está cada cosa en la mesa y qué se
 //! guarda de una vez para otra.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cómo se ve cada pieza del esquema: quien manda, el marco de una categoría y la ficha de cada agente.
 
 use gpui_kit::assets::IconName;

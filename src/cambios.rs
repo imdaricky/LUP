@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que ha cambiado en el proyecto, para repasarlo, comentarlo, quitarlo y guardarlo en git. O en una copia, para
 //! compararla con las otras.
 //!

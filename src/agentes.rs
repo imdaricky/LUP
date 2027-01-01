@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que una IA ha puesto en marcha aparte: sus agentes y las órdenes que deja de fondo. Aquí solo está quién es cada
 //! uno, qué hace ahora y cómo ha acabado; cómo se ve, en `conversacion/en_marcha.rs`.
 

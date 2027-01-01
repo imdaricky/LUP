@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El pie de la conversación: lo que haya que decir, lo que espera turno, el sitio de la hebra y el cuadro de
 //! escribir.
 

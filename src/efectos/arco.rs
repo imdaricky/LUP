@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Una hebra cerrada en un arco: la luz corre por ella hasta donde llega lo que mide, y ahí lleva un nudo.
 
 use std::f32::consts::TAU;

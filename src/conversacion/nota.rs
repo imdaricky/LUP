@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que Lup le cuenta a la IA y no ha escrito la persona: en qué carpeta trabaja y qué ha pasado con sus cambios. Va
 //! delante del siguiente mensaje, y en la conversación no sale.
 

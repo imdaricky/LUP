@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Leer y escribir los archivos de la persona sin estropearlos.
 //!
 //! No son de Lup: los comparte con sus IA, que pueden estar escribiéndolos a la vez. Por eso se cambia lo justo, sobre

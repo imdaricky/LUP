@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que enseña la tarjeta de un permiso: entero, y sin disfraces.
 //!
 //! Se prepara una vez, al llegar la pregunta: comparar un archivo con el disco o recorrer miles de

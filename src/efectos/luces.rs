@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que viaja por el haz: el pellizco de cada letra y las luces que van y vienen.
 
 /// Lo deprisa que se aleja un pellizco, en píxeles por segundo; lo ancho que es y lo que tarda en apagarse.

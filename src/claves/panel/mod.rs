@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! «Claves y proveedores»: los que tiene puestos la persona, añadir otro y probar que su clave vale.
 //!
 //! `Contenido` es la pieza, sin marco: vale dentro de otra ventana. `VentanaDeClaves` es ella sola con el suyo.

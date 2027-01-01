@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que ya se habló: se trae al abrir el chat, se puede subir hasta el principio aunque haya empezado de nuevo o
 //! resumido por el camino, y se distingue lo que la IA ya no recuerda.
 

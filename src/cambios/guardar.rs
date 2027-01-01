@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Guardar en git lo elegido, también cuando de algún archivo solo se han preparado unos trozos.
 //!
 //! Git sabe guardar «lo que hay en el disco de estos archivos» o «todo lo que esté preparado», y aquí hace falta mezclar:

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Títulos que se reconocen entre ochenta: cuándo toca ponerlo, qué parte del chat se lee y qué se hace con lo que
 //! contesta el modelo.
 

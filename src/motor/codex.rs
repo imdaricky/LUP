@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La lengua de Codex cuando se le lleva desde fuera (`codex app-server`).
 //!
 //! Una línea de JSON por mensaje, sin la cabecera «jsonrpc». Las formas salen de los tipos que

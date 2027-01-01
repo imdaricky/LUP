@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las teclas del editor que la librería no trae. Son las de VS Code.
 
 use std::ops::Range;

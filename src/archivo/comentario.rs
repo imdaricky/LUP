@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Comentar y quitar el comentario, según el lenguaje.
 
 use std::ops::Range;

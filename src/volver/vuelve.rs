@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que va a pasar al volver y, si la persona dice que sí, hacerlo: primero una copia de cómo está todo, luego Claude
 //! devuelve los suyos y al final se mira en el disco que de verdad han vuelto.
 

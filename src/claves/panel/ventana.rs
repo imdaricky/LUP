@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! «Claves y proveedores» en su propia hoja, por encima de todo.
 
 use gpui_kit::assets::IconName;

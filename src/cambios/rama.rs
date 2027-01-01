@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La rama, debajo de todo: cómo va con lo de fuera, y su hoja para subirla, traer lo que falte o crear otra.
 
 use gpui_kit::assets::IconName;

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El camino de una IA hasta poder usarla: una hebra con un nudo por paso. Lo hecho está encendido y, donde se está
 //! trabajando, la hebra vibra y la luz corre por ella.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! De qué va lo que hace cada agente: investigar, programar, revisar… Sale de cómo se llama su clase y de las palabras
 //! de su tarea, con las listas de aquí y sin preguntar a ninguna IA. Lo que no encaja se queda sin categoría.
 

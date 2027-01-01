@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cómo van las comprobaciones de una rama en GitHub, preguntándoselo a `gh`, que es el programa suyo. Solo si está
 //! instalado y la persona ya ha entrado con él: aquí no se le pide ninguna cuenta.
 

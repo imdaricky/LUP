@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se tuerce de verdad en un ordenador: archivos que no se dejan leer, rutas larguísimas, cortes a mitad y
 //! una IA que toca git por su cuenta. Nada de eso puede bloquear lo demás ni llevarse nada sin decirlo.
 

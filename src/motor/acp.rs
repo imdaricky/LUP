@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La lengua común de las demás IA: el «Agent Client Protocol», versión 1.
 //!
 //! La hablan Antigravity, Copilot, OpenCode, Gemini y Grok, cada una desde su propio programa. Las formas de

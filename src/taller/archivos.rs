@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La lista de archivos de la barra lateral: pasearse por la carpeta, y crear, cambiar de nombre y borrar sin salir de
 //! ella. Lo que se hace en el disco está en `disco` y en `papelera`; aquí, lo que se ve y lo que se pregunta.
 

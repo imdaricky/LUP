@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Un texto en gris por delante del cursor: cómo sigue lo elegido, o lo que pide una orden.
 
 use gpui_kit::component::input::TextareaState;

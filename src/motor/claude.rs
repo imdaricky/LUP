@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La lengua de Claude Code cuando se le lleva desde fuera (`--output-format stream-json`).
 //!
 //! Comprobado con la versión 2.1.358: las pruebas de abajo usan líneas suyas, recortadas.

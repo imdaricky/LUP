@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El menú del botón derecho del editor. El de la librería es el de Windows, en inglés y sin lo de aquí.
 
 use gpui_kit::assets::IconName;

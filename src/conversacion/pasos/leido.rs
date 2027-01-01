@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que contestan las herramientas, entendido: los sitios de una búsqueda, dónde ha salido algo, las líneas de un
 //! archivo y cómo ha acabado una orden. Todo es de fuera: lo que no se entienda se enseña tal cual, sin adivinar.
 

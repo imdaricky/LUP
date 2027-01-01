@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las IA que Lup sabe manejar: cómo se llaman, dónde están y cómo se instalan.
 //!
 //! Las órdenes salen de la página oficial de cada una y de «winget show» (2026-12-27). Lup no instala nada por su

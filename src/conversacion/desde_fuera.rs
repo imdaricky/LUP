@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La conversación vista y manejada desde el móvil: qué hay en ella y qué se le puede pedir, sin cuadro, sin foco y sin nada
 //! de la pantalla.
 //!

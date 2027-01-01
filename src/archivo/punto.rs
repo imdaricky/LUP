@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Un sitio dentro de un archivo, y las maneras que hay de nombrarlo: `tema.rs:42`, `tema.rs:42:7`, `tema.rs#L42-L50`.
 
 /// Contado como lo cuenta la gente: la primera línea es la 1, y la primera letra también.

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que hacen las órdenes y los ayudantes de Claude, dicho en español y sin jerga: él lo cuenta en inglés
 //! y para programadores. Y lo mismo de las habilidades en inglés que la gente se baja. De lo que no esté aquí se
 //! enseña lo que diga él.

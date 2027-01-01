@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo gastado del plan de cada IA. En el lateral, una línea por IA; al tocarla, cada límite y cuándo vuelve a cero.
 
 mod ritmo;

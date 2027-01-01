@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Preguntar a una IA por lo que se tiene marcado en un archivo: se deja nombrado en su cuadro, y lo demás lo escribe
 //! la persona.
 

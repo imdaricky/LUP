@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que cada IA sabe hacer en cada carpeta: se recuerda, para tenerlo antes de empezar un hilo.
 
 use std::collections::{HashMap, HashSet};

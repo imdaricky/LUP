@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que la IA tiene en marcha aparte, justo encima del cuadro: una fila por agente, con su tarea y lo que hace ahora.
 //! Al pulsar una, lo hablado deja su sitio a todo lo que va haciendo ese agente, y se vuelve igual de fácil.
 

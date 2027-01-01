@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // La página de Lup en un navegador que hace de móvil, contra el Lup de verdad y las IA de mentira. La llama el guion
 // `enlace.txt`. Deja sus fotos junto a las de Lup y se para en lo primero que no sea como tiene que ser.
 import { existsSync, readFileSync } from 'node:fs'

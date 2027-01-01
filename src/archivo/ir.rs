@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Ir a una línea del archivo: se queda en medio de la pantalla y encendida un momento, para dar con ella.
 
 use std::cell::Cell;

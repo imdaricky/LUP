@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los pasos seguidos que se parecen: doce lecturas son una sola línea, que se abre. El que está haciendo ahora sí se ve,
 //! debajo de esa línea, y al pasar a otra cosa se pliega.
 

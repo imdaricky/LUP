@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se repite en todas las partes de «Tu sistema»: tarjetas, preguntas de una línea, y leer y escribir sin parar
 //! la ventana.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La vista entera por partes: qué se mira, la lista o por qué no la hay, y lo de debajo.
 
 use gpui_kit::assets::IconName;

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Con qué modelo va una IA y cuánto piensa, dicho como se habla.
 
 use crate::guardado::Gusto;

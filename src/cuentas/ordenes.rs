@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Qué hay que ejecutar para instalar una IA, entrar con su cuenta o ponerla al día, y cómo se lee lo que contesta.
 //!
 //! Son sus propios programas y los de Windows. La cuenta la guarda cada IA por su lado: aquí no llega ninguna

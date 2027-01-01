@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los colores del lenguaje en unas diferencias, y qué cambia dentro de cada línea.
 //!
 //! El lenguaje no se puede leer desde la mitad de un archivo: una línea suelta puede estar dentro de un comentario que

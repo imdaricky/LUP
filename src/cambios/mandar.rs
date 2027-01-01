@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Mandar los comentarios: a qué chat van y qué se le dice, que se ve y se puede cambiar antes.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Volver a un punto anterior de un chat, sin la pantalla: por dónde se corta lo hablado, qué archivos vuelven a estar
 //! como estaban y cómo se deshace.
 //!

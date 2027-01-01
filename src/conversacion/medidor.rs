@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cuánto lleva lleno el chat: el arco que hay al lado del modelo, y empezar de nuevo o resumir cuando se llena.
 
 use std::time::Instant;

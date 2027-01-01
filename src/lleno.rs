@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cuánto lleva lleno un chat: lo que la IA vuelve a leer con cada mensaje, y cuánto le cabe.
 //!
 //! Se cuenta en fichas, que son trozos de palabra. Cuanto más lleva, más gasta cada mensaje y peor atiende: por eso

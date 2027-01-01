@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Qué sale en la lista: lo que hay para elegir, lo que casa con lo escrito y en qué orden.
 
 use std::cmp::Reverse;

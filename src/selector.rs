@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La lista de lo que se elige con un botón: con qué IA se trabaja, con qué modelo, cuánta mano se le da y en qué
 //! carpeta. Es la misma al empezar y en un chat.
 

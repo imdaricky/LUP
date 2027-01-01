@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los archivos y las carpetas de un proyecto, preparados para buscar en todos a cada letra.
 
 use std::collections::HashSet;

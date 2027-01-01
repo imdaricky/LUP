@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La mesa por dentro: las columnas, la cabecera de cada hueco y lo que lleva.
 
 use gpui_kit::assets::IconName;

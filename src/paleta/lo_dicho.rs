@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El grupo «En lo que se dijo» del buscador: busca por detrás y enseña lo que va saliendo.
 
 use std::path::PathBuf;

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! «Claves y proveedores» en la ventana: se abre por encima de todo, desde Ajustes, `Ctrl K` o donde se elige el modelo.
 
 use gpui_kit::*;

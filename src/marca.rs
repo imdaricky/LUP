@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El lobo: de perfil, con el ojo a media asta y media sonrisa.
 //!
 //! Sobre blanco es el mismo dibujo, en negro. Salen de `recursos/marca/dibuja.mjs`.

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! «Tus IA»: todas las que Lup sabe manejar, cuáles están listas y lo que le falta a cada una.
 
 use gpui_kit::assets::IconName;

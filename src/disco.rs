@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Crear, cambiar de nombre y contar lo que hay en la carpeta. Nunca escribe encima de nada: una IA puede estar tocando
 //! lo mismo a la vez, así que quien dice si ya existe es Windows en el momento de hacerlo.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que le pasa al haz delante del lobo: se hace un nudo cuando la IA te espera, y su hebra se parte
 //! cuando algo falla.
 

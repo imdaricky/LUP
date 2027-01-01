@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Una tecla es de quien la oye primero. Esc, Intro y Ctrl+W quitan lo que está delante: el principio, el buscador,
 //! un menú, una pregunta. Si se quedan apretadas, o se dan dos veces, llegarían a lo que aparece debajo: Esc para a
 //! la IA o le niega un permiso, Intro manda lo que estaba a medio escribir y Ctrl+W quita una columna.

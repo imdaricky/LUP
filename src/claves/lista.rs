@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los modelos que dice tener un proveedor, con lo que cuestan si lo dice. Cada uno lo cuenta a su manera.
 
 use serde::{Deserialize, Serialize};

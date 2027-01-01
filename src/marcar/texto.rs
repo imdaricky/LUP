@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo marcado, sin pantalla: dónde empieza, dónde acaba y qué texto sale al copiarlo.
 
 use std::ops::Range;

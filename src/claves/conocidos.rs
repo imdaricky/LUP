@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los proveedores más usados, con lo que hay que saber de cada uno. Todo comprobado en su documentación el 27 de
 //! diciembre de 2026: si algo cambia allí, se cambia aquí con su fecha.
 

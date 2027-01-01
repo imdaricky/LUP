@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las copias de un encargo, juntas: qué ha hecho cada IA y con cuál se queda la persona. Va encima de la mesa, como
 //! la pantalla del principio: debajo sigue todo como estaba.
 

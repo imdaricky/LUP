@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las variables del proyecto, en la ventana: los nombres a la vista y los valores tapados. El valor solo sale de su
 //! archivo a la pantalla, o al portapapeles, si la persona lo pide.
 

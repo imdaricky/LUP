@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que Claude puede hacer sin preguntar, en la ventana: las reglas guardadas, en llano, y quitarlas.
 
 use std::path::PathBuf;

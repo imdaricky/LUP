@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lup en el móvil: el pequeño servidor que lo enseña en la red de casa. Quién podría hacer qué, y cómo se para, está en
 //! `estudio/movil.md`.
 

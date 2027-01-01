@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La red de casa: en qué dirección está este ordenador, y si Windows la tiene por pública. Aquí solo se mira.
 
 use std::ffi::{CStr, c_void};

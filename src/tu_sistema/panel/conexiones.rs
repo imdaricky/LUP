@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las conexiones de cada IA, en la ventana: cuáles tiene, añadir y quitar y, con un chat de Claude abierto, cómo van de
 //! verdad. Mirarlas no pone en marcha ninguna.
 

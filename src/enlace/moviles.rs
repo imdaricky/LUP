@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los móviles que pueden entrar: el código de un solo uso con el que se apuntan, y los que ya están apuntados.
 
 use std::path::PathBuf;

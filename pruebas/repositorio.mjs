@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Un proyecto de usar y tirar, con git y con un «fuera» que es otra carpeta de aquí: nada sale del ordenador.
 //
 // `sin_guardar`: con algo cambiado por la persona. `cambiado`: con lo que habría hecho una IA (cambia.mjs). `por_subir` y `por_bajar`: cuántos guardados de cada, y con `choca`,

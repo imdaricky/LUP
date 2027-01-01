@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lup en el móvil, por el lado del taller: qué hay en cada chat, que se le cuenta al servidor, y lo que piden desde fuera.
 
 use std::collections::HashMap;

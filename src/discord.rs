@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se ve de Lup en Discord: «Programando con Claude», cuántos hilos hay en marcha, desde cuándo y un botón
 //! para instalarlo. Nunca dice en qué carpeta ni de qué va: eso lo leería cualquiera en el perfil.
 //!

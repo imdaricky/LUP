@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La conversación vista desde fuera, para el esquema: quién manda, con qué va y qué hace cada uno de sus agentes.
 
 use std::time::Duration;

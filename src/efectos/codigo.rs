@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El código que se enfoca con la cámara del móvil. Siempre en negro sobre blanco, que es como lo leen todas.
 
 use gpui_kit::*;

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Traer al editor lo que otro ha escrito en el disco, casi siempre una IA. Solo se cambian las líneas distintas: así
 //! el cursor y lo que se está mirando se quedan en su sitio, y con Ctrl Z se puede volver a lo de antes.
 

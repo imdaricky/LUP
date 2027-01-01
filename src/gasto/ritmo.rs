@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Si lo que queda del plan llega hasta que se reinicie, al ritmo que se lleva. Es una cuenta sencilla y a la vista: lo
 //! gastado desde que empezó esa ventana, repartido por igual en lo que falta.
 

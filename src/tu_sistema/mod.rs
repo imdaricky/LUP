@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! «Tu sistema»: todo lo que se les configura a las IA, en un sitio y sin buscar archivos por el ordenador.
 //!
 //! Los archivos son de la persona y de sus IA, no de Lup: aquí se leen, se cuentan en llano y se cambia lo justo. Cada

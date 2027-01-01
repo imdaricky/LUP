@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El esquema de los agentes de un hilo: en el sitio de su chat, que es donde se abre, o en su propio hueco al lado. Solo hay
 //! uno: al ponerlo en un sitio se va del otro.
 

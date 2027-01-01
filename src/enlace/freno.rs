@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Quien falla mucho, espera cada vez más. Un secreto de 256 bits no se adivina probando: esto es para que nadie tenga
 //! entretenido a Lup.
 

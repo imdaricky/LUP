@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Buscar en todos los archivos, en la barra de la izquierda: así la lista sigue ahí al ir y volver de cada archivo.
 
 use std::rc::Rc;

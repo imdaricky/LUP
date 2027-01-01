@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las copias del proyecto, vistas desde el taller: hacerlas al empezar, llevar a la carpeta de verdad los cambios de
 //! una y quitarlas. Lo que se le pide a git está en `crate::copias`.
 

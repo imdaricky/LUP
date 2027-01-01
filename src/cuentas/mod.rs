@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las cuentas: instalar una IA, entrar con la cuenta de cada persona y ponerla al día, sin abrir un terminal.
 //!
 //! Lo hacen sus propios programas, sin que se vean, y solo cuando la persona lo pide. Aquí se sabe cómo va cada uno,

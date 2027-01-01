@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que une el chat con la ventana de cambios: al acabar un turno, una línea que dice cuánto ha cambiado y lleva a
 //! verlo; y los comentarios que se le mandan desde allí.
 

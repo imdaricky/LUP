@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Una petición por internet, con lo que ya trae Windows (WinHTTP): sin una librería más para esto.
 //!
 //! No sigue a donde le manden (una clave solo va a quien se la ha pedido), no guarda galletas y tiene tope de tiempo y

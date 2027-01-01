@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las conexiones de cada IA con otros programas y servicios (lo que ellas llaman MCP): cuáles tiene, dónde están
 //! escritas, y cómo añadir, apagar o quitar una. Mirar la lista solo lee archivos: no arranca nada.
 //!

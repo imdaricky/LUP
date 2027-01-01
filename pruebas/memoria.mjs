@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Una memoria de mentira para probar Lup: hilos con sus charlas ya escritas, sin gastar con ninguna IA.
 //
 //   node pruebas/memoria.mjs <carpeta de datos> <proyecto> '{"mesa":[[1],[2]],"piezas":24,"tema":"Blanco"}'

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Qué se busca: un texto o una expresión regular, y cómo queda lo encontrado al cambiarlo.
 
 use std::ops::Range;

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los colores de un trozo de código a la vista: palabras de la lengua, textos, números y comentarios. El editor lo hace
 //! mejor, pero necesita el archivo entero; aquí basta con unas líneas sueltas, que se repasan cada vez que se dibujan.
 

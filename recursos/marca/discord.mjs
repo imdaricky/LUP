@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Lo que se ve en Discord: el lobo con la hebra por detrás, en movimiento. node discord.mjs <carpeta> <ffmpeg.exe>
 //
 // Dos dibujos: «trabaja», con el ojo abierto y dos luces corriendo, y «piensa», a media asta y casi en calma.

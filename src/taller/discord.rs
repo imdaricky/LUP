@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que el taller deja ver en Discord: con qué IA se está y cuántos hilos trabajan.
 
 use gpui_kit::{App, Context};

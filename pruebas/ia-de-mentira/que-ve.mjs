@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Qué claves ve una IA de mentira al abrirse. De cada una, solo cómo acaba: es para comprobar que cada programa recibe las
 // suyas y ninguna más.
 import { appendFileSync } from 'node:fs'

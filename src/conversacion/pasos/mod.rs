@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que va haciendo una IA, para leerlo de un vistazo: una ventanita por paso, con lo que importa a la vista y el resto
 //! a un toque. Vale igual para el chat y para lo que hace un agente por dentro.
 //!

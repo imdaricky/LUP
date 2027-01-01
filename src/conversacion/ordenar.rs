@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Ordenar lo escrito antes de mandarlo, desde el cuadro de un chat.
 
 use gpui_kit::*;

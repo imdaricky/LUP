@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Un sistema de trabajo inventado para «Tu sistema»: una casa y un proyecto con sus instrucciones, variables, permisos,
 // conexiones y habilidades. Va dentro de los datos de la prueba y se hace de cero cada vez: de la casa de verdad no se
 // lee ni se toca nada. Las claves son de mentira.

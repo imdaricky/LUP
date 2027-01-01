@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El cifrado con el que Lup habla con los móviles, con lo que ya trae Windows (BCrypt): AES-256-GCM para cerrar cada
 //! mensaje, HKDF-SHA256 para sacar las claves de cada conexión, y DPAPI para guardarlas.
 

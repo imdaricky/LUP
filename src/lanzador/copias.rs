@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Si al empezar cada IA va en una copia del proyecto: lo que se dice debajo del cuadro, con su interruptor.
 
 use std::path::{Path, PathBuf};

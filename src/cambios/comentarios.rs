@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los comentarios de una revisión: dónde están, qué dicen y cómo se le cuentan a una IA.
 //!
 //! De cada uno se guarda el trozo que se estaba mirando, y no solo el número de la línea: al rato la IA ha seguido

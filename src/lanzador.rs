@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Donde empieza un hilo: con quién, en qué carpeta y qué hay que hacer.
 
 mod copias;

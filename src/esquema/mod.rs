@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El esquema en vivo: quién manda, a quién ha puesto a trabajar y en qué anda cada uno, de un vistazo.
 //!
 //! Va en el sitio del chat, y entonces al pulsar a un agente se entra en lo suyo; o a su lado, y es el chat el que enseña lo

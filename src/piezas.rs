@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Piezas pequeñas que se repiten en varias pantallas.
 
 use std::time::{SystemTime, UNIX_EPOCH};

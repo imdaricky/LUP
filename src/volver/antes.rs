@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se habló antes de lo que se ve. Puede estar más arriba en el mismo archivo, que no se trae entero porque los
 //! hay de un giga, o en el de la conversación que había antes de empezar de nuevo.
 

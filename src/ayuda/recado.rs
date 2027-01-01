@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Un recado suelto a un modelo barato: se abre Claude sin nada de lo suyo, contesta y se cierra. No queda guardado
 //! como conversación, no lee las instrucciones del proyecto ni puede tocar nada.
 

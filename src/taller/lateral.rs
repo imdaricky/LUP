@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La barra de la izquierda: los hilos de cada carpeta, o los archivos de la que se mira.
 
 use std::path::{Path, PathBuf};

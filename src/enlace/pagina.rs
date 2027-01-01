@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La página que ve el móvil, entera dentro del programa: ni se lee del disco ni se pide a internet.
 
 macro_rules! texto {

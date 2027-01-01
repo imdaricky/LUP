@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Qué está haciendo una IA, dicho en una frase corta y en español, y todo lo que lleva.
 
 use std::path::Path;

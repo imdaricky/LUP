@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cómo se ve cada cosa que pasa en una conversación.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};

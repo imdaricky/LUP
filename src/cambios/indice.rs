@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo preparado para el próximo guardado, trozo a trozo (lo que git llama «stage»).
 //!
 //! Hay tres versiones de cada archivo: la guardada, la preparada y la del disco. Lo que se mira es lo que va de la

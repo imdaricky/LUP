@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El apretón de manos: con un secreto que ya tienen los dos, y un número al azar de cada uno, salen dos claves que solo
 //! valen para esa conexión.
 //!

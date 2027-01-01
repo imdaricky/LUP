@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Con qué se paga este chat: la cuenta de la persona o una clave suya. Lo segundo cobra por uso, y se tiene que ver.
 
 use gpui_kit::component::StyledExt as _;

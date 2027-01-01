@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cuando la IA para y te toca a ti: un permiso, unas preguntas o su plan.
 
 use std::collections::BTreeSet;

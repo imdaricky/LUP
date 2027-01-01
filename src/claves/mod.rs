@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Usar cualquier proveedor con tu propia clave: los que ha puesto la persona, con qué se paga cada hilo y qué se le
 //! da a cada programa.
 //!

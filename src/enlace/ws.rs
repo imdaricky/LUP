@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las tramas de WebSocket (RFC 6455), lo justo: mensajes enteros en los dos sentidos, con su tope antes de guardar nada.
 
 use std::io::{self, ErrorKind, Read, Write};

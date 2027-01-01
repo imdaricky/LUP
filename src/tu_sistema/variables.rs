@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las variables de un proyecto: los `.env`. Se cambia la línea que toca y nada más, y un valor no sale de aquí: ni a un
 //! registro, ni a la memoria de Lup, ni a una IA. Por eso nada de esto sabe imprimirse.
 

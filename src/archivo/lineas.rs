@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que hacen las teclas del editor con las líneas: moverlas, repetirlas, borrarlas y marcarlas. Aquí solo se
 //! calcula, a partir del texto y de lo marcado; quien escribe es el editor.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Un terminal de verdad: el motor es el de Alacritty y aquí se dibuja y se le habla.
 
 use std::collections::HashMap;

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Prepara lo que se descarga otra persona: repartir/Lup-<versión>.zip, con el programa, cómo se abre y las licencias.
 //
 //   ./poner-al-dia.sh && node repartir/hacer.mjs
@@ -77,6 +78,8 @@ const carpeta = join(aqui, 'salida', `Lup-${version}`)
 mkdirSync(carpeta, { recursive: true })
 copyFileSync(join(lup, 'Lup.exe'), join(carpeta, 'Lup.exe'))
 copyFileSync(join(aqui, 'LEEME.txt'), join(carpeta, 'LEEME.txt'))
+// Lo que se puede hacer con Lup y lo que no va siempre con él.
+for (const suya of ['LICENSE', 'PERMISSIONS.md']) copyFileSync(join(lup, suya), join(carpeta, suya))
 writeFileSync(join(carpeta, 'LICENCIAS.txt'), '\ufeff' + licencias.replace(/\n/g, '\r\n'))
 const zip = join(aqui, 'salida', 'Lup.zip')
 execFileSync(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-c', '-f', zip, `Lup-${version}`], { cwd: join(aqui, 'salida') })

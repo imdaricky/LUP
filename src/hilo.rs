@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La firma de Lup: cada sesión es una hebra, y su forma dice en qué está.
 //!
 //! Trabajando ondula, si te espera se hace un nudo, al acabar queda el cabo cortado. Siempre va

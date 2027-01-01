@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que parece una clave no sale de este ordenador: se tapa antes de mandarlo y, si lo que vuelve es para usarlo, se
 //! pone otra vez en su sitio.
 

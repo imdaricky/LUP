@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las imágenes que lee o crea una IA, en pequeño. Vienen de fuera: se abren aparte, con un tope de tamaño, y de un
 //! dibujo (svg) solo se pinta lo que lleva dentro. Si pide algo de otro sitio se queda como código.
 

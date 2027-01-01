@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se ve de conectar una IA: su camino, una frase que dice qué toca y sus botones. Es lo mismo en un chat al que
 //! le falta la cuenta que en «Tus IA».
 

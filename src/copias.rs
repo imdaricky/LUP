@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Una copia del proyecto para cada IA, para que varias trabajen a la vez sin pisarse.
 //!
 //! Cada copia es un «git worktree» en una rama suya, `lup/…`, y sale de como está la carpeta en ese momento, con lo

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cambiar en muchos archivos de una vez lo que se ha encontrado, y poder volver atrás.
 //!
 //! Aquí un fallo estropea el trabajo de alguien. Por eso un archivo solo se toca si pone lo mismo que cuando se buscó,

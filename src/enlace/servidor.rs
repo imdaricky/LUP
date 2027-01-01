@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El servidor: escucha en la dirección de casa y atiende a cada móvil en sus propios hilos.
 //!
 //! La ventana nunca espera a nadie. Deja aquí cómo está todo, y cada móvil recoge lo que ha cambiado desde lo último que

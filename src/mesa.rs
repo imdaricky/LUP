@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La mesa: columnas, y en cada una, uno o varios huecos. Aquí solo está el orden; lo que hay en
 //! cada hueco lo sabe el taller.
 

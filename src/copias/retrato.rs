@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cómo está una carpeta ahora mismo, para poder decir luego qué ha cambiado desde aquí.
 //!
 //! Se hace cada vez que se le escribe a una IA, así que no puede ni notarse ni llenar el disco: lo que ocupa mucho no se

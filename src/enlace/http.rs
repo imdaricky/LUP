@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo justo de HTTP para servir la página y pasar a WebSocket. Todo lo que no se espera, letra a letra, se corta: aquí solo
 //! tiene que entrar un navegador que pide unos pocos archivos.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Marcar con el ratón y copiar cualquier texto de una vista, también de un mensaje a otro.
 //!
 //! La librería sabe marcar, pero pierde lo marcado en cuanto el mensaje donde se empezó sale de la pantalla: de

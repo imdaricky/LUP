@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Volver a un mensaje de antes, y seguir desde uno en otro hilo. Antes de cambiar nada se enseña lo que va a pasar, y
 //! después se puede deshacer mientras no se mande nada. Lo que lo hace, sin la pantalla, está en `crate::volver`.
 

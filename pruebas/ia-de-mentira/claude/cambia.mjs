@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Lo que hace la IA de mentira cuando se le dice «cambia»: tocar de verdad los archivos de `repositorio.mjs`, en la
 // carpeta en la que está. Unos con sus pasos de editar y otros con una orden, que es lo que luego no consta.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

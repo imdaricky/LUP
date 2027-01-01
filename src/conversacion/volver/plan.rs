@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que va a pasar al volver a un mensaje, listo para enseñarlo, y lo que después hay que contarle a la IA: ella no
 //! ve lo que se ha dejado de recordar, pero en el disco puede seguir estando.
 

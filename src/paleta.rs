@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Buscarlo todo desde un sitio: hilos, órdenes de la app, archivos y lo que se dijo.
 
 mod lo_dicho;

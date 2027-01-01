@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las copias que ha hecho Lup, para reconocerlas de una vez para otra.
 //!
 //! Van en un archivo aparte de la memoria: un Lup de antes, que no sabe de copias, no las borra al guardar la suya. Y

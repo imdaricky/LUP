@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Con qué IA, qué modelo y cuánta mano va la conversación: los botones que lo dicen y lo que pasa al cambiarlo.
 
 use std::path::Path;

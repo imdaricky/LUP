@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cómo se llama esta conversación: la primera frase, el nombre corto que le pone Claude o, si la persona lo ha
 //! encendido, uno que diga de verdad de qué va.
 

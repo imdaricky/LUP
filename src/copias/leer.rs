@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Enseñarle a git todo lo que hay en una carpeta, aunque algo no se deje leer. En Windows pasa a menudo: un archivo
 //! que se llama «nul», que lo deja cualquier «orden > nul» de Git Bash, o uno que tiene cogido otro programa. Git se
 //! para en el primero. Aquí se salta, se recuerda cuál es y se sigue con los demás.

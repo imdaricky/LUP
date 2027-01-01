@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Preparar una petición antes de mandarla: se ordena lo que ha escrito la persona, sin añadirle nada, y se propone con
 //! qué modelo hacerla. Aquí, qué se le manda al modelo barato y cómo se entiende lo que contesta. Mandarla es cosa de
 //! la persona.

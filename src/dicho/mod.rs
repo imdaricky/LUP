@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Buscar dentro de lo que se dijo, en todas las conversaciones: las de Lup y las que Claude ya tenía de antes.
 //!
 //! Va de lo más nuevo a lo más viejo, mezclándolas: siempre sigue por la que puede tener lo más reciente. Lo que

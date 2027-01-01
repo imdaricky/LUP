@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cuáles de los modelos de un proveedor se enseñan primero: algunos tienen cientos.
 
 use super::conocidos::Suya;

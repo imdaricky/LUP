@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Lo que hacen los agentes del Claude de mentira y lo que les contestan sus herramientas, con la misma forma que en el
 // de verdad (mirada en la 2.1.358): los sitios de una búsqueda van en «Links: […]», y lo leído, con su número delante.
 import { mkdirSync, writeFileSync } from 'node:fs'

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que une los chats con la ventana de cambios: qué chats hay en su carpeta, mandarles lo que ha comentado la persona
 //! y enseñar lo último que ha hecho uno.
 

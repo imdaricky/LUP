@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El árbol de archivos de la barra lateral: lo que hay en las carpetas abiertas, leído del disco, y los renglones que
 //! salen. De una carpeta cerrada no se lee nada hasta que se abre: en `node_modules` puede haber cien mil archivos.
 

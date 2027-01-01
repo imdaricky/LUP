@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Buscar en internet y abrir una página: una línea con lo que busca y los sitios que han salido, que se abre.
 
 use gpui_kit::assets::IconName;

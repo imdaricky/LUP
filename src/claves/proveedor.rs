@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Un proveedor de los que ha puesto la persona, o de los que podría poner.
 
 use serde::{Deserialize, Serialize};

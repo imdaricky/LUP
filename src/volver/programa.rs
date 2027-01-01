@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Quien devuelve los archivos a como estaban es Claude Code, que es quien guardó las copias. Se abre uno aparte solo
 //! para eso: no se le dice nada, así que no gasta, y en la conversación no apunta nada. Comprobado con la 2.1.356.
 

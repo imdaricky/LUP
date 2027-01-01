@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que Lup recuerda de una vez para otra: proyectos, hilos, ventana y gustos.
 //!
 //! Va en `%APPDATA%\Lup`. Ahí no hay claves ni cuentas: las cuentas las guarda cada IA por su lado, y las claves,

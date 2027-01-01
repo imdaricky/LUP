@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que apuntó Claude de un mensaje y de lo que vino después: cómo estaba cada archivo que ha tocado, cómo lo dejó y
 //! qué más ha hecho, que ya no se puede deshacer.
 //!

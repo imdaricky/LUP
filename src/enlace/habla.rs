@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se dicen el móvil y Lup, ya sin cifrar. El móvil no manda nunca el estado de nada: dice qué mira y qué quiere, y
 //! Lup le cuenta cómo está todo.
 

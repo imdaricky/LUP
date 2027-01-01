@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Un Claude Code de mentira, para probar los permisos sin gastar. Hace lo que diga la primera palabra del mensaje:
 //   permiso      pide permiso para una orden y espera
 //   delicado     lo mismo, pero de los que solo se conceden manteniendo pulsado

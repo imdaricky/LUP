@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Un ordenador de mentira en el que probar a conectar una IA: con las que se digan, y sin tocar las de verdad.
 //
 //   cuentas {"puestas":["agy"],"dentro":["agy"],"nuevas":["Google.AntigravityCLI"],"viejas":["agy"],"npm":true}

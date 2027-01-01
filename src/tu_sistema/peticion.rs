@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! «Que lo haga una IA»: de una frase, la petición entera, con el formato y el sitio que tocan. Se deja escrita en un
 //! hilo nuevo y no se manda: la persona la lee, la cambia y elige con qué modelo.
 

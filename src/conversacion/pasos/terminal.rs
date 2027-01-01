@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Una orden, como un terminal pequeño: lo que se ha mandado, lo último que ha dicho y si ha ido bien.
 
 use gpui_kit::assets::IconName;

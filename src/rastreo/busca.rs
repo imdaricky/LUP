@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Mirar los archivos del proyecto en busca de algo, aparte y por tandas.
 
 use std::collections::HashMap;

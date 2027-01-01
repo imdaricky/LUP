@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Un winget y un npm de mentira: tardan un poco, dibujan su barra y dejan puesta la IA de mentira que toque (cuentas.mjs).
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Mandar algo a la papelera de Windows, y a ningún otro sitio.
 //!
 //! Donde no hay papelera (una unidad de red, un disco de quitar y poner, o si se ha apagado), lo que hace Windows es

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Qué se está escribiendo donde está el cursor, y qué queda escrito al elegir algo de la lista.
 
 use std::ops::Range;

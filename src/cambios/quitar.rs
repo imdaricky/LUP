@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Quitar lo que ha cambiado, un trozo o un archivo entero, y poder deshacerlo.
 //!
 //! Se escribe en el archivo de la persona, y a la vez puede haber una IA cambiándolo. Por eso se abre sin dejar que nadie

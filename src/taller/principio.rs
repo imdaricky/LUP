@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La pantalla del principio, a la que se vuelve con el lobo: un piso encima de la mesa. Debajo sigue todo como
 //! estaba, y a lo que no se ve no le puede llegar ni una tecla.
 

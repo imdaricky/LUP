@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La tarjeta de volver atrás, encima del cuadro de escribir: qué archivos vuelven, cada uno con sus líneas, qué no se
 //! puede deshacer y entre qué se elige. Y, después, la línea para deshacerlo.
 

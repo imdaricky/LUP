@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Quitar una copia: decir antes qué se pierde, no tocar nada que no sea de Lup y que lo borre git. Si no acaba, la
 //! copia sigue en la lista y la próxima vez se termina.
 

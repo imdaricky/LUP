@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se le pone y se le quita al programa de una IA según con qué se paga.
 //!
 //! Lo normal es la suscripción, y para eso hay que quitar: con una clave en el entorno, Claude Code deja el plan y

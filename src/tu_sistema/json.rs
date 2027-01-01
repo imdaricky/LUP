@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cambiar un JSON por el texto: se quita o se pone una cosa y lo demás queda letra por letra como estaba.
 //!
 //! Leerlo entero y volverlo a escribir perdería el orden, la forma de escribirlo y los comentarios, que algunas IA

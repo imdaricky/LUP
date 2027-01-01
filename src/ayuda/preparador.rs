@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El botón del lobo junto al de mandar y la tarjeta con la petición que propone. Vale igual en un chat que al empezar
 //! uno. Aquí no se manda nada: se pone en el cuadro si la persona lo pide, y puede volver a lo suyo.
 

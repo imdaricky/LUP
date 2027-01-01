@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Pone al día la página de GitHub que va en este mismo repositorio: el README, los dibujos y el zip.
 //
 //   node repartir/hacer.mjs && node repartir/para-github.mjs "qué cambia"

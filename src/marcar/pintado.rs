@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cómo se pinta un texto que se puede marcar, y qué letra suya hay debajo del ratón.
 
 use std::ops::Range;

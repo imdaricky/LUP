@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los motores: cómo se habla con una IA que deja llevar la conversación desde fuera.
 //!
 //! Un motor es un programa aparte (el de cada marca, con la cuenta de cada persona) que lee y

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Un parche de git entendido línea a línea y sin perder ni una letra: con él se enseña lo que ha cambiado y también se
 //! quita o se prepara un trozo. Por eso aquí todo va en bytes: un archivo puede llevar finales de línea de Windows, no
 //! acabar en uno, o no ser del todo texto.

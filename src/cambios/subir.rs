@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La rama en la que se está, lo que falta por subir y por bajar, y subirlo.
 //!
 //! Se sube con el git de la persona y su cuenta, como desde un terminal, y nunca a la fuerza: si allí hay algo que aquí

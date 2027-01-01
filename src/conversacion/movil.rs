@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Seguir el chat en el móvil: su botón, y el globo con el código que se enfoca con la cámara. Lo lleva Claude, que lo
 //! enseña en su propia app; aquí se enciende, se apaga y sale lo que se escriba allí.
 

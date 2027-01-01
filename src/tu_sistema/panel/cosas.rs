@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que saben hacer las IA, en la ventana: habilidades, órdenes, agentes, ganchos y scripts. Se abren, se crean y, si
 //! la persona lo cuenta en una frase, se deja la petición escrita para que lo haga una IA.
 

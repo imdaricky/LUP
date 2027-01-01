@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las conversaciones que Claude Code ya tiene guardadas en este ordenador.
 //!
 //! Son archivos de una línea de JSON por mensaje y pueden pesar más de un giga, así que nunca se

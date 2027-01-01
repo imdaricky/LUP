@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo de debajo de la lista: lo último que ha pasado, el mensaje con el que se guarda y la rama.
 
 use std::collections::HashSet;

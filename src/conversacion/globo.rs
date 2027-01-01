@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El globo del medidor: cuánto lleva lleno el chat, qué se puede hacer con eso y desde cuándo avisa.
 
 use gpui_kit::assets::IconName;

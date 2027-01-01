@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Un archivo cambiado, leído de una vez: sus trozos, cómo está en el disco y cuánto hay preparado de cada uno.
 
 use std::ops::Range;

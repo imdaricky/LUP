@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los efectos de Lup. Las ideas vienen de React Bits, de David Haz (la licencia, en
 //! `LICENCIAS.md`): allí son piezas para páginas web, y aquí está cada una vuelta a dibujar con lo
 //! que tiene esta ventana.

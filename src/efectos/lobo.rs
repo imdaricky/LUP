@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El lobo que se asoma por detrás del cuadro de escribir, al empezar y en cada chat. Parpadea, abre el ojo y
 //! se asoma más cuando pasa algo, y si no pasa nada se queda solo con la oreja fuera.
 

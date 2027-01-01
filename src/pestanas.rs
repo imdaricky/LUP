@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los archivos abiertos en un mismo panel, como en VS Code: cuál se ve, cuál está solo de paso y a cuál se vuelve al
 //! cerrar uno. Aquí solo está el orden; lo que hay en cada pestaña lo sabe el taller.
 

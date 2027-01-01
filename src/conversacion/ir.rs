@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Llegar a un mensaje que se ha encontrado buscando, aunque quede muy arriba, y que se note cuál es.
 
 use std::time::{Duration, Instant};

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que dice este chat de sus conexiones, para la ventana de «Tu sistema». Solo se le pregunta si ya está abierto:
 //! por mirar no se abre ninguno.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Con qué modelo hace el lobo lo suyo: los de Claude, que van con la cuenta, y los de cada proveedor que tenga la
 //! persona, por uso y con lo que cuestan.
 

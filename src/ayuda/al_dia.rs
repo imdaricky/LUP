@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Ponerse al día al volver a un chat que ha seguido sin nadie delante: cuándo merece la pena, qué se lee de él y cómo
 //! se entiende lo que contesta el modelo.
 

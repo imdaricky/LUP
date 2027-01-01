@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se escribe mientras la IA trabaja: sale en el acto y ella lo lee sin parar, en cuanto acaba el paso en el que
 //! está. Con Ctrl Intro deja lo que hace y contesta ya. A las que no saben leer a mitad les llega al acabar.
 

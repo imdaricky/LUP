@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El reloj de lo que se mueve. Es uno solo: lo que toca a la vez se mueve a la vez, y la ventana se pinta
 //! una vez por paso aunque haya cuatro chats delante.
 //!

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Una fibra de luz: una curva suave con su grueso en cada sitio.
 //!
 //! Pintar un camino cuesta casi lo mismo con una fibra que con veinte: por eso las del mismo brillo van

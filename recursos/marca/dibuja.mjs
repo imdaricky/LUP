@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Dibuja el lobo de Lup y hace el icono: node dibuja.mjs [hoja.html]
 //
 // De perfil, con el ojo a media asta, una ceja y media sonrisa. Se eligió entre los que salieron de

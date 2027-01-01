@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que ha cambiado una IA desde que se le escribió por última vez.
 //!
 //! Se juntan dos maneras de saberlo, porque ninguna basta. Al empezar se hace un retrato de la carpeta, que después dice

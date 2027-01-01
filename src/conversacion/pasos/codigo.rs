@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El código que lee o escribe una IA: su archivo, sus colores, el número de cada línea y un trozo a la vista.
 
 use gpui_kit::assets::IconName;

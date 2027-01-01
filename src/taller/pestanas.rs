@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los archivos abiertos en un panel: cuál se ve, abrir y cerrar cada uno, y la fila de pestañas que sale cuando hay
 //! más de uno. El orden y a cuál se vuelve lo lleva `pestanas`.
 

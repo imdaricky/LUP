@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Buscar en lo que se dijo: en qué conversaciones se busca, y abrir la que se elige por el mensaje que es.
 
 use gpui_kit::{Context, Window};

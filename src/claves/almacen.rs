@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Dónde se guardan las claves: en el Administrador de credenciales de Windows, que las cifra con la sesión de la
 //! persona. En los archivos de Lup no hay ninguna.
 //!

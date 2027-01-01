@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! «Tus IA» en la ventana: se abre por encima de todo, y desde ahí o desde un chat se instala una IA, se entra con su
 //! cuenta o se pone al día.
 

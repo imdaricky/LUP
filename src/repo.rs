@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que ha cambiado en el proyecto, preguntándoselo a git.
 //!
 //! Aquí no se descarta nada: quitar un trozo, que sí se puede deshacer, está en `cambios/quitar.rs`. Guardar («commit»)

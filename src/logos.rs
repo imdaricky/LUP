@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El logo de quien hace cada modelo, en una tinta y del color del texto que lleva al lado.
 //!
 //! Las marcas son de sus dueños: aquí solo sirven para nombrarlas. De dónde salen los dibujos, en `LICENCIAS.md`.

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Volver a un chat que ha seguido sin nadie delante: si la persona lo ha encendido, sale un botón, y el lobo cuenta en
 //! cuatro líneas lo que ha pasado. Hasta que no se pulsa no se lee nada.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Con quién hace el lobo lo suyo: el Claude de la persona o un modelo de un proveedor que ha puesto con su clave.
 
 use std::path::PathBuf;

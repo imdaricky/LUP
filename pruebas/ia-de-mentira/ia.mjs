@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Una IA de mentira que habla la lengua común («Agent Client Protocol»), para ver Lup trabajando, esperando
 // o fallando sin gastar. Hace lo que diga la primera palabra del mensaje, y el número son los segundos:
 //   trabaja 8    piensa, usa herramientas y contesta a trozos

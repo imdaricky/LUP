@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que el lobo hace por la persona con un modelo barato de los suyos. Todo viene apagado, nada se manda sin que lo
 //! haya encendido ella, y lo que gasta se le dice.
 

@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Buscar en los archivos: qué se busca, en cuántos ha salido y en cuáles. El volcado, solo si no se entiende.
 
 use gpui_kit::assets::IconName;

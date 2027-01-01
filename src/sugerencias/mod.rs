@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La lista que sale al escribir «/» o «@», junto a lo que se está escribiendo.
 //!
 //! La lleva quien tiene el cuadro de escribir: le pasa las teclas y oye lo que se elige.

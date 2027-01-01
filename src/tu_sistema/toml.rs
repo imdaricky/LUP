@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo justo de TOML, que es como escriben sus ajustes Codex y Grok: leerlo, y poner o quitar un apartado entero sin
 //! tocar una letra de los demás.
 //!

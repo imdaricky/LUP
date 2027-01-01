@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La tarjeta en la que el lobo enseña lo suyo, encima del cuadro de escribir: igual en un chat que al empezar uno.
 
 use gpui_kit::assets::IconName;

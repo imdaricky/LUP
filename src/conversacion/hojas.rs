@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las dos hojas de un chat, en el mismo sitio: lo hablado y el esquema de sus agentes. Abajo todo sigue igual: se le habla a
 //! quien reparte sin dejar de mirar el esquema.
 //!

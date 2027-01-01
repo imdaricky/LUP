@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que falta para poder hablar con una IA: instalarla, entrar con la cuenta o ponerla al día. Se hace en el mismo
 //! chat, y lo que se había escrito sale solo en cuanto está.
 

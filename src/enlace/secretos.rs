@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que no sale por esta puerta aunque el móvil sea de la persona: las claves y los `.env`.
 //!
 //! Lo que habla la IA va cifrado, pero acaba en una pantalla que se deja encima de una mesa. Aquí solo se tapa lo que es

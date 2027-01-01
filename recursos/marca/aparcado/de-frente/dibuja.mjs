@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Dibuja el lobo de Lup: node dibuja.mjs <hoja.html> <carpeta de los svg>
 import fs from 'node:fs';
 const M=process.argv[3], A='#2B66FF', W='#fff', K='#000', f=n=>+n.toFixed(2);

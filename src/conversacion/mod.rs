@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Una conversación con una IA: la lleva por dentro y la enseña.
 
 mod a_mitad;

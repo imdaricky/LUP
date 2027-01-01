@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Con qué se paga el hilo que se va a empezar. Lo normal es la cuenta: una clave que cobra vale para un hilo y no más.
 
 use gpui_kit::component::Sizable as _;

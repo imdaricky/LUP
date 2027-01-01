@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El trozo de un mensaje en el que sale lo que se busca, para enseñarlo en una línea.
 
 use std::cmp::Reverse;

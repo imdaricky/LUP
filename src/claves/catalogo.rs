@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Todos los proveedores que conoce models.dev (MIT), que son los mismos que conoce OpenCode. Se piden solo cuando la
 //! persona busca uno, sin mandar nada suyo, y se guardan unos días.
 

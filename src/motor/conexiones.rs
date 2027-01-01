@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Cómo van de verdad las conexiones de un chat abierto de Claude (los servidores MCP), y volver a conectar, encender o
 //! apagar una. Preguntarlo no gasta: lo contesta el programa, no el modelo.
 //!

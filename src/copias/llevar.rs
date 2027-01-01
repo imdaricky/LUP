@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Llevar los cambios de una copia a la carpeta de verdad, y volver a dejarla sin ellos.
 //!
 //! Es todo o nada. Primero se junta en git, sin tocar un archivo: si algo choca, ahí se acaba. Luego se preparan los

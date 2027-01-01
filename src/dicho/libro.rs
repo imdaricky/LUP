@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! El archivo de una conversación, leído de atrás adelante y por trozos. Solo se queda con lo que se dijo, que es
 //! poquísimo: en uno de más de un giga no llega a dos megas.
 

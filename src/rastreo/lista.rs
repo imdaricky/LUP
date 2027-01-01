@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se ve: los cuadros, los tres interruptores, lo encontrado por archivos y lo que se ha cambiado.
 
 use gpui_kit::assets::IconName;

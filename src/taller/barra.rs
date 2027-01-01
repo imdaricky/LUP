@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La barra de arriba: dónde estás, buscarlo todo y quién te espera.
 
 use gpui_kit::assets::IconName;

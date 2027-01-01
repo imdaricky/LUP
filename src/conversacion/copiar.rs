@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Copiar de una conversación: lo marcado, un mensaje o todo lo hablado.
 
 use std::ops::RangeInclusive;

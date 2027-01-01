@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La ventana de «Tu sistema» en el taller: abrirla, abrir sus archivos en el editor y dejar escritas sus peticiones.
 
 use gpui_kit::*;

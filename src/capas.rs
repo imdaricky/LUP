@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La ventana va en dos capas. Debajo, lo quieto: se guarda pintado y solo se rehace si cambia algo suyo.
 //! Encima, lo que se mueve: se vuelve a pintar a cada paso, sin calcular nada de lo de debajo.
 //!

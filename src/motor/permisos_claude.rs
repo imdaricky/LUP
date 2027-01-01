@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los permisos de Claude Code, en claro: qué se concede de verdad con «siempre» y de qué avisa.
 //!
 //! Lo que no se entiende no se ofrece: un botón que dé más de lo que dice es peor que no tenerlo.

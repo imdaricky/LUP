@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Lo que el Claude de mentira deja apuntado, como el de verdad (comprobado con la 2.1.356): cada conversación en su
 // archivo, cómo estaba cada archivo antes de tocarlo, seguir una por la mitad y devolver los archivos.
 //

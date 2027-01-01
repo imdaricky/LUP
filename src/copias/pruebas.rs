@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Todo sobre repositorios de mentira. Lo primero que se mira siempre es lo que no puede pasar: que la carpeta de
 //! verdad cambie sin querer.
 

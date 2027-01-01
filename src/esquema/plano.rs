@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Dónde va cada cosa del esquema: las bandas, las fichas y por dónde baja cada hebra. Son solo cuentas.
 //!
 //! Lo que manda aquí es que nada baile: un agente se queda en su banda, en su fila y en su columna aunque lleguen más,

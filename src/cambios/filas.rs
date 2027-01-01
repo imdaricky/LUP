@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las filas de la lista de cambios: cada archivo, sus trozos, sus líneas y los comentarios que van entre ellas.
 //!
 //! La lista solo dibuja lo que se ve, así que un cambio enorme no cuesta más que uno pequeño. Al volver a mirar lo que

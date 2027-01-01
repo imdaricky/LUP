@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se hace con cada cambio: prepararlo, quitarlo y deshacerlo, darlo por visto, e ir de uno a otro.
 
 use std::path::{Path, PathBuf};

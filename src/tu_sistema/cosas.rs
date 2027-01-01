@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se les enseña a hacer a las IA: habilidades, órdenes, agentes, ganchos y scripts. Qué hay, qué hace cada uno
 //! y cómo se empieza uno nuevo en el sitio que toca a cada IA.
 

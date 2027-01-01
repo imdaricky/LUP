@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La ventana de «Tu sistema»: arriba, si es para todo o solo para este proyecto; a la izquierda, las partes.
 //!
 //! Para añadir una parte: su archivo aquí al lado, con una `Vista` que se haga con `Vista::nueva(contexto, window, cx)`,

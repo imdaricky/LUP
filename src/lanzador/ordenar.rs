@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Ordenar lo escrito antes de empezar un hilo. Con una sola IA elegida, también se propone con qué modelo.
 
 use std::sync::Arc;

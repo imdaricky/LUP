@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 // Los proveedores de mentira: un servidor en este mismo ordenador que contesta como ellos, para que en las pruebas no se
 // llame a nadie ni haga falta ninguna clave de verdad. Lup, compilado para las fotos, le manda a él todo lo que pide.
 //

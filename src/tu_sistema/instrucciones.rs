@@ -1,3 +1,4 @@
+// Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Las instrucciones de cada IA: qué archivo lee de verdad, qué dice y cómo hacer que todas lean lo mismo.
 
 use std::path::{Path, PathBuf};
