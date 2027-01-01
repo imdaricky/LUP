@@ -172,6 +172,8 @@ fn actividad(estoy: &Estoy, desde: u64, instalar: &str) -> Value {
     let mut actividad = json!({
         // «Jugando»: es el único de los que deja Discord que también usan los programas.
         "type": 0,
+        // Las dos ediciones van con la misma aplicación de Discord: sin esto, Mr. Lup saldría como «LUP».
+        "name": edicion::nombre(),
         // En la lista de amigos, la frase en lugar del nombre a secas.
         "status_display_type": 2,
         "details": con_quien(&estoy.con),
@@ -292,6 +294,7 @@ mod pruebas {
     fn el_boton_solo_sale_si_hay_a_donde_ir_y_cabe_en_lo_que_deja_discord() {
         let estoy = Estoy { con: vec!["Claude"], en_marcha: 2 };
         assert!(actividad(&estoy, 5, "").get("buttons").is_none());
+        assert_eq!(actividad(&estoy, 5, "")["name"], "Lup");
         let con = actividad(&estoy, 5, "https://github.com/");
         let boton = &con["buttons"][0];
         assert!((1..=32).contains(&boton["label"].as_str().unwrap().chars().count()));
