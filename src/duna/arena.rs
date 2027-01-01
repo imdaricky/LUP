@@ -34,16 +34,34 @@ fn casilla(x: f32, y: f32) -> Option<&'static [u8]> {
 }
 
 /// Lo que corre por segundo un grano con viento de un metro, si ahí hay arena. El segundo, lo lejos que está.
-fn viento(x: f32, y: f32) -> Option<((f32, f32), f32)> {
+pub fn viento(x: f32, y: f32) -> Option<((f32, f32), f32)> {
     let [de_lado, de_alto, lejos] = casilla(x, y)? else { return None };
     let va = |byte: u8| (f32::from(byte) - 128.) / 1200.;
     Some(((va(*de_lado), va(*de_alto) * -1.), f32::from(*lejos)))
 }
 
-/// Dónde acaba la duna por arriba, en cada columna del mapa.
-fn filo(columna: usize) -> Option<f32> {
+/// Dónde acaba la duna por arriba, en ese sitio de lado a lado.
+pub fn filo(x: f32) -> Option<f32> {
+    let columna = ((x / ANCHA + 0.5) * CASILLAS.0 as f32).clamp(0., CASILLAS.0 as f32 - 1.) as usize;
     let fila = (0..CASILLAS.1).find(|fila| MAPA.get((fila * CASILLAS.0 + columna) * 3 + 2).is_some_and(|lejos| *lejos > 0))?;
     Some(0.5 - fila as f32 / CASILLAS.1 as f32)
+}
+
+/// Números al azar, siempre los mismos: así las pruebas no cambian.
+pub struct Suerte(u64);
+
+impl Suerte {
+    pub fn nueva(semilla: u64) -> Self {
+        Self(semilla)
+    }
+
+    /// De 0 a 1.
+    pub fn da(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
 }
 
 struct Grano {
@@ -69,49 +87,41 @@ struct Estrella {
 pub struct Arena {
     granos: Vec<Grano>,
     estrellas: Vec<Estrella>,
-    semilla: u64,
+    suerte: Suerte,
     lleva: f32,
 }
 
 impl Arena {
     pub fn nueva() -> Self {
-        let mut arena = Self { granos: vec![], estrellas: vec![], semilla: 0x9E37_79B9_7F4A_7C15, lleva: 0. };
+        let mut arena = Self { granos: vec![], estrellas: vec![], suerte: Suerte::nueva(0x9E37_79B9_7F4A_7C15), lleva: 0. };
         for n in 0..DE_LADERA + DEL_FILO {
             let mut grano = arena.un_grano(n >= DE_LADERA);
             // Al empezar ya llevan un rato: si no, saldrían todos a la vez.
-            grano.lleva = arena.suerte() * grano.dura;
+            grano.lleva = arena.suerte.da() * grano.dura;
             arena.granos.push(grano);
         }
         for n in 0..ESTRELLAS {
-            let (x, y) = ((arena.suerte() - 0.5) * ANCHA, arena.suerte() * 0.52 - 0.02);
+            let (x, y) = ((arena.suerte.da() - 0.5) * ANCHA, arena.suerte.da() * 0.52 - 0.02);
             let cuanto = azar(n as f32 + 0.5, 3.5).powi(4);
             let (mide, brilla) = (if cuanto > 0.5 { 2. } else { 1. }, 0.16 + 0.62 * cuanto);
-            let late = 0.4 + arena.suerte() * 1.3;
+            let late = 0.4 + arena.suerte.da() * 1.3;
             arena.estrellas.push(Estrella { x, y, mide, brilla, late });
         }
         arena
     }
 
-    fn suerte(&mut self) -> f32 {
-        self.semilla ^= self.semilla << 13;
-        self.semilla ^= self.semilla >> 7;
-        self.semilla ^= self.semilla << 17;
-        (self.semilla >> 40) as f32 / (1u64 << 24) as f32
-    }
-
     fn un_grano(&mut self, vuela: bool) -> Grano {
         let (mut x, mut y) = (0., -0.3);
         for _ in 0..12 {
-            x = (self.suerte() - 0.5) * ANCHA;
+            x = (self.suerte.da() - 0.5) * ANCHA;
             if vuela {
-                let columna = ((x / ANCHA + 0.5) * CASILLAS.0 as f32) as usize;
                 // Solo de la duna grande, que es la que da al viento.
-                if let Some(alto) = filo(columna).filter(|_| (-0.62..0.16).contains(&x)) {
-                    y = alto - 0.006 + self.suerte() * 0.008;
+                if let Some(alto) = filo(x).filter(|_| (-0.62..0.16).contains(&x)) {
+                    y = alto - 0.006 + self.suerte.da() * 0.008;
                     break;
                 }
             } else {
-                y = self.suerte() - 0.5;
+                y = self.suerte.da() - 0.5;
                 if viento(x, y).is_some() {
                     break;
                 }
@@ -121,11 +131,11 @@ impl Arena {
             x,
             y,
             lleva: 0.,
-            dura: if vuela { 0.9 + self.suerte() * 1.8 } else { 1.6 + self.suerte() * 3.4 },
-            veloz: if vuela { 0.05 + self.suerte() * 0.09 } else { 0.35 + self.suerte() * 1.25 },
-            brilla: 0.25 + self.suerte().powi(3) * 0.75,
+            dura: if vuela { 0.9 + self.suerte.da() * 1.8 } else { 1.6 + self.suerte.da() * 3.4 },
+            veloz: if vuela { 0.05 + self.suerte.da() * 0.09 } else { 0.35 + self.suerte.da() * 1.25 },
+            brilla: 0.25 + self.suerte.da().powi(3) * 0.75,
             vuela,
-            vaiven: self.suerte() * std::f32::consts::TAU,
+            vaiven: self.suerte.da() * std::f32::consts::TAU,
         }
     }
 

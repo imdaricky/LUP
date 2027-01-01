@@ -24,8 +24,8 @@ use crate::tema::{ConTintes as _, esquina, titular};
 /// Lo mínimo para que en una columna se pueda leer y escribir.
 const COLUMNA: f32 = 300.;
 /// Cuánto tapan la duna los huecos, para que se lea bien lo que llevan. El que se tiene delante, un poco más.
-const TAPA: f32 = 0.86;
-const TAPA_DETRAS: f32 = 0.78;
+const TAPA: f32 = 0.72;
+const TAPA_DETRAS: f32 = 0.66;
 /// Lo que la tapa un chat solo donde se junta con la lista. De ahí a la derecha se va cerrando.
 pub(super) const JUNTO: f32 = 0.34;
 /// La mitad de lo que se separan: ahí se ve la duna.

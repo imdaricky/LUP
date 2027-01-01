@@ -117,9 +117,19 @@ impl Encaje {
 /// Todo pintado. Los colores van como los quiere el motor gráfico: azul, verde, rojo y lo que tapa.
 pub struct Escena {
     pub cielo: RgbaImage,
-    pub nubes: RgbaImage,
     /// Con la luna a la izquierda, en su sitio y a la derecha.
     pub dunas: [RgbaImage; 3],
+}
+
+/// Lo que se lleva el aire. No depende de lo que mida la ventana: se hace una vez para cada luz.
+pub struct Flota {
+    pub nubes: RgbaImage,
+    /// Lo que oscurecen la arena al pasar.
+    pub sombras: RgbaImage,
+    /// Los jirones de polvo: `RIZOS` dibujos, cada uno en `GIROS` posturas.
+    pub rizos: Vec<RgbaImage>,
+    /// Las hebras de arena, cada una en `CUESTAS` posturas: primero las largas y luego las cortas.
+    pub hebras: Vec<RgbaImage>,
 }
 
 pub fn suave(desde: f32, hasta: f32, x: f32) -> f32 {
@@ -141,7 +151,7 @@ pub fn azar(x: f32, y: f32) -> f32 {
 }
 
 /// Ruido blando, de −1 a 1. De lado se repite cada `vuelta` casillas.
-fn ruido(x: f32, y: f32, vuelta: f32) -> f32 {
+pub fn ruido(x: f32, y: f32, vuelta: f32) -> f32 {
     let (ix, iy) = (x.floor(), y.floor());
     let (fx, fy) = (x - ix, y - iy);
     let curva = |f: f32| f * f * f * (f * (f * 6. - 15.) + 10.);
@@ -254,6 +264,90 @@ fn nubes() -> RgbaImage {
     imagen
 }
 
+/// De qué alto a qué alto van las sombras de las nubes.
+pub const SOMBRAS: (f32, f32) = (0.10, -0.52);
+
+/// La sombra que dejan las nubes en la arena: anchas, sin borde, y nada donde empieza el cielo.
+fn sombras() -> RgbaImage {
+    const POR_ALTO: f32 = 130.;
+    let (ancho, alto) = ((VUELTA * POR_ALTO) as u32, ((SOMBRAS.0 - SOMBRAS.1) * POR_ALTO) as u32);
+    let mut imagen = RgbaImage::new(ancho, alto);
+    por_filas(&mut imagen, |fila, puntos| {
+        let y = SOMBRAS.0 - (fila as f32 + 0.5) / POR_ALTO;
+        for (columna, punto) in puntos.chunks_exact_mut(4).enumerate() {
+            let x = (columna as f32 + 0.5) / POR_ALTO;
+            let nube = ruido(x * 1.25 + y * 0.6, y * 2.1 + 3.7, VUELTA * 1.25) + 0.4 * ruido(x * 2.5, y * 4.4 + 9.1, VUELTA * 2.5);
+            pon(punto, [0.; 3], 0.42 * suave(-0.02, 0.50, nube) * suave(SOMBRAS.0, SOMBRAS.0 - 0.20, y));
+        }
+    });
+    imagen
+}
+
+pub const RIZOS: usize = 3;
+pub const GIROS: usize = 9;
+/// Lo que se inclina el dibujo de una postura a la siguiente, en radianes.
+const CADA_GIRO: f32 = 0.16;
+
+fn giro_de(postura: usize) -> f32 {
+    (postura as f32 - (GIROS / 2) as f32) * CADA_GIRO
+}
+
+/// La postura que más se parece a ese giro.
+pub fn postura(giro: f32) -> usize {
+    ((giro / CADA_GIRO).round() + (GIROS / 2) as f32).clamp(0., GIROS as f32 - 1.) as usize
+}
+
+/// Lo que mide de lado el dibujo de una hebra larga.
+pub const HEBRA: u32 = 132;
+pub const CUESTAS: usize = 41;
+const CADA_CUESTA: f32 = 0.05;
+
+/// El dibujo de la hebra que más se parece a ese giro.
+pub fn cuesta(giro: f32) -> usize {
+    ((giro / CADA_CUESTA).round() + (CUESTAS / 2) as f32).clamp(0., CUESTAS as f32 - 1.) as usize
+}
+
+/// Una hebra de arena de esquina a esquina: por delante se ve, y por detrás se deshace.
+fn hebra(lado: u32, cuesta: usize, luces: &Luces) -> RgbaImage {
+    let [_, r, g, b] = luces.grano.to_be_bytes().map(f32::from);
+    let (sen, cos) = ((cuesta as f32 - (CUESTAS / 2) as f32) * CADA_CUESTA).sin_cos();
+    let mitad = lado as f32 / 2.;
+    RgbaImage::from_fn(lado, lado, |columna, fila| {
+        let (x, y) = (columna as f32 + 0.5 - mitad, mitad - fila as f32 - 0.5);
+        let (largo, fuera) = ((x * cos + y * sen) / (mitad - 2.), (y * cos - x * sen).abs());
+        let parte = (largo + 1.) / 2.;
+        let gorda = 0.25 + 0.95 * parte.clamp(0., 1.).powf(0.8);
+        let tapa = (gorda + 0.5 - fuera).clamp(0., 1.) * suave(0., 0.85, parte) * suave(1., 0.93, parte);
+        let mut punto = image::Rgba([0; 4]);
+        pon(&mut punto.0, [r, g, b], tapa);
+        punto
+    })
+}
+
+/// Un jirón de polvo: unas hilachas largas que se retuercen un poco, más densas por delante.
+fn rizo(cual: usize, giro: f32, luces: &Luces) -> RgbaImage {
+    const LADO: u32 = 224;
+    let [_, r, g, b] = luces.grano.to_be_bytes().map(f32::from);
+    let (sen, cos) = giro.sin_cos();
+    let otro = cual as f32 * 17.3;
+    RgbaImage::from_fn(LADO, LADO, |columna, fila| {
+        let (x, y) = ((columna as f32 + 0.5) / LADO as f32 * 2. - 1., 1. - (fila as f32 + 0.5) / LADO as f32 * 2.);
+        // A lo largo y a lo ancho del jirón, que va inclinado.
+        let (largo, ancho) = (x * cos + y * sen, y * cos - x * sen);
+        let tuerce = 0.10 * (largo * 2.7 + otro).sin() + 0.10 * ruido(largo * 1.8 + otro, 0.5, 4096.);
+        let ancho = ancho - tuerce;
+        let hilacha = |fina: f32, pasa: f32| (1. - 2. * ruido(largo * pasa + otro, ancho * fina + otro, 4096.).abs()).max(0.).powi(3);
+        let hilachas = 0.65 * hilacha(9., 1.3) + 0.35 * hilacha(21., 2.6);
+        let bulto = suave(-1., -0.05, largo) * suave(0.95, 0.45, largo);
+        let fuera = (-(ancho / (0.13 + 0.07 * (1. - largo))).powi(2)).exp();
+        let grano = 0.72 + 0.56 * azar(columna as f32 + otro, fila as f32 + 0.5);
+        let tapa = 0.42 * bulto * fuera * (0.16 + 0.84 * hilachas) * grano;
+        let mut punto = image::Rgba([0; 4]);
+        pon(&mut punto.0, [r, g, b], tapa.min(1.));
+        punto
+    })
+}
+
 /// Por dónde van las nubes en la escena: de qué alto a qué alto.
 pub fn sitio_de_las_nubes() -> (f32, f32) {
     (NUBE_ALTA - MIRA, NUBE_BAJA - MIRA)
@@ -343,9 +437,19 @@ pub fn compone(ancho: u32, alto: u32, luces: &Luces) -> Option<Escena> {
     let (encaje, tono) = (Encaje::en(ancho as f32, alto as f32), Tono::nuevo());
     Some(Escena {
         cielo: cielo(ancho, alto, encaje, luces, &tono),
-        nubes: nubes(),
         dunas: dunas(ancho, alto, encaje, luces, &tono)?,
     })
+}
+
+/// Y lo que se mueve. También aparte: son unas décimas de segundo.
+pub fn lo_que_flota(luces: &Luces) -> Flota {
+    let rizos = thread::scope(|sitio| {
+        let cada = |cual: usize| sitio.spawn(move || (0..GIROS).map(|n| rizo(cual, giro_de(n), luces)).collect::<Vec<_>>());
+        let todos: Vec<_> = (0..RIZOS).map(cada).collect();
+        todos.into_iter().flat_map(|uno| uno.join().unwrap_or_default()).collect()
+    });
+    let hebras = [HEBRA, HEBRA / 3].into_iter().flat_map(|lado| (0..CUESTAS).map(move |n| hebra(lado, n, luces))).collect();
+    Flota { nubes: nubes(), sombras: sombras(), rizos, hebras }
 }
 
 #[cfg(test)]

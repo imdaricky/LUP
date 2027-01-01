@@ -42,6 +42,7 @@ mod paleta;
 mod papelera;
 mod pestanas;
 mod piezas;
+#[allow(dead_code, unused_imports)] // Se engancha al chat con «volver atrás» en todas las IA.
 mod puntos;
 mod rastreo;
 mod red;

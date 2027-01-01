@@ -7,12 +7,12 @@
 >
 > **Look, don't take.** The code is public so that you can check it is safe. You may not modify it, copy it or publish it, under this name or any other. [What you can and cannot do](PERMISSIONS.md)
 
-![La pantalla de empezar: una duna de noche, a la luz de la luna, y la línea donde se escribe](noche-inicio.png)
+![Lup en marcha: una duna de noche con viento, la arena que corre y las letras que se deshacen al mandar un encargo](noche-viento.webp)
 
-![Lup con varios chats a la vez, cada uno en su panel](noche-chats.png)
+![Lup con varios chats a la vez, cada uno en su panel](noche-mosaico.png)
 
 - **Cada conversación es un hilo.** Abre varios y manda lo mismo a varias IA para comparar.
-- **Muchos chats a la vez, como en Arch.** Los paneles se colocan solos y se llevan con el teclado, en tres escritorios. De fondo, siempre, una duna de noche que se mueve.
+- **Muchos chats a la vez, como en Arch.** Los paneles se colocan solos y se llevan con el teclado, en tres escritorios. De fondo, siempre, una duna de noche con viento: la arena corre, sale polvo de la cresta y el ratón la mueve al pasar. Sopla más cuanto más trabajan tus IA.
 - **Un chat que se lee como una conversación:** lo que hace la IA entre medias va en una línea, y la abres si quieres verlo.
 - **Claude, Codex, Copilot, Gemini, OpenCode, Grok y Antigravity,** con tu propia cuenta en cada una, o con tu clave de OpenRouter, Anthropic, OpenAI y muchos más.
 - **Cada IA en su copia del proyecto.** Trabajan a la vez, cada una en sus archivos; comparas lo que han hecho y te quedas con la que más te guste.

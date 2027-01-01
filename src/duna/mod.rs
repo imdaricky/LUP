@@ -7,9 +7,10 @@
 
 mod arena;
 pub mod escena;
+mod viento;
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -19,7 +20,8 @@ use crate::capas::esta_delante;
 use crate::efectos::{self, SeMueve};
 use crate::tema::ConTintes as _;
 use arena::{Arena, Punto};
-use escena::{Encaje, Escena, Luces};
+use escena::{Encaje, Escena, Flota, Luces};
+use viento::{Jiron, Raya, TANTOS, Viento};
 
 /// Cada cuánto se mueve.
 const PASO: Duration = Duration::from_millis(41);
@@ -33,8 +35,16 @@ const TOPE: (f32, f32) = (2560., 1440.);
 struct Pintada {
     clave: Clave,
     cielo: Arc<RenderImage>,
-    nubes: Arc<RenderImage>,
     dunas: [Arc<RenderImage>; 3],
+}
+
+/// Lo que se lleva el aire, para unas luces.
+struct Dibujos {
+    luces: Luces,
+    nubes: Arc<RenderImage>,
+    sombras: Arc<RenderImage>,
+    rizos: Vec<Arc<RenderImage>>,
+    hebras: Vec<Arc<RenderImage>>,
 }
 
 /// Para qué ventana y con qué luces.
@@ -47,9 +57,14 @@ struct Clave {
 pub struct Duna {
     pintada: Option<Pintada>,
     haciendo: Option<(Clave, Task<()>)>,
+    dibujos: Option<Dibujos>,
+    dibujando: Option<(Luces, Task<()>)>,
     /// Las que ya no valen: se sueltan al pintar, que es cuando se puede.
     sobran: Vec<Arc<RenderImage>>,
     arena: Arena,
+    viento: Viento,
+    /// Cuándo se miró el ratón por última vez.
+    miro: Instant,
     lleva: f32,
     entra: f32,
     aire: f32,
@@ -111,12 +126,16 @@ impl Duna {
         let duna = cx.new(|_| Self {
             pintada: None,
             haciendo: None,
+            dibujos: None,
+            dibujando: None,
             sobran: vec![],
             arena: Arena::nueva(),
+            viento: Viento::nuevo(),
+            miro: Instant::now(),
             lleva: 0.,
             entra: 0.,
-            aire: 0.4,
-            aire_va: 0.4,
+            aire: 0.62,
+            aire_va: 0.62,
             racha: 0.,
             sombra: 0.,
             sombra_va: 0.,
@@ -130,9 +149,9 @@ impl Duna {
     pub fn pon(ambiente: Ambiente, cx: &mut App) {
         Self::de(cx).update(cx, |duna, _| {
             (duna.aire_va, duna.sombra_va) = match ambiente {
-                Ambiente::Principio => (0.4, 0.),
-                Ambiente::Trabaja => (1., 0.16),
-                Ambiente::Espera => (0.06, 0.16),
+                Ambiente::Principio => (0.62, 0.),
+                Ambiente::Trabaja => (1., 0.10),
+                Ambiente::Espera => (0.22, 0.12),
             };
         });
     }
@@ -185,13 +204,30 @@ impl Duna {
             };
             div().absolute().inset_0().opacity(se_ve).child(canvas(|_, _, _| {}, pinta).size_full())
         };
+        // Una imagen no se puede pintar a medias por su cuenta: van juntas las que se ven igual.
+        let jirones = |vuela: bool| {
+            let duna = duna.clone();
+            (0..TANTOS).map(move |tanto| {
+                let duna = duna.clone();
+                let pinta = move |caja: Bounds<Pixels>, _, window: &mut Window, cx: &mut App| {
+                    let encaje = Encaje::en(caja.size.width.into(), caja.size.height.into());
+                    duna.read(cx).pinta_los_jirones(vuela, tanto, Cuadro { caja, encaje, luces }, window);
+                };
+                div().absolute().inset_0().opacity((tanto as f32 + 0.6) / TANTOS as f32).child(canvas(|_, _, _| {}, pinta).size_full())
+            })
+        };
         div()
             .absolute()
             .inset_0()
             .overflow_hidden()
             .child(capa(1., Self::pinta_la_noche))
+            // Lo que sale del filo va por detrás: la duna lo tapa, y parece que viene del otro lado.
+            .children(jirones(true))
+            .child(capa(1., Self::pinta_la_duna))
             // La luz va y viene: por encima de una, la otra a medias.
             .child(capa(vaiven.abs(), if vaiven < 0. { Self::pinta_a_un_lado } else { Self::pinta_al_otro }))
+            .child(capa(1., Self::pinta_las_sombras))
+            .children(jirones(false))
             .child(capa(1., Self::pinta_la_arena))
             .child(div().absolute().inset_0().bg(sombra))
             // Entra toda junta, desde detrás de un velo: cada capa por su lado dejaría ver la luna a través de la duna.
@@ -203,13 +239,50 @@ impl Duna {
             window.drop_image(sobra).ok();
         }
         self.pide(en.caja, en.luces, window.scale_factor(), cx);
+        self.pide_los_dibujos(en.luces, cx);
         let Some(pintada) = &self.pintada else { return };
         en.imagen(&pintada.cielo, en.caja, window);
         en.puntos(self.arena.estrellas(&en.luces), 0xE6ECFF, window);
-        for donde in las_nubes(self.lleva, en.caja, en.encaje) {
-            en.imagen(&pintada.nubes, donde, window);
+        if let Some(dibujos) = &self.dibujos {
+            for donde in tiras(self.viento.sombras * 0.45, escena::sitio_de_las_nubes(), en.caja, en.encaje) {
+                en.imagen(&dibujos.nubes, donde, window);
+            }
         }
-        en.imagen(&pintada.dunas[1], en.caja, window);
+        if let Some(fugaz) = self.viento.fugaz() {
+            en.raya(&fugaz, 0xF2F4FF, window);
+        }
+        let ahora = Instant::now();
+        let raton = window.mouse_position() - en.caja.origin;
+        let dentro = (window.is_window_hovered() || cfg!(feature = "manejo")).then(|| en.encaje.mira(raton.x.into(), raton.y.into()));
+        self.viento.aire.mueve_el_raton(dentro, (ahora - self.miro).as_secs_f32());
+        self.miro = ahora;
+    }
+
+    fn pinta_la_duna(&mut self, en: Cuadro, window: &mut Window, _: &mut Context<Self>) {
+        self.pintada.iter().for_each(|pintada| en.imagen(&pintada.dunas[1], en.caja, window));
+    }
+
+    fn pinta_las_sombras(&mut self, en: Cuadro, window: &mut Window, _: &mut Context<Self>) {
+        let Some(dibujos) = self.dibujos.as_ref().filter(|_| self.pintada.is_some()) else { return };
+        for donde in tiras(self.viento.sombras, escena::SOMBRAS, en.caja, en.encaje) {
+            en.imagen(&dibujos.sombras, donde, window);
+        }
+    }
+
+    fn pinta_los_jirones(&self, vuela: bool, tanto: usize, en: Cuadro, window: &mut Window) {
+        let Some(dibujos) = self.dibujos.as_ref().filter(|_| self.pintada.is_some()) else { return };
+        let polvo = if vuela { &self.viento.detras } else { &self.viento.delante };
+        for uno in polvo.los(tanto) {
+            en.imagen(&dibujos.rizos[dibujo(uno)], en.cuadrado(uno.x, uno.y, uno.mide), window);
+        }
+        if vuela {
+            return;
+        }
+        for una in self.viento.hebritas.los(tanto) {
+            let sitio = en.cuadrado(una.x, una.y, una.mide);
+            let corta = f32::from(sitio.size.width) * window.scale_factor() < escena::HEBRA as f32 * 0.45;
+            en.imagen(&dibujos.hebras[escena::cuesta(una.giro) + if corta { escena::CUESTAS } else { 0 }], sitio, window);
+        }
     }
 
     fn pinta_a_un_lado(&mut self, en: Cuadro, window: &mut Window, _: &mut Context<Self>) {
@@ -246,7 +319,7 @@ impl Duna {
             let Some(pintada) = escena.await else { return };
             este.update(cx, |este, cx| {
                 if let Some(vieja) = este.pintada.replace(pintada) {
-                    este.sobran.extend([vieja.cielo, vieja.nubes].into_iter().chain(vieja.dunas));
+                    este.sobran.extend([vieja.cielo].into_iter().chain(vieja.dunas));
                 }
                 este.haciendo = None;
                 cx.notify();
@@ -255,21 +328,56 @@ impl Duna {
         });
         self.haciendo = Some((clave, hace));
     }
+
+    fn pide_los_dibujos(&mut self, luces: Luces, cx: &mut Context<Self>) {
+        let hechos = self.dibujos.as_ref().is_some_and(|dibujos| dibujos.luces == luces);
+        if hechos || self.dibujando.as_ref().is_some_and(|(otras, _)| *otras == luces) {
+            return;
+        }
+        let hace = cx.background_spawn(async move { Dibujos::de(luces, escena::lo_que_flota(&luces)) });
+        let espera = cx.spawn(async move |este, cx| {
+            let dibujos = hace.await;
+            este.update(cx, |este, cx| {
+                if let Some(viejos) = este.dibujos.replace(dibujos) {
+                    este.sobran.extend([viejos.nubes, viejos.sombras].into_iter().chain(viejos.rizos).chain(viejos.hebras));
+                }
+                este.dibujando = None;
+                cx.notify();
+            })
+            .ok();
+        });
+        self.dibujando = Some((luces, espera));
+    }
+}
+
+fn lista(imagen: RgbaImage) -> Arc<RenderImage> {
+    Arc::new(RenderImage::new(vec![Frame::new(imagen)]))
 }
 
 impl Pintada {
     fn de(clave: Clave) -> impl FnOnce(Escena) -> Self {
-        let lista = |imagen: RgbaImage| Arc::new(RenderImage::new(vec![Frame::new(imagen)]));
-        move |escena| Self { clave, cielo: lista(escena.cielo), nubes: lista(escena.nubes), dunas: escena.dunas.map(lista) }
+        move |escena| Self { clave, cielo: lista(escena.cielo), dunas: escena.dunas.map(lista) }
     }
 }
 
-/// Los sitios donde se ponen las nubes, una tira detrás de otra, según lo que han corrido.
-fn las_nubes(lleva: f32, caja: Bounds<Pixels>, encaje: Encaje) -> Vec<Bounds<Pixels>> {
-    let (arriba, abajo) = escena::sitio_de_las_nubes();
+impl Dibujos {
+    fn de(luces: Luces, flota: Flota) -> Self {
+        let listas = |imagenes: Vec<RgbaImage>| imagenes.into_iter().map(lista).collect();
+        let (nubes, sombras) = (lista(flota.nubes), lista(flota.sombras));
+        Self { luces, nubes, sombras, rizos: listas(flota.rizos), hebras: listas(flota.hebras) }
+    }
+}
+
+/// Qué dibujo le toca a un jirón, según hacia dónde va.
+fn dibujo(uno: &Jiron) -> usize {
+    uno.cual % escena::RIZOS * escena::GIROS + escena::postura(uno.giro)
+}
+
+/// Los sitios donde se pone una imagen que se repite de lado, una tira detrás de otra, cuando ha corrido eso (en altos).
+fn tiras(corre: f32, (arriba, abajo): (f32, f32), caja: Bounds<Pixels>, encaje: Encaje) -> Vec<Bounds<Pixels>> {
     let (_, y) = encaje.pone(0., arriba);
     let (ancha, alta) = (escena::VUELTA * encaje.alto(), (arriba - abajo) * encaje.alto());
-    let corrido = (lleva * 0.0045 * encaje.alto()).rem_euclid(ancha);
+    let corrido = (corre * encaje.alto()).rem_euclid(ancha);
     let fin = f32::from(caja.size.width);
     let desde = |n: usize| corrido - ancha + n as f32 * ancha;
     (0..).map(desde).take_while(|x| *x < fin).filter(|x| x + ancha > 0.)
@@ -289,6 +397,25 @@ impl Cuadro {
     /// Entera: lo que se sale de la ventana ya lo recorta ella, y así al correrse no da saltos.
     fn imagen(&self, cual: &Arc<RenderImage>, donde: Bounds<Pixels>, window: &mut Window) {
         window.paint_image(donde, donde, Corners::default(), cual.clone(), 0, false).ok();
+    }
+
+    fn cuadrado(&self, x: f32, y: f32, mide: f32) -> Bounds<Pixels> {
+        let ((x, y), mide) = (self.encaje.pone(x, y), mide * self.encaje.alto());
+        Bounds::new(self.caja.origin + point(px(x - mide / 2.), px(y - mide / 2.)), size(px(mide), px(mide)))
+    }
+
+    /// De verdad, punto a punto: es lo más caro que hay, y vale para una que pasa un momento.
+    fn raya(&self, raya: &Raya, color: u32, window: &mut Window) {
+        let sitios = raya.contorno.iter().map(|(x, y)| {
+            let (x, y) = self.encaje.pone(*x, *y);
+            self.caja.origin + point(px(x), px(y))
+        });
+        let mut trazo = PathBuilder::fill();
+        trazo.add_polygon(&sitios.collect::<Vec<_>>(), true);
+        if let Ok(trazo) = trazo.build() {
+            let color: Hsla = rgb(color).into();
+            window.paint_path(trazo, color.opacity(raya.luz));
+        }
     }
 
     fn puntos(&self, cuales: impl Iterator<Item = Punto>, color: u32, window: &mut Window) {
@@ -314,6 +441,7 @@ impl SeMueve for Duna {
         acerca(&mut self.sombra, self.sombra_va, 0.3);
         acerca(&mut self.racha, 0., 0.9);
         self.arena.pasa(segundos, self.aire + 1.6 * self.racha);
+        self.viento.pasa(segundos, self.aire + 1.6 * self.racha);
         if self.sueltos.is_empty() {
             return PASO;
         }
@@ -327,7 +455,7 @@ impl SeMueve for Duna {
 mod pruebas {
     use gpui_kit::{Bounds, point, px, size};
 
-    use super::{Encaje, Suelto, las_nubes};
+    use super::{Encaje, Suelto, escena, tiras};
 
     #[test]
     fn los_granos_sueltos_se_van_y_se_apagan() {
@@ -342,7 +470,7 @@ mod pruebas {
     fn las_nubes_no_dejan_huecos() {
         let caja = Bounds::new(point(px(0.), px(0.)), size(px(1920.), px(1080.)));
         for lleva in [0., 37., 400., 9_000.] {
-            let tiras = las_nubes(lleva, caja, Encaje::en(1920., 1080.));
+            let tiras = tiras(lleva, escena::sitio_de_las_nubes(), caja, Encaje::en(1920., 1080.));
             assert!(f32::from(tiras[0].left()) <= 0. && f32::from(tiras.last().unwrap().right()) >= 1920., "{lleva}");
             assert!(tiras.windows(2).all(|par| (par[0].right() - par[1].left()).abs() < px(0.1)));
         }

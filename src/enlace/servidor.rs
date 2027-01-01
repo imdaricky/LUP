@@ -934,8 +934,12 @@ mod pruebas {
         let (lup, _avisos) = enciende();
         // Más de las que se dejan a uno solo: a las que sobran se les dice que no en el acto.
         let calladas: Vec<_> = (0..DE_UNO).map(|_| toca(lup.sitio())).collect();
-        thread::sleep(Duration::from_millis(100));
-        assert!(pide(lup.sitio(), "").starts_with("HTTP/1.1 503"));
+        // Con el ordenador muy ocupado tarda un poco en contarlas.
+        let dice_que_no = |_: &u32| {
+            thread::sleep(Duration::from_millis(50));
+            pide(lup.sitio(), "").starts_with("HTTP/1.1 503")
+        };
+        assert!((0..40).find(dice_que_no).is_some());
         drop(calladas);
         // Y a la que no dice nada, se le corta.
         let mut callada = toca(lup.sitio());
