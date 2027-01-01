@@ -43,7 +43,7 @@ pub trait SeMira: Sized + 'static {
 
 pub fn tarjeta(cx: &App) -> Div {
     let t = cx.t();
-    div().v_flex().flex_none().gap(px(8.)).p(px(12.)).rounded(px(10.)).border_1().border_color(t.hebra()).bg(t.hondo())
+    div().v_flex().flex_none().gap(px(8.)).p(px(12.)).rounded(crate::tema::esquina(10.)).border_1().border_color(t.hebra()).bg(t.hondo())
 }
 
 /// El nombre de un grupo de filas.
@@ -84,7 +84,7 @@ pub fn de_archivo(texto: &str, tope: usize, cx: &App) -> Div {
         .overflow_hidden()
         .px(px(10.))
         .py(px(7.))
-        .rounded(px(7.))
+        .rounded(crate::tema::esquina(7.))
         .bg(t.pulsado().opacity(0.55))
         .font_family(FIJA)
         .text_size(rems(0.78))
@@ -116,7 +116,7 @@ pub fn segmentos(
         .flex_none()
         .p(px(2.))
         .gap(px(2.))
-        .rounded(px(9.))
+        .rounded(crate::tema::esquina(9.))
         .border_1()
         .border_color(t.hebra())
         .children(cuales.into_iter().enumerate().map(|(n, (nombre, aqui))| {
@@ -126,7 +126,7 @@ pub fn segmentos(
                 .small()
                 .selected(aqui)
                 .label(nombre)
-                .rounded(px(7.))
+                .rounded(crate::tema::esquina(7.))
                 .text_color(if aqui { t.lana() } else { t.lana_tenue() })
                 .on_click(move |_, window, cx| al_elegir(n, window, cx))
         }))

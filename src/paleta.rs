@@ -16,6 +16,7 @@ use gpui_kit::*;
 use crate::archivo::{Punto, separa_punto};
 use crate::dicho::Hallazgo;
 use crate::flotante::llano;
+use crate::guardado::Tema;
 use crate::hilo::{Estado, glifo_quieto};
 use crate::tema::ConTintes as _;
 pub use lo_dicho::LoDicho;
@@ -36,9 +37,7 @@ pub enum Mando {
     TuSistema,
     Movil,
     Lateral,
-    TemaNegro,
-    TemaBlanco,
-    TemaSistema,
+    Tema(Tema),
     LetraMas,
     LetraMenos,
     CierraHueco,
@@ -259,7 +258,7 @@ impl Render for Paleta {
                     .mt(px(88.))
                     .w(px(640.))
                     .max_w(relative(0.94))
-                    .rounded(px(11.))
+                    .rounded(crate::tema::esquina(11.))
                     .border_1()
                     .border_color(t.hebra_fuerte())
                     .bg(t.realce())
@@ -270,7 +269,7 @@ impl Render for Paleta {
                             .filterable(false)
                             .bordered(false)
                             // Sin esto, su fondo asoma por las esquinas.
-                            .rounded(px(10.))
+                            .rounded(crate::tema::esquina(10.))
                             .placeholder(que)
                             .max_h(px(440.))
                             .empty(move |_, _, cx| {

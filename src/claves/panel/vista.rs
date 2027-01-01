@@ -62,7 +62,7 @@ impl Contenido {
         div()
             .v_flex()
             .flex_none()
-            .rounded(px(10.))
+            .rounded(crate::tema::esquina(10.))
             .when(abierta, |caja| caja.bg(t.hondo()).border_1().border_color(t.hebra()))
             .child(
                 div()
@@ -73,7 +73,7 @@ impl Contenido {
                     .gap(px(12.))
                     .h(px(48.))
                     .px(px(12.))
-                    .rounded(px(8.))
+                    .rounded(crate::tema::esquina(8.))
                     .cursor_pointer()
                     .when(elegida && !abierta, |fila| fila.bg(t.roce()))
                     .hover(|fila| fila.bg(t.roce()))

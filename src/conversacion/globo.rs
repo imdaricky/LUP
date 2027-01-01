@@ -213,7 +213,7 @@ impl Render for Globo {
                 .pulsable(uno.nombre())
                 .px(px(8.))
                 .py(px(2.))
-                .rounded(px(7.))
+                .rounded(crate::tema::esquina(7.))
                 .cursor_pointer()
                 .whitespace_nowrap()
                 .text_color(if aqui { t.lana() } else { t.lana_tenue() })

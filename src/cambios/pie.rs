@@ -98,7 +98,7 @@ impl Cambios {
             .border_color(t.hebra())
             .child(
                 div()
-                    .rounded(px(11.))
+                    .rounded(crate::tema::esquina(11.))
                     .border_1()
                     .border_color(t.hebra())
                     .bg(t.hondo())

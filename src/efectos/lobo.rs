@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::haz::azar;
 use super::{acerca, suave};
+use crate::edicion;
 use crate::marca::{self, Cara, HASTA_LA_BARBILLA, HASTA_LA_SONRISA};
 use crate::tema::{ConTintes as _, Tintes};
 
@@ -53,7 +54,9 @@ impl Asomado {
     pub fn prepara(&mut self, lado: f32, window: &mut Window, cx: &mut App) {
         let oscuro = cx.t().oscuro;
         if self.cuerpo.as_ref().is_none_or(|(de_noche, _)| *de_noche != oscuro) {
-            self.cuerpo = marca::asomado(oscuro, lado).use_render_image(window, cx).map(|cuerpo| (oscuro, cuerpo));
+            let dibujo =
+                if edicion::es_mr() { marca::asomado_de_frente(&cx.t(), lado) } else { marca::asomado(oscuro, lado) };
+            self.cuerpo = dibujo.use_render_image(window, cx).map(|cuerpo| (oscuro, cuerpo));
         }
     }
 
@@ -115,8 +118,26 @@ impl Asomado {
         let asoma = Bounds::from_corners(zona.origin, point(zona.right(), px(encaja(borde))));
         window.with_content_mask(Some(ContentMask { bounds: asoma }), |window| {
             window.paint_image(zona, zona, Corners::default(), cuerpo.clone(), 0, false).ok();
-            self.pinta_el_ojo(esquina, lado, t, window);
+            if edicion::es_mr() {
+                self.pinta_el_ojo_de_frente(esquina, lado, t, window);
+            } else {
+                self.pinta_el_ojo(esquina, lado, t, window);
+            }
         });
+    }
+
+    /// El de Mr. Lup: cuelga de la ceja, y al parpadear el párpado de abajo sube hasta ella.
+    fn pinta_el_ojo_de_frente(&self, esquina: Point<f32>, lado: f32, t: &Tintes, window: &mut Window) {
+        let borde = de_frente::ojo(self.abierto());
+        let Some((primero, siguen)) = borde.split_first() else { return };
+        let en = |(x, y): Punto| {
+            let (x, y) = ((x - de_frente::DESDE.0) * lado / de_frente::MIDE, (y - de_frente::DESDE.1) * lado / de_frente::MIDE);
+            point(px(esquina.x + x), px(esquina.y + y))
+        };
+        let mut camino = PathBuilder::fill();
+        camino.move_to(en(*primero));
+        siguen.iter().for_each(|punto| camino.line_to(en(*punto)));
+        rellena(camino, t.azul(), window);
     }
 
     fn pinta_el_ojo(&self, esquina: Point<f32>, lado: f32, t: &Tintes, window: &mut Window) {
@@ -161,6 +182,51 @@ fn rellena(mut camino: PathBuilder, color: Hsla, window: &mut Window) {
 }
 
 type Punto = (f32, f32);
+
+/// El ojo del lobo de frente, con los números de `recursos/marca/de-frente.svg`.
+mod de_frente {
+    use std::f32::consts::PI;
+
+    use super::{Punto, suave};
+
+    /// Dónde empieza el dibujo y lo que mide.
+    pub const DESDE: Punto = (28.5, 28.8);
+    pub const MIDE: f32 = 198.;
+    /// La mitad del borde de la ceja, hacia dónde va, y lo que mide la mitad de él.
+    const CEJA: Punto = (99., 133.75);
+    const VA: Punto = (0.9328, 0.3604);
+    const MEDIA: f32 = 11.79;
+    /// El ojo y su hueco, con el centro contado desde la ceja hacia abajo.
+    const OJO: (f32, f32) = (12., 2.24);
+    const HUECO: f32 = 5.39;
+
+    /// De 0, cerrado, a 1, atento. A la mitad está como en el icono. Cerrado no queda nada.
+    pub fn ojo(abierto: f32) -> Vec<Punto> {
+        const LADOS: usize = 28;
+        let crece = 1. + 0.15 * suave((abierto - 0.5) * 2.);
+        let parpado = (abierto * 2.).clamp(0., 1.) * (OJO.0 + OJO.1);
+        if parpado < 0.6 {
+            return vec![];
+        }
+        // `a` va a lo largo de la ceja y `b`, hacia abajo.
+        let en = |a: f32, b: f32| {
+            let (a, b) = (a * crece, b.clamp(0., parpado) * crece);
+            (CEJA.0 + a * VA.0 - b * VA.1, CEJA.1 + a * VA.1 + b * VA.0)
+        };
+        let corre = |ix: usize, desde: f32, hasta: f32| desde + (hasta - desde) * ix as f32 / LADOS as f32;
+        // El de fuera va de una punta de la ceja a la otra por debajo; el hueco vuelve por dentro.
+        let punta = (OJO.1 / OJO.0).asin();
+        let fuera = (0..=LADOS).map(|ix| {
+            let (alto, ancho) = corre(ix, PI + punta, -punta).sin_cos();
+            en((OJO.0 * ancho).clamp(-MEDIA, MEDIA).min(OJO.0), OJO.1 + OJO.0 * alto)
+        });
+        let dentro = (0..=LADOS).map(|ix| {
+            let (alto, ancho) = corre(ix, 0., PI).sin_cos();
+            en(HUECO * ancho, HUECO * alto)
+        });
+        fuera.chain(dentro).collect()
+    }
+}
 
 /// Con los números de `recursos/marca/dibuja.mjs`: la ceja, y dónde caen y cuánto miden el iris y la pupila.
 const CEJA: [Punto; 7] =
@@ -238,7 +304,7 @@ fn a_que_altura(curva: &[Punto; 4], x: f32) -> f32 {
 
 #[cfg(test)]
 mod pruebas {
-    use super::{Asomado, IRIS, Ojo, PUPILA};
+    use super::{Asomado, IRIS, Ojo, PUPILA, de_frente};
     use crate::marca::Cara;
 
     /// Los segundos a los que cierra el ojo del todo.
@@ -277,6 +343,20 @@ mod pruebas {
         assert!(atento.1 - atento.0 > 4.4 && (2.6..3.6).contains(&(media.1 - media.0)), "{atento:?} {media:?}");
         assert!(media.0 > 25. && media.1 < 30.);
         assert_eq!((alto(0., IRIS).2, alto(0., PUPILA).2), (0, 0));
+    }
+
+    #[test]
+    fn el_ojo_de_frente_crece_al_atender_y_al_cerrarse_desaparece() {
+        let alto = |abierto: f32| {
+            let borde = de_frente::ojo(abierto);
+            let (arriba, abajo) = borde.iter().fold((999_f32, 0_f32), |(a, b), punto| (a.min(punto.1), b.max(punto.1)));
+            (abajo - arriba).max(0.)
+        };
+        // A la mitad, lo mismo que en el icono: de la ceja a 147,8.
+        let abajo = de_frente::ojo(0.5).iter().fold(0_f32, |b, punto| b.max(punto.1));
+        assert!((147.0..148.6).contains(&abajo), "{abajo}");
+        assert!(alto(1.) > alto(0.5) && alto(0.5) > alto(0.2));
+        assert!(de_frente::ojo(0.).is_empty());
     }
 
     #[test]

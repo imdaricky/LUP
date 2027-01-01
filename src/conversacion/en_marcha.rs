@@ -274,7 +274,7 @@ impl Conversacion {
                 .child(
                     div()
                         .v_flex()
-                        .rounded(px(11.))
+                        .rounded(crate::tema::esquina(11.))
                         .border_1()
                         .border_color(t.hebra())
                         .bg(t.hondo())

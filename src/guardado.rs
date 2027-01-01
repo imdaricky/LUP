@@ -20,6 +20,7 @@ use serde_json::Value;
 use crate::ayuda::Ayuda;
 use crate::charla::Pieza;
 use crate::claves::Proveedor;
+use crate::edicion;
 use crate::ias::Ia;
 use crate::lleno::{Lleno, Tope};
 use crate::pestanas::Juntos;
@@ -72,8 +73,8 @@ pub struct Memoria {
 impl Default for Memoria {
     fn default() -> Self {
         Self {
-            tema: Tema::Negro,
-            letra: 15.,
+            tema: Tema::de_serie(),
+            letra: if edicion::es_mr() { 14. } else { 15. },
             proyectos: vec![],
             proyecto: None,
             hilos: vec![],
@@ -87,7 +88,8 @@ impl Default for Memoria {
             proveedores: vec![],
             borrador: String::new(),
             lateral: true,
-            discord: true,
+            // Con qué máquina se está practicando no tiene por qué verlo nadie.
+            discord: !edicion::es_mr(),
             sin_copias: false,
             con_claves: vec![],
             ventana: None,
@@ -101,6 +103,32 @@ pub enum Tema {
     Negro,
     Blanco,
     Sistema,
+    /// Los de Mr. Lup, cada uno con el color del ojo del lobo.
+    Fosforo,
+    Ambar,
+    Arch,
+}
+
+impl Tema {
+    pub fn de_serie() -> Self {
+        if edicion::es_mr() { Tema::Fosforo } else { Tema::Negro }
+    }
+
+    /// Los que se pueden elegir en esta edición.
+    pub fn los_que_hay() -> [Self; 3] {
+        if edicion::es_mr() { [Tema::Fosforo, Tema::Ambar, Tema::Arch] } else { [Tema::Negro, Tema::Blanco, Tema::Sistema] }
+    }
+
+    pub fn nombre(self) -> &'static str {
+        match self {
+            Tema::Negro => "Negro",
+            Tema::Blanco => "Blanco",
+            Tema::Sistema => "El que tenga Windows",
+            Tema::Fosforo => "Fósforo",
+            Tema::Ambar => "Ámbar",
+            Tema::Arch => "Arch",
+        }
+    }
 }
 
 /// Con qué modelo se usa una IA y cuánto piensa. Lo que va vacío es lo suyo de siempre.
@@ -204,7 +232,7 @@ fn conocidos<T: DeserializeOwned>(lista: Vec<Value>) -> Vec<T> {
 pub fn sitio() -> PathBuf {
     std::env::var_os("LUP_DATOS")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("APPDATA").map(|base| PathBuf::from(base).join("Lup")))
+        .or_else(|| std::env::var_os("APPDATA").map(|base| PathBuf::from(base).join(edicion::carpeta())))
         .unwrap_or_else(|| PathBuf::from("lup-datos"))
 }
 

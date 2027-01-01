@@ -147,7 +147,7 @@ impl Taller {
                     .h(px(30.))
                     .pl_2()
                     .pr_1()
-                    .rounded(px(7.))
+                    .rounded(crate::tema::esquina(7.))
                     .cursor_pointer()
                     .hover(|fila| fila.bg(t.roce()))
                     .child(
@@ -282,7 +282,7 @@ impl Taller {
             .gap_2()
             .px_2()
             .py(px(7.))
-            .rounded(px(7.))
+            .rounded(crate::tema::esquina(7.))
             .cursor_pointer()
             .when(activo, |fila| fila.bg(t.pulsado()))
             .when(!activo, |fila| fila.hover(|fila| fila.bg(t.roce())))
@@ -398,11 +398,6 @@ impl Taller {
             .child(self.lo_gastado(cx))
             .child(
                 boton("ajustes", IconName::Settings, "Ajustes").dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
-                    let temas = [
-                        ("Negro", Tema::Negro),
-                        ("Blanco", Tema::Blanco),
-                        ("El que tenga Windows", Tema::Sistema),
-                    ];
                     let (ias, claves, ayuda) = (este.clone(), este.clone(), este.clone());
                     let (sistema, movil) = (este.clone(), este.clone());
                     let menu = menu
@@ -430,9 +425,9 @@ impl Taller {
                             },
                         ))
                         .separator();
-                    let menu = temas.into_iter().fold(menu, |menu, (nombre, cual)| {
+                    let menu = Tema::los_que_hay().into_iter().fold(menu, |menu, cual| {
                         let este = este.clone();
-                        menu.item(PopupMenuItem::new(nombre).checked(tema == cual).on_click(move |_, window, cx| {
+                        menu.item(PopupMenuItem::new(cual.nombre()).checked(tema == cual).on_click(move |_, window, cx| {
                             este.update(cx, |este, cx| este.cambia_tema(cual, window, cx)).ok();
                         }))
                     });
@@ -471,7 +466,7 @@ impl Taller {
             .v_flex()
             .px(px(8.))
             .py(px(1.))
-            .rounded(px(7.))
+            .rounded(crate::tema::esquina(7.))
             .cursor_pointer()
             .when(percha.is_some(), |lineas| lineas.bg(t.roce()))
             .hover(|lineas| lineas.bg(t.roce()))
@@ -670,12 +665,20 @@ fn mandos(en_el_principio: bool) -> Vec<Cosa> {
         ),
         mando(IconName::PanelLeft, "Enseñar o esconder la lista", "barra lateral", "Ctrl B", Mando::Lateral),
         mando(IconName::X, "Cerrar este panel", "quitar hueco columna mesa", "Ctrl W", Mando::CierraHueco),
-        mando(IconName::Moon, "Tema Negro", "oscuro noche", "", Mando::TemaNegro),
-        mando(IconName::Sun, "Tema Blanco", "claro dia", "", Mando::TemaBlanco),
-        mando(IconName::Monitor, "El tema que tenga Windows", "automatico sistema", "", Mando::TemaSistema),
         mando(IconName::AArrowUp, "Letra más grande", "tamaño zoom", "Ctrl +", Mando::LetraMas),
         mando(IconName::AArrowDown, "Letra más pequeña", "tamaño zoom", "Ctrl −", Mando::LetraMenos),
     ];
+    mandos.extend(Tema::los_que_hay().map(|tema| {
+        let (icono, nombre, palabras) = match tema {
+            Tema::Negro => (IconName::Moon, "Tema Negro", "oscuro noche"),
+            Tema::Blanco => (IconName::Sun, "Tema Blanco", "claro dia"),
+            Tema::Sistema => (IconName::Monitor, "El tema que tenga Windows", "automatico sistema"),
+            Tema::Fosforo => (IconName::Palette, "Color fósforo", "tema verde"),
+            Tema::Ambar => (IconName::Palette, "Color ámbar", "tema naranja amarillo"),
+            Tema::Arch => (IconName::Palette, "Color arch", "tema azul linux"),
+        };
+        mando(icono, nombre, palabras, "", Mando::Tema(tema))
+    }));
     mandos.retain(|cosa| !en_el_principio || cosa.eleccion != Eleccion::Mando(Mando::CierraHueco));
     mandos
 }

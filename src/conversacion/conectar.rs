@@ -158,7 +158,7 @@ impl Conversacion {
             .gap_3()
             .px_4()
             .py(px(14.))
-            .rounded(px(11.))
+            .rounded(crate::tema::esquina(11.))
             .border_1()
             .border_color(t.hebra_fuerte())
             .bg(t.realce())

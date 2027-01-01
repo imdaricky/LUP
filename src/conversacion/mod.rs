@@ -148,6 +148,10 @@ pub struct Conversacion {
     /// Los pasos seguidos que se juntan en una línea, y las imágenes que han salido en ellos.
     tandas: pasos::Tandas,
     miniaturas: pasos::Miniaturas,
+    /// Las imágenes que se le han mandado desde aquí, por cuándo y con qué texto.
+    mandadas: HashMap<(u64, String), Vec<Adjunto>>,
+    /// Cuándo empezó el tramo de trabajo que está a la vista.
+    de_ahora: pasos::DeAhora,
     /// Si en su sitio se ve lo hablado o el esquema de sus agentes.
     hojas: hojas::Hojas,
     lista: Entity<MessageScrollerState>,
@@ -277,6 +281,8 @@ impl Conversacion {
             marcado: Marcado::nuevo(cx, Self::dibuja),
             tandas: pasos::Tandas::default(),
             miniaturas: pasos::Miniaturas::default(),
+            mandadas: HashMap::new(),
+            de_ahora: pasos::DeAhora::default(),
             hojas: hojas::Hojas::default(),
             lista,
             ida: ir::Ida::default(),
@@ -824,6 +830,7 @@ impl Conversacion {
         self.cuenta_un_mensaje(&recado.texto);
         self.hilo.cuando = ahora();
         let toque = self.charla.persona(recado.texto.clone(), recado.adjuntos.len());
+        self.apunta_las_mandadas(&recado.adjuntos);
         self.repinta(toque, cx);
         self.guarda(cx);
         self.lista.update(cx, |lista, cx| lista.scroll_to_end(cx));

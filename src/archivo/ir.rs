@@ -138,7 +138,7 @@ impl Archivo {
             .w(px(320.))
             .max_w_full()
             .p_1()
-            .rounded(px(9.))
+            .rounded(crate::tema::esquina(9.))
             .border_1()
             .border_color(t.hebra_fuerte())
             .bg(t.realce())

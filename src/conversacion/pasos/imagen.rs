@@ -9,9 +9,11 @@ use std::sync::Arc;
 
 use gpui_kit::{Image, ImageFormat};
 
-/// Lo que ocupa como mucho en la pantalla. Se guarda al doble, para que salga fina.
-pub const ANCHA: f32 = 320.;
-pub const ALTA: f32 = 180.;
+/// Lo que ocupa como mucho en la pantalla: todo el ancho de lo hablado. Se guarda a algo más, para que salga fina.
+pub const ANCHA: f32 = 800.;
+pub const ALTA: f32 = 520.;
+/// Cuánto más.
+const FINA: f32 = 1.5;
 
 const PESA: u64 = 40 << 20;
 const PESA_UN_DIBUJO: usize = 256 << 10;
@@ -78,7 +80,7 @@ fn de_una_foto(bytes: &[u8]) -> Option<Miniatura> {
     let mide = (foto.width(), foto.height());
     let (ancho, alto) = cabe(mide.0 as f32, mide.1 as f32)?;
     // Encogida, para no tener la de verdad en la memoria mientras el chat esté abierto.
-    let chica = if mide.0 as f32 > ancho * 2. { foto.thumbnail((ancho * 2.) as u32, (alto * 2.).ceil() as u32) } else { foto };
+    let chica = if mide.0 as f32 > ancho * FINA { foto.thumbnail((ancho * FINA) as u32, (alto * FINA).ceil() as u32) } else { foto };
     let mut png = vec![];
     chica.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
     Some(Miniatura { imagen: Arc::new(Image::from_bytes(ImageFormat::Png, png)), ancho, alto, mide })
@@ -90,8 +92,8 @@ fn de_un_dibujo(dibujo: &str) -> Option<Miniatura> {
     // Va dentro de otro del tamaño justo: el suyo podría pedir una imagen enorme.
     let marco = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {ancho_suyo} {alto_suyo}\">{dentro}</svg>",
-        ancho * 2.,
-        alto * 2.
+        ancho * FINA,
+        alto * FINA
     );
     let imagen = Arc::new(Image::from_bytes(ImageFormat::Svg, marco.into_bytes()));
     Some(Miniatura { imagen, ancho, alto, mide: (ancho_suyo.round() as u32, alto_suyo.round() as u32) })
@@ -154,9 +156,9 @@ mod pruebas {
     #[test]
     fn un_dibujo_se_encoge_hasta_que_cabe() {
         let mini = de_un_dibujo(PAN).unwrap();
-        assert_eq!((mini.ancho, mini.alto, mini.mide), (320., 80., (1600, 400)));
+        assert_eq!((mini.ancho, mini.alto, mini.mide), (800., 200., (1600, 400)));
         let marco = std::str::from_utf8(mini.imagen.bytes()).unwrap();
-        assert!(marco.starts_with("<svg ") && marco.contains("width=\"640\"") && !marco.contains("<?xml"));
+        assert!(marco.starts_with("<svg ") && marco.contains("width=\"1200\"") && !marco.contains("<?xml"));
         let chico = de_un_dibujo("<svg width=\"24px\" height='24'></svg>").unwrap();
         assert_eq!((chico.ancho, chico.alto), (24., 24.));
     }
@@ -183,8 +185,7 @@ mod pruebas {
         let mut png = vec![];
         image::DynamicImage::new_rgb8(1200, 300).write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
         let mini = de_una_foto(&png).unwrap();
-        assert_eq!((mini.ancho, mini.alto, mini.mide), (320., 80., (1200, 300)));
-        assert!(mini.imagen.bytes().len() < png.len());
+        assert_eq!((mini.ancho, mini.alto, mini.mide), (800., 200., (1200, 300)));
         assert!(de_una_foto(&png[..40]).is_none() && de_una_foto(b"pan").is_none());
     }
 

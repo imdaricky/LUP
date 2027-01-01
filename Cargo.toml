@@ -5,6 +5,19 @@ edition = "2024"
 description = "Lup: un sitio para trabajar con muchas IA a la vez"
 publish = false
 license-file = "LICENSE"
+default-run = "lup"
+
+# Todo está en la biblioteca, y de ella salen las dos ediciones: Lup y Mr. Lup.
+[lib]
+name = "manada"
+
+[[bin]]
+name = "lup"
+path = "src/main.rs"
+
+[[bin]]
+name = "mrlup"
+path = "src/bin/mrlup.rs"
 
 [features]
 # Solo para las pruebas: deja manejar la ventana desde un programa y sacarle fotos.

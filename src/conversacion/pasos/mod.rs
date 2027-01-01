@@ -1,6 +1,6 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! Lo que va haciendo una IA, para leerlo de un vistazo: una ventanita por paso, con lo que importa a la vista y el resto
-//! a un toque. Vale igual para el chat y para lo que hace un agente por dentro.
+//! Lo que va haciendo una IA, para leerlo de un vistazo: un renglón por cada tramo de trabajo, con sus imágenes debajo. Al
+//! abrirlo salen los pasos y, al pulsar uno, su ventanita. Vale igual para el chat y para lo que hace un agente por dentro.
 //!
 //! Lo que se entiende de cada cosa está en `leido`, los colores del código en `colores`, qué se junta en `juntos` y las
 //! imágenes en `imagen`. Aquí, en qué orden se dibuja y lo que tienen en común.
@@ -14,23 +14,27 @@ mod leido;
 mod terminal;
 mod web;
 
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::piezas::fijo;
-use super::{AvisoHilo, Conversacion};
+use super::{Adjunto, AvisoHilo, Conversacion};
 use crate::charla::{Paso, Pieza};
+use crate::efectos;
 use crate::hilo::{Estado, glifo};
-use crate::motor::herramienta::{Clase, describe};
+use crate::motor::herramienta::{Cambio, Clase, Como, cambios, describe};
 use crate::motor::texto;
-use crate::piezas::{Pulsable as _, boton, ruta_corta};
-use crate::tema::ConTintes as _;
-use imagen::DeDonde;
+use crate::piezas::{Pulsable as _, boton, duracion, ruta_corta};
+use crate::tema::{ConTintes as _, esquina};
+use imagen::{DeDonde, es_dibujo, es_imagen};
 pub(super) use imagen::Miniaturas;
 pub(super) use juntos::Tandas;
-use juntos::{Familia, Tanda};
+use juntos::Tanda;
 pub use leido::sitio_de;
 
 /// Lo alto que es lo abierto, antes de moverse por dentro.
@@ -41,25 +45,41 @@ const TOPE_LINEAS: usize = 400;
 /// Con menos ancho que esto, de cada paso solo queda lo que lo distingue de los demás.
 const JUSTA: Pixels = px(440.);
 
+/// Las imágenes que se ven de un tramo sin abrirlo. De más, se dice cuántas faltan.
+const IMAGENES: usize = 4;
+
 /// Entre las abiertas, la línea de una tanda se apunta desde el final: el número de su primer paso es del paso.
 fn clave(tanda: Tanda) -> usize {
     usize::MAX - 1 - tanda.primero
 }
 
+/// Y que un paso de una tanda tenga sacada su ventanita, desde la mitad.
+fn sacada(ix: usize) -> usize {
+    usize::MAX / 2 - ix
+}
+
+/// Los que se ven en una ventanita, con su principio a la vista. Los demás ya son un renglón que se abre.
+fn tiene_ventanita(clase: Clase) -> bool {
+    matches!(clase, Clase::Web | Clase::Busqueda | Clase::Orden | Clase::Lectura | Clase::Edicion)
+}
+
+/// Desde cuándo está con el tramo de ahora: el número de su primer paso, y cuándo empezó.
+#[derive(Default)]
+pub(in crate::conversacion) struct DeAhora(Option<(usize, Instant)>);
+
 // ---------------------------------------------------------------------------------------------
 // Las tandas: qué se junta y qué se ve
 
 impl Conversacion {
-    /// Si esa pieza lleva encima la línea de su tanda, y si ella misma se ve.
+    /// Si esa pieza lleva encima el renglón de su tramo, y si ella misma se ve.
     pub(super) fn en_su_tanda(&mut self, ix: usize) -> (Option<Tanda>, bool) {
         self.repasa_las_tandas();
         let Some(tanda) = self.tandas.la_de(ix) else { return (None, true) };
-        let abierta = self.las_abiertas().contains(&clave(tanda));
-        let ahora = ix == tanda.ultimo && self.es_lo_de_ahora(tanda);
-        // Una orden que falla no se esconde nunca.
-        let falla = tanda.familia == Familia::Ordenes
-            && matches!(&self.la_charla().piezas[ix], Pieza::Paso(paso) if ha_fallado(paso));
-        (Some(tanda).filter(|tanda| tanda.primero == ix), abierta || ahora || falla)
+        // Lo que piensa sin hacer nada se dice mientras dura, y después no ocupa sitio.
+        if tanda.solo_piensa() && !self.es_lo_de_ahora(tanda) {
+            return (None, false);
+        }
+        (Some(tanda).filter(|tanda| tanda.primero == ix), self.las_abiertas().contains(&clave(tanda)))
     }
 
     fn repasa_las_tandas(&mut self) {
@@ -68,13 +88,12 @@ impl Conversacion {
         self.tandas = tandas;
     }
 
-    /// Sigue en ello, y detrás no hay más que lo que piensa.
+    /// Sigue en ello, y detrás no hay nada.
     fn es_lo_de_ahora(&self, tanda: Tanda) -> bool {
-        let detras = &self.la_charla().piezas[tanda.ultimo + 1..];
-        self.sigue_lo_que_se_ve() && detras.iter().all(|pieza| matches!(pieza, Pieza::Pensado { .. }))
+        self.sigue_lo_que_se_ve() && tanda.ultimo + 1 == self.la_charla().piezas.len()
     }
 
-    /// Ha llegado algo nuevo, o se ha acabado: la última tanda puede haberse juntado o plegado.
+    /// Ha llegado algo nuevo, o se ha acabado: el último tramo puede haber crecido.
     pub(super) fn remide_las_tandas(&mut self, cx: &mut Context<Self>) {
         self.repasa_las_tandas();
         let Some(desde) = self.tandas.de_las_ultimas() else { return };
@@ -94,48 +113,207 @@ impl Conversacion {
         cx.notify();
     }
 
-    pub(super) fn linea_de_la_tanda(&self, tanda: Tanda, cx: &mut Context<Self>) -> AnyElement {
-        let t = cx.t();
-        let (dicho, nombres, mal) = juntos::dicho(tanda, &self.la_charla().piezas);
-        let abierta = self.las_abiertas().contains(&clave(tanda));
-        let icono = match tanda.familia {
-            Familia::Mira => IconName::Files,
-            Familia::Internet => IconName::Globe,
-            Familia::Ordenes => IconName::SquareTerminal,
+    /// Con un solo paso, al abrir el renglón sale su ventanita; con más, primero la lista.
+    fn va_en_la_lista(&self, ix: usize) -> bool {
+        self.tandas.la_de(ix).is_some_and(|tanda| tanda.pasos > 1)
+    }
+
+    /// Saca la ventanita de un paso de la lista, o la guarda.
+    fn saca(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if !self.las_abiertas_mut().remove(&sacada(ix)) {
+            self.las_abiertas_mut().insert(sacada(ix));
+        }
+        self.la_lista().clone().update(cx, |lista, cx| {
+            lista.remeasure_items(ix..ix + 1, cx);
+        });
+        cx.notify();
+    }
+
+    /// Los segundos que lleva con el tramo de ahora.
+    fn lleva_en_ello(&mut self, tanda: Tanda) -> u64 {
+        if let Some(agente) = self.a_quien_se_mira().and_then(|id| self.agentes.el(id)) {
+            return agente.lleva().as_secs();
+        }
+        let (_, desde) = match self.de_ahora.0 {
+            Some(sabido) if sabido.0 == tanda.primero => sabido,
+            _ => *self.de_ahora.0.insert((tanda.primero, Instant::now())),
         };
-        let ahora = self.es_lo_de_ahora(tanda);
-        div()
+        desde.elapsed().as_secs()
+    }
+
+    /// El renglón de un tramo y, debajo, las imágenes que han salido en él.
+    pub(super) fn linea_de_la_tanda(&mut self, tanda: Tanda, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.t();
+        let abierta = self.las_abiertas().contains(&clave(tanda));
+        // Al dibujarse solo para copiar, nada puede moverse.
+        let ahora = self.es_lo_de_ahora(tanda) && !self.marcado.leyendo();
+        let hecho = juntos::dicho(tanda, &self.la_charla().piezas);
+        let espera = self.se_ve_lo_hablado() && self.estado == Estado::Espera;
+        let dicho = match ahora {
+            true if espera => "Esperando a que le digas".into(),
+            true => juntos::ahora(tanda, &self.la_charla().piezas),
+            false => hecho.dicho,
+        };
+        let lleva = ahora.then(|| self.lleva_en_ello(tanda)).filter(|segundos| *segundos > 0);
+        let imagenes = self.imagenes_de(tanda, cx);
+        let detalle = |dicho: String| div().flex_none().text_sm().text_color(t.lana_tenue()).child(dicho);
+        let (pone, quita) = hecho.cuenta;
+        let renglon = div()
             .id(("tanda", tanda.primero))
-            .pulsable(if abierta { format!("Plegar: {dicho}") } else { format!("Ver uno a uno: {dicho}") })
+            .pulsable(if abierta { format!("Plegar: {dicho}") } else { format!("Ver paso a paso: {dicho}") })
             .aria_expanded(abierta)
             .h_flex()
             .gap_2()
-            .h(px(28.))
+            .h(px(30.))
             .mx(px(-8.))
             .px_2()
-            .rounded(px(7.))
-            .text_sm()
+            .rounded(esquina(7.))
             .cursor_pointer()
-            .hover(|fila| fila.bg(t.roce()))
-            .child(self.dibujo(icono, ahora, cx))
-            .child(
-                div()
-                    .flex_none()
-                    .text_color(if ahora { t.lana() } else { t.lana_media() })
-                    .child(self.marcado.llano(dicho, cx).con_mano(true)),
-            )
-            .child(div().min_w_0().truncate().text_color(t.lana_tenue()).child(self.marcado.llano(nombres, cx).con_mano(true)))
-            .when(mal > 0, |fila| {
-                let dicho = if mal == 1 { "Uno ha fallado".to_string() } else { format!("{mal} han fallado") };
-                fila.child(div().flex_none().text_color(t.grana()).child(dicho))
+            .text_color(t.lana_media())
+            .hover(|fila| fila.bg(t.roce()).text_color(t.lana()))
+            .map(|fila| {
+                if !ahora {
+                    return fila.child(div().min_w_0().truncate().child(self.marcado.llano(dicho, cx).con_mano(true)));
+                }
+                let estado = if espera { Estado::Espera } else { Estado::Trabaja };
+                let color = if espera { t.azul_letra() } else { t.azul() };
+                fila.child(glifo(estado, color, cx)).child(efectos::reluce(dicho.into(), cx))
+            })
+            .children(lleva.map(|segundos| detalle(duracion(segundos))))
+            .when(!ahora && (pone, quita) != (0, 0), |fila| fila.child(detalle(format!("+{pone} −{quita}"))))
+            .when(!ahora && hecho.mal > 0, |fila| {
+                let dicho = if hecho.mal == 1 { "Uno falló".to_string() } else { format!("{} fallaron", hecho.mal) };
+                fila.child(detalle(dicho).text_color(t.grana()))
             })
             .child(self.flecha(abierta, cx))
             .on_click(cx.listener(move |este, _, _, cx| {
                 if !este.marcado.ha_arrastrado() {
                     este.abre_la_tanda(tanda, cx);
                 }
-            }))
-            .into_any_element()
+            }));
+        div().v_flex().child(renglon).children(imagenes).into_any_element()
+    }
+
+    /// Lo ancho que es lo hablado.
+    fn cabe_de_ancho(&self) -> f32 {
+        const LADOS: f32 = 40.;
+        self.hueco.map_or(imagen::ANCHA, |hueco| f32::from(hueco.size.width) - LADOS).clamp(120., imagen::ANCHA)
+    }
+
+    /// Las imágenes que ha mirado, dibujado o mandado en ese tramo, a la vista sin abrir nada. Una, a todo lo ancho; si
+    /// hay más, de dos en dos.
+    fn imagenes_de(&mut self, tanda: Tanda, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let mut suyas: Vec<(String, PathBuf, Option<String>)> = vec![];
+        for paso in juntos::los_pasos(tanda, &self.la_charla().piezas) {
+            if paso.resultado.as_ref().is_none_or(|fin| fin.error) {
+                continue;
+            }
+            for (ix, (ruta, dibujo)) in imagenes_de_un_paso(paso).into_iter().enumerate() {
+                let ruta = self.hilo.proyecto.join(ruta);
+                // La misma vuelta a mirar es una, y vale cómo ha quedado.
+                suyas.retain(|(_, otra, _)| *otra != ruta);
+                suyas.push((format!("{}{SEPARA}{ix}", paso.id), ruta, dibujo));
+            }
+        }
+        let sobran = suyas.len().saturating_sub(IMAGENES);
+        let listas: Vec<(PathBuf, imagen::Miniatura)> = suyas
+            .into_iter()
+            .skip(sobran)
+            .filter_map(|(id, ruta, dibujo)| {
+                let de = dibujo.map_or_else(|| DeDonde::Archivo(ruta.clone()), DeDonde::Escrito);
+                Some((ruta, self.miniatura(&id, |_| de, cx)?))
+            })
+            .collect();
+        if listas.is_empty() {
+            return None;
+        }
+        let (t, cabe) = (cx.t(), self.cabe_de_ancho());
+        let (sola, moverse) = (listas.len() == 1, !cx.reduce_motion() && !self.marcado.leyendo());
+        let cada = if sola { cabe } else { ((cabe - 8.) / 2.).floor() };
+        let una = |(ix, (ruta, mini)): (usize, (PathBuf, imagen::Miniatura))| {
+            let encoge = (cada / mini.ancho).min(1.);
+            let nombre = crate::motor::herramienta::nombre_de_archivo(&ruta.to_string_lossy());
+            let caja = div()
+                .id(("imagen-de", tanda.primero * 16 + ix))
+                .pulsable(format!("Abrir {nombre}"))
+                .flex_none()
+                .cursor_pointer()
+                .rounded(esquina(14.))
+                .overflow_hidden()
+                .border_1()
+                .border_color(t.hebra())
+                .hover(|caja| caja.border_color(t.hebra_fuerte()))
+                .child(
+                    img(mini.imagen)
+                        .w(px((mini.ancho * encoge).floor()))
+                        .h(px((mini.alto * encoge).floor()))
+                        .rounded(esquina(13.)),
+                )
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(AvisoHilo::Archivo(ruta.clone(), None))));
+            if !moverse {
+                return caja.into_any_element();
+            }
+            // Aparecen con suavidad (de «FadeContent»), y solo la primera vez que se ven.
+            let entra = Animation::new(Duration::from_millis(320));
+            caja.with_animation(("entra", tanda.primero * 16 + ix), entra, |caja, va| caja.opacity(efectos::frena(va))).into_any_element()
+        };
+        let cuantas = (sobran > 0).then(|| {
+            let dicho = if sobran == 1 { "Y una más, al abrirlo".to_string() } else { format!("Y {sobran} más, al abrirlo") };
+            div().w_full().text_sm().text_color(t.lana_tenue()).child(dicho)
+        });
+        Some(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_start()
+                .gap(px(8.))
+                .pt_2()
+                .pb_1()
+                .children(listas.into_iter().enumerate().map(una))
+                .children(cuantas)
+                .into_any_element(),
+        )
+    }
+
+    /// Apunta las imágenes de lo que se acaba de mandar, para enseñarlas con ello.
+    pub(super) fn apunta_las_mandadas(&mut self, adjuntos: &[Adjunto]) {
+        if let (Some(Pieza::Persona { texto, cuando: Some(cuando), .. }), false) = (self.charla.piezas.last(), adjuntos.is_empty()) {
+            self.mandadas.insert((*cuando, texto.clone()), adjuntos.to_vec());
+        }
+    }
+
+    /// Las que mandó la persona con ese mensaje, si fue desde aquí.
+    pub(super) fn las_mandadas(&self, ix: usize, cx: &App) -> Option<Div> {
+        let Some(Pieza::Persona { texto, cuando: Some(cuando), .. }) = self.la_charla().piezas.get(ix) else { return None };
+        let suyas = self.mandadas.get(&(*cuando, texto.clone()))?;
+        let borde = cx.t().hebra();
+        Some(div().flex().flex_wrap().gap_2().children(suyas.iter().map(|una| {
+            div().rounded(esquina(10.)).overflow_hidden().border_1().border_color(borde).child(
+                img(una.0.clone()).h(px(170.)).max_w(px(340.)).object_fit(ObjectFit::Contain).rounded(esquina(9.)),
+            )
+        })))
+    }
+}
+
+/// Entre el número de un paso y el de su imagen.
+const SEPARA: char = '#';
+
+/// Las rutas de las imágenes que salen en un paso y, si la ha dibujado él, su dibujo.
+fn imagenes_de_un_paso(paso: &Paso) -> Vec<(String, Option<String>)> {
+    let ruta = ruta_de(paso);
+    if paso.nombre == "SendUserFile" {
+        let archivos = paso.entrada["files"].as_array().into_iter().flatten().filter_map(|uno| uno.as_str());
+        return archivos.filter(|ruta| es_imagen(ruta)).map(|ruta| (ruta.to_string(), None)).collect();
+    }
+    match describe(&paso.nombre, &paso.entrada).clase {
+        Clase::Lectura if es_imagen(ruta) => vec![(ruta.into(), None)],
+        Clase::Edicion => match cambios(&paso.nombre, &paso.entrada).as_slice() {
+            [Cambio { ruta, como: Como::Reescribe, .. }] if es_dibujo(ruta) => {
+                vec![(ruta.clone(), Some(texto(&paso.entrada, "content").into()))]
+            }
+            _ => vec![],
+        },
+        _ => vec![],
     }
 }
 
@@ -157,7 +335,13 @@ fn ruta_de(paso: &Paso) -> &str {
 impl Conversacion {
     /// Cada clase de paso, a su manera. Lo que no tiene una, con su línea de siempre.
     pub(super) fn paso(&mut self, ix: usize, paso: &Paso, cx: &mut Context<Self>) -> AnyElement {
-        match describe(&paso.nombre, &paso.entrada).clase {
+        let clase = describe(&paso.nombre, &paso.entrada).clase;
+        // Quien copia un solo paso lo quiere entero, aunque en la lista sea un renglón.
+        let entero = self.marcado.leyendo() && self.las_abiertas().contains(&ix);
+        if tiene_ventanita(clase) && self.va_en_la_lista(ix) && !self.las_abiertas().contains(&sacada(ix)) && !entero {
+            return self.en_un_renglon(ix, paso, clase, cx);
+        }
+        match clase {
             Clase::Web => self.de_internet(ix, paso, cx),
             Clase::Busqueda => self.buscado(ix, paso, cx),
             Clase::Orden => self.orden(ix, paso, cx),
@@ -166,6 +350,47 @@ impl Conversacion {
             Clase::Edicion => self.cambiado(ix, paso, cx),
             _ => self.otro_paso(ix, paso, cx),
         }
+    }
+
+    /// Un paso de la lista, con su ventanita guardada.
+    fn en_un_renglon(&self, ix: usize, paso: &Paso, clase: Clase, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.t();
+        let que = describe(&paso.nombre, &paso.entrada);
+        let icono = match clase {
+            Clase::Orden => IconName::SquareTerminal,
+            Clase::Edicion => IconName::PencilLine,
+            Clase::Busqueda => IconName::TextSearch,
+            Clase::Web => IconName::Globe,
+            _ if es_imagen(ruta_de(paso)) => IconName::Image,
+            _ => IconName::File,
+        };
+        let ahora = paso.resultado.is_none() && self.sigue_lo_que_se_ve();
+        let hace = self.marcado.trozo(format!("{} {}", que.verbo, que.objeto).trim_end().to_string());
+        let objeto = hace.pinta(que.verbo.len() + 1, que.objeto.clone(), cx).con_mano(true);
+        let verbo = hace.pinta(0, que.verbo.clone(), cx).con_mano(true);
+        div()
+            .id(("en-la-lista", ix))
+            .pulsable(format!("Ver: {} {}", que.verbo, que.objeto))
+            .aria_expanded(false)
+            .h_flex()
+            .gap_2()
+            .h(px(28.))
+            .px_2()
+            .rounded(esquina(7.))
+            .text_sm()
+            .cursor_pointer()
+            .hover(|fila| fila.bg(t.roce()))
+            .child(self.dibujo(icono, ahora, cx))
+            .child(div().flex_none().text_color(t.lana_tenue()).child(verbo))
+            .child(div().min_w_0().truncate().text_color(t.lana_media()).child(objeto))
+            .children(self.como_ha_ido(paso, cx))
+            .child(self.flecha(false, cx))
+            .on_click(cx.listener(move |este, _, _, cx| {
+                if !este.marcado.ha_arrastrado() {
+                    este.saca(ix, cx);
+                }
+            }))
+            .into_any_element()
     }
 
     /// Se lee en una columna muy estrecha, como con el esquema al lado en una ventana pequeña.
@@ -197,7 +422,7 @@ impl Conversacion {
     /// La ventanita de un paso: su línea de arriba y, debajo, lo que se le ponga.
     fn ventanita(&self, cx: &App) -> Div {
         let t = cx.t();
-        div().v_flex().rounded(px(9.)).border_1().border_color(t.hebra()).bg(t.hondo()).overflow_hidden()
+        div().v_flex().rounded(crate::tema::esquina(9.)).border_1().border_color(t.hebra()).bg(t.hondo()).overflow_hidden()
     }
 
     /// La línea de arriba: qué hace y con qué. Al pulsarla se abre o se pliega lo de debajo.
@@ -212,7 +437,10 @@ impl Conversacion {
     ) -> Stateful<Div> {
         let t = cx.t();
         let ahora = paso.resultado.is_none() && self.sigue_lo_que_se_ve();
-        let abierta = self.las_abiertas().contains(&ix);
+        // En la lista, su cabeza la guarda otra vez; suelta, enseña lo que falta.
+        let de_la_lista = self.va_en_la_lista(ix);
+        let se_abre = se_abre || de_la_lista;
+        let abierta = de_la_lista || self.las_abiertas().contains(&ix);
         let detras = detras.filter(|_| !self.va_justa());
         // Verbo y objeto son un solo texto: así se copia «Lee pan.md» y no dos trozos.
         let hace = self.marcado.trozo(format!("{verbo} {objeto}").trim_end().to_string());
@@ -232,10 +460,10 @@ impl Conversacion {
                     .aria_expanded(abierta)
                     .cursor_pointer()
                     .hover(|fila| fila.bg(t.roce()))
-                    .on_click(cx.listener(move |este, _, _, cx| {
-                        if !este.marcado.ha_arrastrado() {
-                            este.cambia_abierta(ix, cx);
-                        }
+                    .on_click(cx.listener(move |este, _, _, cx| match este.marcado.ha_arrastrado() {
+                        true => {}
+                        false if de_la_lista => este.saca(ix, cx),
+                        false => este.cambia_abierta(ix, cx),
                     }))
             })
             .child(self.dibujo(icono, ahora, cx))
@@ -334,10 +562,14 @@ impl Conversacion {
             este.update(cx, |este, cx| {
                 let Some(mini) = mini else { return };
                 este.miniaturas.0.insert(id.clone(), Some(mini));
-                let suya = |pieza: &Pieza| matches!(pieza, Pieza::Paso(paso) if paso.id == id);
+                let paso = id.split_once(SEPARA).map_or(id.as_str(), |(paso, _)| paso);
+                let suya = |pieza: &Pieza| matches!(pieza, Pieza::Paso(otro) if otro.id == paso);
                 if let Some(ix) = este.la_charla().piezas.iter().rposition(suya) {
+                    // Se enseña en su paso o debajo del renglón de su tramo, que es el del primero.
+                    este.repasa_las_tandas();
+                    let (desde, hasta) = este.tandas.la_de(ix).map_or((ix, ix), |tanda| (tanda.primero, tanda.ultimo));
                     este.la_lista().clone().update(cx, |lista, cx| {
-                        lista.remeasure_items(ix..ix + 1, cx);
+                        lista.remeasure_items(desde..hasta + 1, cx);
                     });
                 }
                 cx.notify();
@@ -349,7 +581,9 @@ impl Conversacion {
     }
 
     fn marco_de(&self, mini: &imagen::Miniatura, cx: &App) -> Div {
-        let t = cx.t();
+        /// Aquí va en pequeño: debajo del renglón ya está grande.
+        const ANCHA: f32 = 320.;
+        let (t, encoge) = (cx.t(), (ANCHA / mini.ancho).min(1.));
         div()
             .h_flex()
             .items_end()
@@ -358,10 +592,10 @@ impl Conversacion {
             .pb_3()
             .child(
                 img(mini.imagen.clone())
-                    .w(px(mini.ancho))
-                    .h(px(mini.alto))
+                    .w(px((mini.ancho * encoge).floor()))
+                    .h(px((mini.alto * encoge).floor()))
                     .flex_none()
-                    .rounded(px(6.))
+                    .rounded(crate::tema::esquina(6.))
                     .border_1()
                     .border_color(t.hebra()),
             )

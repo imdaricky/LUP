@@ -138,7 +138,7 @@ impl Taller {
                 .mx_2()
                 .mb_2()
                 .p(px(12.))
-                .rounded(px(10.))
+                .rounded(crate::tema::esquina(10.))
                 .border_1()
                 .border_color(t.hebra())
                 .bg(t.hondo())

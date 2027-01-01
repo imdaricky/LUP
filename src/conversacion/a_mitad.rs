@@ -144,6 +144,7 @@ impl Conversacion {
         self.de_camino.entre_turnos = false;
         self.cuenta_un_mensaje(&recado.texto);
         let toque = self.charla.persona(recado.texto.clone(), recado.adjuntos.len());
+        self.apunta_las_mandadas(&recado.adjuntos);
         self.repinta(toque, cx);
         self.guarda(cx);
         self.enviado = recado;
@@ -266,7 +267,7 @@ impl Conversacion {
             .pl_3()
             .pr_1()
             .h(px(34.))
-            .rounded(px(8.))
+            .rounded(crate::tema::esquina(8.))
             .bg(t.realce())
             .text_sm()
             .child(div().flex_1().min_w_0().truncate().child(dicho))

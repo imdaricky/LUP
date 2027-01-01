@@ -13,7 +13,7 @@ type AlPulsar = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 fn caja(cx: &App) -> Div {
     let t = cx.t();
-    div().v_flex().w_full().rounded(px(11.)).border_1().border_color(t.hebra()).bg(t.hondo()).text_sm()
+    div().v_flex().w_full().rounded(crate::tema::esquina(11.)).border_1().border_color(t.hebra()).bg(t.hondo()).text_sm()
 }
 
 /// Una sola línea: lo que ofrece, lo que está haciendo o por qué no ha podido. A la derecha, sus botones.

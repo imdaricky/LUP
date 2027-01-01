@@ -292,11 +292,11 @@ impl Conversacion {
             self.borrador.luz.get_or_insert_with(Instant::now);
         }
         let desde = self.borrador.luz.filter(|_| !self.marcado.leyendo());
-        let luz = efectos::vuelta(desde, 11., t.azul_letra(), window, cx);
+        let luz = efectos::vuelta(desde, crate::tema::esquina(11.).into(), t.azul_letra(), window, cx);
         let tarjeta = div()
             .v_flex()
             .w_full()
-            .rounded(px(11.))
+            .rounded(crate::tema::esquina(11.))
             .border_1()
             .border_color(t.azul().opacity(0.7))
             .bg(t.realce())
@@ -402,7 +402,7 @@ impl Conversacion {
                         .gap_2p5()
                         .px_3()
                         .py_2()
-                        .rounded(px(7.))
+                        .rounded(crate::tema::esquina(7.))
                         .border_1()
                         .border_color(if elegida { t.lana_tenue() } else { t.hebra() })
                         .bg(if elegida { t.pulsado() } else { t.pano() })

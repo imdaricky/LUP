@@ -353,7 +353,7 @@ impl Claude {
         let como = match texto(linea, "status") {
             "failed" => "Ha fallado lo que hacía de fondo",
             _ if *es_agente => return vec![],
-            "completed" => "Ha acabado lo que hacía de fondo",
+            "completed" => super::ACABA_DE_FONDO,
             _ => "Se ha parado lo que hacía de fondo",
         };
         vec![Suceso::Aviso(if frase.is_empty() { format!("{como}.") } else { format!("{como}: {frase}") })]

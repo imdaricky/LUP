@@ -84,7 +84,7 @@ pub(super) fn por_uso_en_macizo() -> Div {
     div()
         .flex_none()
         .px(px(5.))
-        .rounded(px(5.))
+        .rounded(crate::tema::esquina(5.))
         .border_1()
         .border_color(white().opacity(0.45))
         .text_xs()

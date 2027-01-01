@@ -36,6 +36,8 @@ pub const YA_NO_ESTA: &str = "Esta conversación ya no está en el ordenador. Lo
 
 /// Lo que se le contesta a una IA que ha pedido permiso y no se le da. Detrás puede ir el porqué.
 pub const DICHO_QUE_NO: &str = "La persona ha dicho que no.";
+/// Como empieza el aviso de que algo que hacía de fondo ha ido bien.
+pub const ACABA_DE_FONDO: &str = "Ha acabado lo que hacía de fondo";
 
 /// El modo en el que a los permisos que pida la IA contesta Lup. La palabra es la de Claude Code.
 pub const SIN_PREGUNTAR: &str = "bypassPermissions";

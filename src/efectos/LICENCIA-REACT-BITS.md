@@ -4,6 +4,8 @@ Estos archivos adaptan a Rust componentes gratuitos de [React Bits](https://gith
 
 - `src/efectos/hebras.rs`, `haz.rs` y `viva.rs` (Threads)
 - `src/efectos/letras.rs` (SplitText)
+- `src/efectos/cifra.rs` (LetterGlitch y DecryptedText)
+- `src/efectos/reluce.rs` (ShinyText)
 - `src/efectos/borde.rs` (BorderGlow y StarBorder)
 - `src/efectos/mantener.rs` (HoldButton)
 - `src/esfuerzo.rs` (ElasticSlider)

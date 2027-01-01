@@ -152,7 +152,7 @@ impl Adjunto {
         div()
             .id(("adjunto", ix))
             .size(px(52.))
-            .rounded(px(7.))
+            .rounded(crate::tema::esquina(7.))
             .overflow_hidden()
             .border_1()
             .border_color(cx.t().hebra())
@@ -409,7 +409,7 @@ impl Conversacion {
                     .child(
                         div()
                             .v_flex()
-                            .rounded(px(11.))
+                            .rounded(crate::tema::esquina(11.))
                             .border_1()
                             .border_color(if enfocado { t.hebra_fuerte() } else { t.hebra() })
                             .bg(t.hondo())

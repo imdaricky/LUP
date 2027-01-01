@@ -73,7 +73,7 @@ impl Taller {
                 .ghost()
                 .xsmall()
                 .selected(aqui)
-                .rounded(px(5.))
+                .rounded(crate::tema::esquina(5.))
                 .map(|boton| if cabe { boton.label(nombre).px_2() } else { boton.icon(Icon::new(icono).text_color(color)) })
                 .text_color(color)
                 .tooltip(explica)
@@ -82,7 +82,7 @@ impl Taller {
         };
         let chat = uno(Hoja::Chat, "Chat", IconName::MessageSquare, "Ver el chat", cx);
         let esquema = uno(Hoja::Esquema, "Esquema", IconName::Workflow, "Ver el esquema de sus agentes (Ctrl Mayús E)", cx);
-        let caja = div().h_flex().flex_none().p(px(2.)).gap(px(2.)).rounded(px(8.)).border_1().border_color(t.hebra());
+        let caja = div().h_flex().flex_none().p(px(2.)).gap(px(2.)).rounded(crate::tema::esquina(8.)).border_1().border_color(t.hebra());
         Some(caja.child(chat).child(esquema).into_any_element())
     }
 

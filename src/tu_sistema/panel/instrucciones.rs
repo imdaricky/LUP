@@ -171,7 +171,7 @@ impl Vista {
             .h(px(44.))
             .justify_start()
             .px(px(8.))
-            .rounded(px(8.))
+            .rounded(crate::tema::esquina(8.))
             .child(
                 Icon::new(if abierta { IconName::ChevronDown } else { IconName::ChevronRight })
                     .size(px(14.))
@@ -209,7 +209,7 @@ impl Vista {
         div()
             .v_flex()
             .flex_none()
-            .rounded(px(10.))
+            .rounded(crate::tema::esquina(10.))
             .when(abierta, |caja| caja.bg(t.hondo()).border_1().border_color(t.hebra()))
             .child(div().h_flex().gap(px(6.)).pr(px(8.)).child(nombre).child(gesto.small().outline().flex_none()))
             .when(abierta, |caja| caja.child(self.el_detalle(una, todas, cx)))

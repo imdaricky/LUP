@@ -24,12 +24,14 @@ use crate::conversacion::{
     Adjunto, Recado, Tecla, a_la_izquierda, boton_de_modo, invita, modo_con, modo_para, modos_de, recupera,
 };
 use crate::cuentas::{Cuentas, Paso, Situacion};
-use crate::efectos::{self, Hebras};
+use crate::edicion;
+use crate::efectos::{self, Cifra, DESCIFRA, Hebras};
 use crate::flotante::{Junto, ancho_en_un_cuadro};
 use crate::guardado::Gusto;
 use crate::historial::{self, Vieja};
 use crate::ias::{Ia, Instaladas};
 use crate::listas::Listas;
+use crate::marca::{self, Cara};
 use crate::modelos::{EL_DE_SIEMPRE, Uso};
 use crate::motor::Capacidades;
 use crate::piezas::{Pulsable as _, hace, nombre_de};
@@ -91,6 +93,9 @@ pub struct Lanzador {
     tecla: Tecla,
     viejas: Vec<Vieja>,
     hebras: Entity<Hebras>,
+    /// El fondo de Mr. Lup, y desde cuándo se está descifrando su nombre.
+    cifra: Entity<Cifra>,
+    descifra: Instant,
     /// Tiene que entrar con todo su movimiento: es lo primero que se ve de Lup, o se acaba de volver al principio.
     estreno: bool,
     /// Cuándo han llegado las conversaciones de otros días.
@@ -134,6 +139,7 @@ impl Lanzador {
             InputEvent::PressEnter { shift: false, .. } => este.empieza(window, cx),
             InputEvent::Change => {
                 este.hebras.update(cx, |hebras, cx| hebras.corren(1., cx));
+                este.cifra.update(cx, |cifra, cx| cifra.corre(cx));
                 cx.notify();
             }
             _ => {}
@@ -183,6 +189,8 @@ impl Lanzador {
             tecla: Tecla::default(),
             viejas: vec![],
             hebras,
+            cifra: cx.new(|_| Cifra::nueva()),
+            descifra: Instant::now(),
             estreno: true,
             llegaron: None,
             _oye,
@@ -543,7 +551,7 @@ impl Lanzador {
 
     /// Una IA de la fila. Elegida son dos botones pegados: su nombre la quita y su modelo lo cambia.
     fn una(&self, n: usize, ia: Ia, cx: &mut Context<Self>) -> AnyElement {
-        const ESQUINA: Pixels = px(7.);
+        let esquina = crate::tema::esquina(7.);
         let t = cx.t();
         let elegida = self.elegidas.contains(&ia);
         let grupo = SharedString::from(ia.nombre());
@@ -581,7 +589,7 @@ impl Lanzador {
         let modelo = Button::new(("modelo-de", n))
             .primary()
             .rounded(ButtonRounded::None)
-            .rounded_r(ESQUINA)
+            .rounded_r(esquina)
             .label(self.modelo_de(ia, cx))
             .children(self.uso(ia).nivel(&self.sabe(ia, cx)).map(|nivel| div().opacity(0.6).child(nivel)))
             .children(por_uso.is_some().then(|| por_uso_en_macizo()))
@@ -591,7 +599,7 @@ impl Lanzador {
             .tooltip_placement(Placement::Bottom)
             .disabled(self.proyecto.is_none())
             .on_click(cx.listener(move |este, _, window, cx| este.abre(Some(ia), "", window, cx)));
-        let nombre = nombre.primary().rounded(ButtonRounded::None).rounded_l(ESQUINA);
+        let nombre = nombre.primary().rounded(ButtonRounded::None).rounded_l(esquina);
         let pareja = div().h_flex().gap(px(1.)).child(nombre).child(modelo);
         colgador(percha, pareja).flex_none().into_any_element()
     }
@@ -619,7 +627,7 @@ impl Lanzador {
         const LADOS: Pixels = px(34.);
         let cabe = self.borde.sitio().map_or(Pixels::MAX, |cuadro| cuadro.size.width - LADOS);
         let con_agentes = self.quienes(cx).iter().any(|ia| !self.sabe(*ia, cx).agentes.is_empty());
-        let dice = invita("Cuéntalo con tus palabras", con_agentes, cabe, |texto| ancho_en_un_cuadro(texto, window));
+        let dice = invita(if edicion::es_mr() { "¿Qué toca hoy?" } else { "Cuéntalo con tus palabras" }, con_agentes, cabe, |texto| ancho_en_un_cuadro(texto, window));
         if self.dice != dice {
             self.dice = dice.clone();
             self.entrada.update(cx, |entrada, cx| entrada.set_placeholder(dice, window, cx));
@@ -643,7 +651,7 @@ impl Lanzador {
         });
         div()
             .v_flex()
-            .rounded(px(11.))
+            .rounded(crate::tema::esquina(11.))
             .border_1()
             .border_color(if enfocado { t.hebra_fuerte() } else { t.hebra() })
             .bg(t.hondo())
@@ -803,7 +811,7 @@ impl Lanzador {
                         .h(px(36.))
                         .mx(px(-10.))
                         .px(px(10.))
-                        .rounded(px(7.))
+                        .rounded(crate::tema::esquina(7.))
                         .opacity(se_ve(ix + 1))
                         .cursor_pointer()
                         .hover(|fila| fila.bg(t.roce()))
@@ -813,6 +821,58 @@ impl Lanzador {
                 }))
                 .into_any_element()
         })
+    }
+}
+
+impl Lanzador {
+    fn de_siempre(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let titulo = efectos::se_enciende("¿Qué hacemos?", (self.hebras.read(cx).entrado() - 0.08) / 0.55, cx);
+        div()
+            .v_flex()
+            .w_full()
+            .max_w(px(680.))
+            .mx_auto()
+            .px_6()
+            .pt(relative(0.1))
+            .pb_8()
+            .gap_4()
+            .child(div().text_size(rems(1.85)).line_height(rems(2.3)).font_weight(FontWeight::SEMIBOLD).child(titulo))
+            .child(div().pr(px(124.)).child(self.quien(cx)))
+            .child(colgador(Some(self.borde.clone()), Hebras::en_su_sitio(&self.hebras)).child(self.cuadro(window, cx)))
+            .children(self.tarjeta_de_ordenar(cx))
+            .children(self.las_copias(cx))
+            .children(self.aviso(cx))
+            .children(self.seguir(cx))
+    }
+
+    /// La portada de Mr. Lup: el lobo de frente, su nombre descifrándose y las letras alrededor.
+    fn de_mr(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let lleva = if cx.reduce_motion() { f32::MAX } else { self.descifra.elapsed().as_secs_f32() };
+        if lleva < DESCIFRA {
+            window.request_animation_frame();
+        }
+        let nombre = div()
+            .text_size(rems(3.1))
+            .line_height(rems(3.4))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(efectos::se_descifra(edicion::nombre(), 4, lleva, &cx.t()));
+        // Con el ojo abierto en cuanto hay algo que mandar.
+        let algo = !self.entrada.read(cx).value().trim().is_empty() || !self.adjuntos.is_empty();
+        let cara = if algo { Cara::Atenta } else { Cara::Tranquila };
+        let dentro = div()
+            .relative()
+            .v_flex()
+            .w_full()
+            .gap_4()
+            .child(Cifra::alrededor(&self.cifra))
+            .child(div().v_flex().items_center().gap_3().pb_3().child(marca::lobo(164., cara, cx)).child(nombre))
+            .child(div().h_flex().justify_center().child(self.quien(cx)))
+            .child(colgador(Some(self.borde.clone()), div()).child(self.cuadro(window, cx)))
+            .children(self.tarjeta_de_ordenar(cx))
+            .children(self.las_copias(cx))
+            .children(self.aviso(cx))
+            .children(self.seguir(cx));
+        div().v_flex().w_full().max_w(px(708.)).mx_auto().px_6().pt(relative(0.055)).pb_8().child(dentro)
     }
 }
 
@@ -838,17 +898,22 @@ impl Render for Lanzador {
             hebras.elige(elegidas, cx);
         });
         if std::mem::take(&mut self.estreno) {
-            self.hebras.update(cx, |hebras, cx| hebras.entran(cx));
+            if edicion::es_mr() {
+                self.descifra = Instant::now();
+                self.cifra.update(cx, |cifra, cx| cifra.entra(cx));
+            } else {
+                self.hebras.update(cx, |hebras, cx| hebras.entran(cx));
+            }
         }
         let todas = FILA + SIGUIENTE * (VIEJAS + 1) as f32;
         self.llegaron = self.llegaron.filter(|llegaron| llegaron.elapsed().as_secs_f32() < todas);
         if self.llegaron.is_some() {
             window.request_animation_frame();
         }
-        let titulo = efectos::se_enciende("¿Qué hacemos?", (self.hebras.read(cx).entrado() - 0.08) / 0.55, cx);
         let selector = self.selector_abierto(cx);
         self.pon_la_invitacion(window, cx);
-        let borde = Some(self.borde.clone());
+        let de_siempre = (!edicion::es_mr()).then(|| self.de_siempre(window, cx));
+        let de_mr = edicion::es_mr().then(|| self.de_mr(window, cx));
         div()
             .id("lanzador")
             .key_context("Lanzador")
@@ -862,24 +927,8 @@ impl Render for Lanzador {
             .capture_action(cx.listener(Self::tabulador))
             .capture_action(cx.listener(|este, _: &Escape, window, cx| este.escapa(window, cx)))
             .on_key_up(cx.listener(|este, _, _, _| este.tecla.suelta()))
-            .child(
-                div()
-                    .v_flex()
-                    .w_full()
-                    .max_w(px(680.))
-                    .mx_auto()
-                    .px_6()
-                    .pt(relative(0.1))
-                    .pb_8()
-                    .gap_4()
-                    .child(div().text_size(rems(1.85)).line_height(rems(2.3)).font_weight(FontWeight::SEMIBOLD).child(titulo))
-                    .child(div().pr(px(124.)).child(self.quien(cx)))
-                    .child(colgador(borde, Hebras::en_su_sitio(&self.hebras)).child(self.cuadro(window, cx)))
-                    .children(self.tarjeta_de_ordenar(cx))
-                    .children(self.las_copias(cx))
-                    .children(self.aviso(cx))
-                    .children(self.seguir(cx)),
-            )
+            .children(de_siempre)
+            .children(de_mr)
             .child(self.sugerencias.clone())
             .children(selector)
     }

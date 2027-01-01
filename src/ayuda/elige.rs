@@ -263,7 +263,7 @@ impl PanelAyuda {
                 .v_flex()
                 .mt(px(6.))
                 .p(px(6.))
-                .rounded(px(10.))
+                .rounded(crate::tema::esquina(10.))
                 .border_1()
                 .border_color(t.hebra())
                 .bg(t.hondo())

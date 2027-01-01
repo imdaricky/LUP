@@ -127,7 +127,7 @@ impl PanelAyuda {
 
     fn los_titulos(&self, ayuda: &Ayuda, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = cx.t();
-        let elige = div().h_flex().p(px(2.)).rounded(px(9.)).border_1().border_color(t.hebra()).text_sm().children(
+        let elige = div().h_flex().p(px(2.)).rounded(crate::tema::esquina(9.)).border_1().border_color(t.hebra()).text_sm().children(
             Titulos::TODOS.into_iter().enumerate().map(|(n, uno)| {
                 let aqui = uno == ayuda.titulos;
                 div()
@@ -135,7 +135,7 @@ impl PanelAyuda {
                     .pulsable(uno.nombre())
                     .px(px(9.))
                     .py(px(3.))
-                    .rounded(px(7.))
+                    .rounded(crate::tema::esquina(7.))
                     .cursor_pointer()
                     .whitespace_nowrap()
                     .text_color(if aqui { t.lana() } else { t.lana_tenue() })
@@ -378,7 +378,7 @@ impl Render for PanelAyuda {
                     .w(px(620.))
                     .max_w(relative(0.94))
                     .max_h(relative(0.86))
-                    .rounded(px(14.))
+                    .rounded(crate::tema::esquina(14.))
                     .border_1()
                     .border_color(t.hebra_fuerte())
                     .bg(t.realce())

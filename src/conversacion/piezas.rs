@@ -15,7 +15,7 @@ use super::{AvisoHilo, Conversacion};
 use crate::charla::{Hecho, Pieza};
 use crate::cuentas::Paso as Gestion;
 use crate::marcar::Texto;
-use crate::tema::{ConTintes as _, FIJA};
+use crate::tema::{ConTintes as _, FIJA, LETRA};
 
 const DE_NUEVO: &str = "Desde aquí empieza de nuevo: de lo de arriba ya no se acuerda";
 
@@ -47,7 +47,7 @@ fn aire(antes: Option<&Pieza>, esta: &Pieza) -> Pixels {
         (None, _) => px(12.),
         (_, Persona { .. } | DeNuevo | Resumido(_)) => px(28.),
         (Some(Persona { .. }), _) => px(14.),
-        (Some(Paso(_) | Pensado { .. }), Paso(_) | Pensado { .. }) => px(6.),
+        (Some(Paso(_) | Pensado { .. }), Paso(_) | Pensado { .. }) => px(4.),
         _ => px(12.),
     }
 }
@@ -57,13 +57,11 @@ impl Conversacion {
         let Some(pieza) = self.la_charla().piezas.get(ix).cloned() else {
             return Empty.into_any_element();
         };
-        if !pieza.se_ve() {
-            return Empty.into_any_element();
-        }
         self.marcado.pieza(ix);
         let es_ultima = ix + 1 == self.la_charla().piezas.len();
         // Lo que se ha juntado con otros pasos solo ocupa si es él quien lleva la línea o si se ha abierto.
         let (tanda, se_ve) = self.en_su_tanda(ix);
+        let se_ve = se_ve && pieza.se_ve();
         if tanda.is_none() && !se_ve {
             return if es_ultima { div().pb_5().into_any_element() } else { Empty.into_any_element() };
         }
@@ -104,6 +102,8 @@ impl Conversacion {
 
     fn persona(&self, ix: usize, texto: String, imagenes: usize, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.t();
+        let mandadas = self.las_mandadas(ix, cx);
+        let a_la_vista = mandadas.is_some();
         let largo = texto.lines().count();
         let plegado = largo > LINEAS_PERSONA && !self.las_abiertas().contains(&ix);
         // Aunque esté plegado, se marca y se copia entero.
@@ -118,10 +118,10 @@ impl Conversacion {
             .gap_2()
             .px_4()
             .py_3()
-            .rounded(px(11.))
+            .rounded(crate::tema::esquina(11.))
             .bg(t.realce())
             .when(!visible.is_empty(), |caja| {
-                caja.child(div().font_weight(FontWeight::MEDIUM).child(trozo.pinta(0, visible, cx)))
+                caja.child(div().font_family(LETRA).font_weight(FontWeight::MEDIUM).child(trozo.pinta(0, visible, cx)))
             })
             .when(largo > LINEAS_PERSONA, |caja| {
                 let texto = if plegado { format!("Ver las {largo} líneas") } else { "Plegar".into() };
@@ -136,7 +136,8 @@ impl Conversacion {
                         .on_click(cx.listener(move |este, _, _, cx| este.cambia_abierta(ix, cx))),
                 )
             })
-            .when(imagenes > 0, |caja| {
+            .children(mandadas)
+            .when(imagenes > 0 && !a_la_vista, |caja| {
                 let texto = if imagenes == 1 { "Una imagen".into() } else { format!("{imagenes} imágenes") };
                 caja.child(
                     div()
@@ -196,7 +197,8 @@ impl Conversacion {
             .v_flex()
             .gap_1()
             .line_height(relative(1.6))
-            .child(self.texto_con_formato(ix, &texto, acabada, cx))
+            // Lo que se lee seguido va en letra de leer, también en Mr. Lup.
+            .child(div().font_family(LETRA).child(self.texto_con_formato(ix, &texto, acabada, cx)))
             .when(cierra_el_turno, |caja| {
                 caja.child(
                     div().h_flex().ml(px(-6.)).child(
@@ -221,7 +223,7 @@ impl Conversacion {
             .h(px(28.))
             .mx(px(-8.))
             .px_2()
-            .rounded(px(7.))
+            .rounded(crate::tema::esquina(7.))
             .text_sm()
             .child(dibujo)
             .when(se_abre, |fila| {
@@ -278,7 +280,7 @@ impl Conversacion {
             .gap_1p5()
             .px_4()
             .py_3()
-            .rounded(px(11.))
+            .rounded(crate::tema::esquina(11.))
             .border_1()
             .border_color(t.hebra())
             .text_sm()
@@ -323,7 +325,7 @@ impl Conversacion {
             .gap_3()
             .px_4()
             .py_3()
-            .rounded(px(11.))
+            .rounded(crate::tema::esquina(11.))
             .border_1()
             .border_color(t.grana().opacity(0.45))
             .child(

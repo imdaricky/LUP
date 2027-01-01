@@ -8,6 +8,7 @@
 
 mod arco;
 mod borde;
+mod cifra;
 mod codigo;
 mod fibra;
 mod haz;
@@ -18,16 +19,19 @@ mod luces;
 mod mantener;
 mod nudo;
 mod reloj;
+mod reluce;
 mod tendida;
 mod viva;
 
 pub use arco::{arco, corre_hasta};
 pub use borde::vuelta;
+pub use cifra::{Cifra, DESCIFRA, se_descifra};
 pub use codigo::Codigo;
 pub use hebras::Hebras;
 pub use letras::se_enciende;
 pub use mantener::Mantener;
 pub use reloj::{SeMueve, pon};
+pub use reluce::reluce;
 pub use tendida::tendida;
 pub use viva::{FRANJA, FRANJA_BAJA, Viva};
 

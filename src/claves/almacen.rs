@@ -24,7 +24,7 @@ pub fn quita(id: &str) -> Result<(), Fallo> {
 
 /// Con el que sale en el Administrador de credenciales, para que la persona sepa de quién es.
 fn nombre(id: &str) -> String {
-    format!("Lup/clave/{id}")
+    format!("{}/clave/{id}", crate::edicion::carpeta())
 }
 
 /// Las pruebas no escriben en el de verdad: se quedan con uno suyo.
@@ -65,7 +65,7 @@ mod de_windows {
     }
 
     pub fn guarda(nombre: &str, clave: &Clave) -> Result<(), Fallo> {
-        let (mut nombre, mut de_quien) = (ancho(nombre), ancho("Lup"));
+        let (mut nombre, mut de_quien) = (ancho(nombre), ancho(crate::edicion::nombre()));
         let bytes = clave.entera().as_bytes();
         let credencial = CREDENTIALW {
             Flags: 0,

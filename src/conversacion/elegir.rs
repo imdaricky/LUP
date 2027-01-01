@@ -45,7 +45,7 @@ pub(super) fn por_uso_dicho(cx: &App) -> Div {
     div()
         .flex_none()
         .px(px(5.))
-        .rounded(px(5.))
+        .rounded(crate::tema::esquina(5.))
         .border_1()
         .border_color(t.hebra_fuerte())
         .text_xs()

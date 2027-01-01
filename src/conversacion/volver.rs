@@ -142,6 +142,10 @@ impl Conversacion {
 
     /// Lo que sale sobre un mensaje de la persona al pasar por él, o al llegar con el tabulador.
     pub(super) fn que_hacer_con(&self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        // Al dibujarse solo para copiar no hay ventana a la que pedirle nada: Lup se cerraba.
+        if self.marcado.leyendo() {
+            return None;
+        }
         let puede = self.se_puede(ix);
         let Some(Pieza::Persona { texto, .. }) = self.charla.piezas.get(ix) else { return None };
         if !puede.volver && !puede.aparte {
@@ -178,7 +182,7 @@ impl Conversacion {
                 .right(px(8.))
                 .h_flex()
                 .p(px(2.))
-                .rounded(px(9.))
+                .rounded(crate::tema::esquina(9.))
                 .border_1()
                 .border_color(t.hebra())
                 .bg(t.pano())

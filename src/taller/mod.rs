@@ -1411,7 +1411,7 @@ impl Taller {
             return !self.se_despide(cx);
         };
         let este = cx.entity().downgrade();
-        pregunta("¿Cerrar Lup?".into(), detalle, "Cerrar de todas formas", window, cx, move |window, cx| {
+        pregunta(format!("¿Cerrar {}?", crate::edicion::nombre()), detalle, "Cerrar de todas formas", window, cx, move |window, cx| {
             let cierra = este.update(cx, |este, cx| {
                 este.se_puede_cerrar = !este.se_despide(cx);
                 este.se_puede_cerrar
@@ -1591,9 +1591,7 @@ impl Taller {
                 Mando::TuSistema => self.abre_tu_sistema(window, cx),
                 Mando::Movil => self.abre_el_movil(window, cx),
                 Mando::Lateral => self.al_lateral(&MuestraLateral, window, cx),
-                Mando::TemaNegro => self.cambia_tema(Tema::Negro, window, cx),
-                Mando::TemaBlanco => self.cambia_tema(Tema::Blanco, window, cx),
-                Mando::TemaSistema => self.cambia_tema(Tema::Sistema, window, cx),
+                Mando::Tema(tema) => self.cambia_tema(tema, window, cx),
                 Mando::LetraMas => self.cambia_letra(1., window, cx),
                 Mando::LetraMenos => self.cambia_letra(-1., window, cx),
                 Mando::CierraHueco => self.al_cerrar_hueco(&CierraHueco, window, cx),

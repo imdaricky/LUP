@@ -1,0 +1,24 @@
+#pragma code_page(65001)
+1 ICON "marca/mrlup.ico"
+
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "0C0A04B0"
+        {
+            VALUE "FileDescription", "Mr. Lup"
+            VALUE "FileVersion", "0.1.0"
+            VALUE "ProductName", "Mr. Lup"
+            VALUE "ProductVersion", "0.1.0"
+            VALUE "InternalName", "mrlup"
+            VALUE "OriginalFilename", "mrlup.exe"
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x0C0A, 1200
+    }
+}

@@ -78,7 +78,7 @@ fn como_ha_quedado(vuelta: &Vuelta) -> String {
 
 fn caja(cx: &App) -> Div {
     let t = cx.t();
-    div().v_flex().w_full().rounded(px(11.)).border_1().border_color(t.hebra()).bg(t.hondo()).text_sm()
+    div().v_flex().w_full().rounded(crate::tema::esquina(11.)).border_1().border_color(t.hebra()).bg(t.hondo()).text_sm()
 }
 
 /// Una sola línea, con sus botones a la derecha.
@@ -229,7 +229,7 @@ impl Conversacion {
             .min_h(px(26.))
             .ml(px(-22.))
             .pr_2()
-            .rounded(px(6.))
+            .rounded(crate::tema::esquina(6.))
             .child(
                 div().w(px(16.)).flex_none().children(hay_lineas.then(|| {
                     let icono = if abierto { IconName::ChevronDown } else { IconName::ChevronRight };
@@ -294,7 +294,7 @@ impl Conversacion {
                         .id(("lineas-de", ix))
                         .mt_1()
                         .mb_2()
-                        .rounded(px(7.))
+                        .rounded(crate::tema::esquina(7.))
                         .border_1()
                         .border_color(t.hebra())
                         .overflow_x_scroll()
@@ -318,7 +318,7 @@ impl Conversacion {
             .min_h(px(26.))
             .ml(px(-22.))
             .pr_2()
-            .rounded(px(6.))
+            .rounded(crate::tema::esquina(6.))
             .cursor_pointer()
             .hover(|s| s.bg(t.roce()))
             .child(div().w(px(16.)).flex_none().child(

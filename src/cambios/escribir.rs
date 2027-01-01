@@ -214,7 +214,7 @@ impl Cambios {
             }))
             .child(
                 div()
-                    .rounded(px(8.))
+                    .rounded(crate::tema::esquina(8.))
                     .border_1()
                     .border_color(t.hebra())
                     .bg(t.pano())
@@ -322,7 +322,7 @@ fn caja(viva: bool, cx: &App) -> Div {
         .mx_2()
         .max_w(px(680.))
         .p_2()
-        .rounded(px(10.))
+        .rounded(crate::tema::esquina(10.))
         .border_1()
         .border_color(if viva { t.hebra_fuerte() } else { t.hebra() })
         .bg(t.realce())

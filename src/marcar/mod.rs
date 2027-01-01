@@ -361,7 +361,7 @@ impl Marcado {
             .gap_1p5()
             .px_2()
             .py_1()
-            .rounded(px(7.))
+            .rounded(crate::tema::esquina(7.))
             .border_1()
             .border_color(t.hebra_fuerte())
             .bg(t.realce())

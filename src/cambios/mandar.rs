@@ -194,7 +194,7 @@ impl Cambios {
                     .child(nota("Esto es lo que va a leer. Puedes cambiarlo.", cx))
                     .child(
                         div()
-                            .rounded(px(9.))
+                            .rounded(crate::tema::esquina(9.))
                             .border_1()
                             .border_color(t.hebra())
                             .bg(t.hondo())

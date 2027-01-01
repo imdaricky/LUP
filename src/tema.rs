@@ -12,6 +12,7 @@ use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::edicion;
 use crate::guardado::Tema;
 
 pub const LETRA: &str = "Wix Madefor Text";
@@ -93,6 +94,62 @@ pub const BLANCO: Tintes = Tintes {
     de_terminal: [0x1F6B3B, 0x7A5700, 0x6C49AE, 0x1B6A80],
 };
 
+/// Lo común a los tres de Mr. Lup: negro de pantalla, letra de hueso y un solo color, el del ojo del lobo.
+const DE_MAQUINA: Tintes = Tintes {
+    oscuro: true,
+    pano: 0x050605,
+    orillo: 0x050605,
+    realce: 0x0E110D,
+    hondo: 0x0A0C0A,
+    roce: 0x141812,
+    pulsado: 0x1E231D,
+    hebra: 0x1E231D,
+    hebra_fuerte: 0x465140,
+    lana: 0xECEEE6,
+    lana_roce: 0xD4D7CC,
+    lana_media: 0xB0B6A9,
+    lana_tenue: 0x858C7E,
+    azul: 0xA6FF4D,
+    azul_vivo: 0x8FE03A,
+    sobre_azul: 0x071002,
+    azul_letra: 0xA6FF4D,
+    grana: 0xFF6B6B,
+    de_terminal: [0x8FD694, 0xE0C27A, 0xC0A5EE, 0x7CC4D8],
+};
+
+/// El verde de las pantallas de antes.
+pub const FOSFORO: Tintes = Tintes {
+    azul: 0xA6FF4D,
+    azul_vivo: 0x8FE03A,
+    sobre_azul: 0x071002,
+    azul_letra: 0xA6FF4D,
+    hebra: 0x1E231D,
+    hebra_fuerte: 0x4B7324,
+    ..DE_MAQUINA
+};
+
+/// El naranja de las otras.
+pub const AMBAR: Tintes = Tintes {
+    azul: 0xFFB52E,
+    azul_vivo: 0xE69E1C,
+    sobre_azul: 0x140C00,
+    azul_letra: 0xFFB52E,
+    hebra: 0x262119,
+    hebra_fuerte: 0x7A5716,
+    ..DE_MAQUINA
+};
+
+/// El azul de Arch Linux.
+pub const ARCH: Tintes = Tintes {
+    azul: 0x4DB5FF,
+    azul_vivo: 0x35A0EC,
+    sobre_azul: 0x00101C,
+    azul_letra: 0x4DB5FF,
+    hebra: 0x1A2229,
+    hebra_fuerte: 0x235A82,
+    ..DE_MAQUINA
+};
+
 impl Global for Tintes {}
 
 impl Tintes {
@@ -102,6 +159,9 @@ impl Tintes {
             Tema::Blanco => BLANCO,
             Tema::Sistema if sistema_oscuro => NEGRO,
             Tema::Sistema => BLANCO,
+            Tema::Fosforo => FOSFORO,
+            Tema::Ambar => AMBAR,
+            Tema::Arch => ARCH,
         }
     }
 }
@@ -121,6 +181,11 @@ tintes!(
     pano, orillo, realce, hondo, roce, pulsado, hebra, hebra_fuerte, lana, lana_media, lana_tenue,
     azul, azul_vivo, sobre_azul, azul_letra, grana
 );
+
+/// Lo redonda que es una esquina. En Mr. Lup todas son rectas.
+pub fn esquina(redonda: f32) -> Pixels {
+    px(if edicion::es_mr() { 0. } else { redonda })
+}
 
 pub trait ConTintes {
     fn t(&self) -> Tintes;
@@ -188,11 +253,12 @@ fn configuracion(t: &Tintes, letra: f32) -> serde_json::Value {
         "name": if t.oscuro { "Negro" } else { "Blanco" },
         "mode": if t.oscuro { "dark" } else { "light" },
         "font.size": letra,
-        "font.family": LETRA,
+        // En Mr. Lup manda la letra de máquina; lo que se lee seguido lleva puesta la otra.
+        "font.family": if edicion::es_mr() { FIJA } else { LETRA },
         "mono_font.family": FIJA,
         "mono_font.size": letra - 1.5,
-        "radius": 7,
-        "radius.lg": 11,
+        "radius": f32::from(esquina(7.)) as u32,
+        "radius.lg": f32::from(esquina(11.)) as u32,
         "shadow": false,
         "colors": {
             "background": hex(t.pano),
@@ -300,7 +366,10 @@ fn configuracion(t: &Tintes, letra: f32) -> serde_json::Value {
 
 #[cfg(test)]
 mod pruebas {
-    use super::{BLANCO, NEGRO, ThemeConfig, configuracion};
+    use super::{AMBAR, ARCH, BLANCO, FOSFORO, NEGRO, ThemeConfig, Tintes, configuracion};
+
+    const TODOS: [(&str, Tintes); 5] =
+        [("Negro", NEGRO), ("Blanco", BLANCO), ("Fósforo", FOSFORO), ("Ámbar", AMBAR), ("Arch", ARCH)];
 
     fn luz(color: u32) -> f64 {
         let canal = |c: u32| {
@@ -317,7 +386,7 @@ mod pruebas {
 
     #[test]
     fn todo_lo_que_se_lee_se_lee_bien() {
-        for (tema, t) in [("Negro", NEGRO), ("Blanco", BLANCO)] {
+        for (tema, t) in TODOS {
             let fondos = [
                 ("paño", t.pano), ("orillo", t.orillo), ("realce", t.realce), ("hondo", t.hondo),
                 ("roce", t.roce),
@@ -344,8 +413,8 @@ mod pruebas {
     }
 
     #[test]
-    fn el_kit_entiende_los_dos_temas() {
-        for t in [NEGRO, BLANCO] {
+    fn el_kit_entiende_todos_los_temas() {
+        for (_, t) in TODOS {
             serde_json::from_value::<ThemeConfig>(configuracion(&t, 15.)).unwrap();
         }
     }

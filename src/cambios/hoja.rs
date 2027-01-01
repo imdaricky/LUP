@@ -58,7 +58,7 @@ impl Cambios {
             .w(px(520.))
             .max_w(relative(0.94))
             .max_h(relative(0.92))
-            .rounded(px(14.))
+            .rounded(crate::tema::esquina(14.))
             .border_1()
             .border_color(t.hebra_fuerte())
             .bg(t.realce())

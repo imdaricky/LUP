@@ -46,7 +46,7 @@ impl Codigo {
                 window.paint_quad(fill(Bounds::new(sitio, size(mide(*cuantos), mide(1))), black()));
             }
         };
-        div().flex_none().size(mide).rounded(px(8.)).bg(white()).child(canvas(|_, _, _| {}, pinta).size_full())
+        div().flex_none().size(mide).rounded(crate::tema::esquina(8.)).bg(white()).child(canvas(|_, _, _| {}, pinta).size_full())
     }
 }
 

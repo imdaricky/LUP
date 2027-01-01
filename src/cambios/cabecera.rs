@@ -144,7 +144,7 @@ impl Cambios {
                     .h_flex()
                     .min_w_0()
                     .p(px(2.))
-                    .rounded(px(9.))
+                    .rounded(crate::tema::esquina(9.))
                     .border_1()
                     .border_color(t.hebra())
                     .child(una("mira-todo", "Todo".into(), todo).flex_none().on_click(cx.listener(|este, _, _, cx| {

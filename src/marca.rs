@@ -2,12 +2,15 @@
 //! El lobo: de perfil, con el ojo a media asta y media sonrisa.
 //!
 //! Sobre blanco es el mismo dibujo, en negro. Salen de `recursos/marca/dibuja.mjs`.
+//!
+//! El de Mr. Lup mira de frente, con un solo ojo y del color que se haya elegido.
 
 use std::sync::Arc;
 
 use gpui_kit::*;
 
-use crate::tema::ConTintes as _;
+use crate::edicion;
+use crate::tema::{ConTintes as _, Tintes};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Cara {
@@ -25,9 +28,40 @@ const PEQUENO: f32 = 36.;
 pub const HASTA_LA_SONRISA: f32 = 0.625;
 pub const HASTA_LA_BARBILLA: f32 = 0.71;
 
-/// Mira a la derecha, como en el icono.
+/// Mira a la derecha, como en el icono. El de Mr. Lup, de frente.
 pub fn lobo(lado: f32, cara: Cara, cx: &App) -> Img {
+    if edicion::es_mr() {
+        return pinta(lado, &de_frente(&cx.t(), cara));
+    }
     pinta(lado, dibujo(lado, cara, cx))
+}
+
+const DE_FRENTE: &str = include_str!("../recursos/marca/de-frente.svg");
+/// La línea en la que empieza el ojo.
+const EL_OJO: &str = "  <path d=\"M88 ";
+
+fn de_frente(t: &Tintes, cara: Cara) -> String {
+    let dibujo = match cara {
+        Cara::Tranquila => DE_FRENTE.to_string(),
+        // Crece desde la ceja, que es de donde cuelga.
+        Cara::Atenta => DE_FRENTE.replacen(EL_OJO, "  <path transform=\"translate(-14.85 -20.06) scale(1.15)\" d=\"M88 ", 1),
+    };
+    dibujo.replace("#fff", &color(t.lana)).replace("#2B66FF", &color(t.azul))
+}
+
+fn color(color: u32) -> String {
+    format!("#{color:06X}")
+}
+
+/// El de frente, para asomarse: sin ojo, que se dibuja aparte porque parpadea, y con un borde del color del fondo.
+pub fn asomado_de_frente(t: &Tintes, lado: f32) -> Arc<Image> {
+    let sin_ojo = DE_FRENTE.split_once(EL_OJO).map_or(DE_FRENTE.to_string(), |(cabeza, _)| format!("{cabeza}</svg>\n"));
+    let (antes, cabeza) = sin_ojo.split_once(">\n").unwrap_or(("", &sin_ojo));
+    let cabeza = cabeza.trim_end().trim_end_matches("</svg>");
+    let (fondo, hueso) = (color(t.pano), color(t.lana));
+    let borde = cabeza.replace("fill=\"#fff\"", &format!("fill=\"{fondo}\" stroke=\"{fondo}\" stroke-width=\"14\" stroke-linejoin=\"round\""));
+    let dibujo = format!("{antes}>\n{borde}{}</svg>\n", cabeza.replace("#fff", &hueso));
+    al_doble(lado, &dibujo)
 }
 
 /// El de asomarse: mira a la izquierda y no tiene ceja ni ojo, que se dibujan aparte porque se mueven. Lleva un borde
@@ -73,7 +107,29 @@ fn al_doble(lado: f32, dibujo: &str) -> Arc<Image> {
 
 #[cfg(test)]
 mod pruebas {
-    use super::{asomado, del_reves};
+    use super::{Cara, asomado, asomado_de_frente, de_frente, del_reves};
+    use crate::tema::{AMBAR, FOSFORO};
+
+    #[test]
+    fn el_de_frente_lleva_el_color_elegido_solo_en_el_ojo() {
+        for (t, luz) in [(FOSFORO, "#A6FF4D"), (AMBAR, "#FFB52E")] {
+            let [tranquilo, atento] = [Cara::Tranquila, Cara::Atenta].map(|cara| de_frente(&t, cara));
+            assert_eq!((tranquilo.matches(luz).count(), atento.matches(luz).count()), (1, 1));
+            assert!(!tranquilo.contains("#fff") && !tranquilo.contains("#2B66FF"));
+            assert!(atento.contains("scale(1.15)") && !tranquilo.contains("scale"));
+        }
+    }
+
+    #[test]
+    fn el_de_frente_que_se_asoma_no_tiene_ojo_y_lleva_el_borde_por_detras() {
+        let imagen = asomado_de_frente(&FOSFORO, 60.);
+        let dibujo = std::str::from_utf8(imagen.bytes()).unwrap();
+        assert!(!dibujo.contains("#A6FF4D") && !dibujo.contains("#2B66FF") && !dibujo.contains("#fff"));
+        // El borde de las tres piezas y, encima, las tres.
+        assert_eq!((dibujo.matches("<path").count(), dibujo.matches("stroke=").count()), (6, 3));
+        assert!(dibujo.starts_with("<svg ") && dibujo.trim_end().ends_with("</svg>") && dibujo.matches("</svg>").count() == 1);
+        assert!(dibujo.rfind("stroke=").unwrap() < dibujo.find("#ECEEE6").unwrap());
+    }
 
     #[test]
     fn del_reves_queda_un_dibujo_bien_cerrado() {

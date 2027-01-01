@@ -126,7 +126,7 @@ impl Cambios {
             Some(Fila::Dicho(archivo, dicho)) => {
                 self.marcado.pieza(Self::pieza_de(*archivo) + 1);
                 let dicho = self.marcado.llano(dicho.clone(), cx);
-                let caja = div().min_h(px(34.)).px_3().py_2().rounded(px(8.)).bg(t.hondo());
+                let caja = div().min_h(px(34.)).px_3().py_2().rounded(crate::tema::esquina(8.)).bg(t.hondo());
                 sangra(caja.text_sm().text_color(t.lana_tenue()).child(dicho))
             }
             Some(Fila::Trozo(archivo, trozo)) => sangra(self.el_trozo(*archivo, *trozo, cx)),
@@ -334,7 +334,7 @@ impl Cambios {
             .mt(if trozo == 0 { px(0.) } else { px(6.) })
             .pl_3()
             .pr_1()
-            .rounded_t(px(8.))
+            .rounded_t(crate::tema::esquina(8.))
             .bg(if aqui { t.pulsado() } else { t.roce() })
             .text_xs()
             .text_color(if aqui { t.lana() } else { t.lana_tenue() })
@@ -400,7 +400,7 @@ impl Cambios {
                             .left(px(4.))
                             .top(px(2.))
                             .size(px(16.))
-                            .rounded(px(4.))
+                            .rounded(crate::tema::esquina(4.))
                             .bg(t.azul())
                             .text_color(t.sobre_azul())
                             .flex()
@@ -453,7 +453,7 @@ impl Cambios {
             .bg(fondo)
             .border_l_2()
             .border_color(if elegida { t.azul() } else { transparent_black() })
-            .when(ultima, |fila| fila.rounded_b(px(8.)))
+            .when(ultima, |fila| fila.rounded_b(crate::tema::esquina(8.)))
             .on_mouse_move(cx.listener(move |este, raton: &MouseMoveEvent, _, cx| {
                 if raton.pressed_button == Some(MouseButton::Left) {
                     este.sigue_eligiendo(archivo, trozo, linea, cx);

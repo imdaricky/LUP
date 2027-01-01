@@ -303,7 +303,7 @@ fn fila(ix: usize, nombre: String, al_pasar: Hsla) -> Stateful<Div> {
         .w_full()
         .h(px(26.))
         .gap(px(6.))
-        .rounded(px(7.))
+        .rounded(crate::tema::esquina(7.))
         .cursor_pointer()
         .hover(move |fila| fila.bg(al_pasar))
 }

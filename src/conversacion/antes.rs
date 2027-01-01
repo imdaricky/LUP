@@ -175,7 +175,7 @@ impl Conversacion {
             .children(ver.map(|ver| div().h_flex().justify_center().text_color(t.lana_tenue()).child(ver)))
             .when(abierto, |caja| {
                 let dentro = div().text_sm().text_color(t.lana_tenue()).child(trozo.pinta(0, resumen, cx));
-                caja.child(div().mt_1().px_4().py_3().rounded(px(11.)).border_1().border_color(t.hebra()).child(dentro))
+                caja.child(div().mt_1().px_4().py_3().rounded(crate::tema::esquina(11.)).border_1().border_color(t.hebra()).child(dentro))
             })
             .into_any_element()
     }

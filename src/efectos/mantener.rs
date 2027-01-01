@@ -126,7 +126,7 @@ impl RenderOnce for Mantener {
             .flex_none()
             .h_6()
             .text_sm()
-            .rounded(px(7.))
+            .rounded(crate::tema::esquina(7.))
             .border_1()
             .border_color(t.azul_letra())
             .cursor_pointer()

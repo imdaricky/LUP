@@ -112,7 +112,7 @@ fn sitio_de(marca: &str) -> PathBuf {
 }
 
 fn sitio_en(base: &Path, marca: &str) -> PathBuf {
-    base.join(if marca == DE_ANTES { "Llop" } else { "Lup" }).join("copias")
+    base.join(if marca == DE_ANTES { "Llop" } else { crate::edicion::carpeta() }).join("copias")
 }
 
 // ---------------------------------------------------------------------------------------------
