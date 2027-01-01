@@ -1,0 +1,23 @@
+«{archivo}» es un archivo, no una carpeta.	“{archivo}” is a file, not a folder.
+«{nombre}» es un nombre que Windows se guarda para él.	“{nombre}” is a name Windows keeps for itself.
+el archivo «{nombre}»	the file “{nombre}”
+El nombre es demasiado largo.	The name is too long.
+Es demasiado largo, contando las carpetas en las que está.	It's too long, counting the folders it's in.
+Hay una letra que no se ve y que Windows no admite.	There's a character you can't see and that Windows doesn't allow.
+la carpeta «{nombre}», con {archivos} archivos	the folder “{nombre}”, with {archivos} files
+la carpeta «{nombre}», con más de 20.000 archivos	the folder “{nombre}”, with more than 20,000 files
+la carpeta «{nombre}», con un archivo	the folder “{nombre}”, with one file
+la carpeta «{nombre}», que no tiene archivos	the folder “{nombre}”, which has no files
+Lo de «.git» lo lleva git: desde aquí no se toca.	Git looks after what's in “.git”: it's not touched from here.
+Quita la barra del principio.	Remove the slash at the start.
+Se sale de la carpeta del proyecto.	That's outside the project folder.
+un archivo que se llama	a file with that name:
+un espacio	a space
+un punto	a period
+Una carpeta no se puede meter dentro de sí misma.	A folder can't go inside itself.
+una carpeta que se llama	a folder with that name:
+Windows no admite «{letra}» en un nombre.	Windows doesn't allow “{letra}” in a name.
+Windows no admite un nombre que acabe en {como}.	Windows doesn't allow a name ending in {como}.
+Windows no deja: puede que otro programa tenga abierto algo de dentro.	Windows won't allow it: another program may have something inside open.
+Ya hay {que} así.	There's already {que} like that.
+Ya hay algo que se llama así.	There's already something with that name.

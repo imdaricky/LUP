@@ -13,8 +13,9 @@ use gpui_kit::*;
 
 use super::Apunte;
 use crate::efectos::Codigo;
+use crate::idioma::t;
 use crate::marca::{self, Cara};
-use crate::piezas::{boton, hace};
+use crate::piezas::{boton, es_ahora, es_ayer, hace};
 use crate::tema::ConTintes as _;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,7 +95,7 @@ impl PanelMovil {
     fn cabecera(&self, cx: &mut Context<Self>) -> Div {
         let t = cx.t();
         let puesto = matches!(self.va, Va::Puesto { .. });
-        let dicho = if puesto { "Encendido. Se apaga aquí, arriba en la barra o al cerrar Lup." } else { "Apagado. Nadie puede entrar." };
+        let dicho = if puesto { t!("Encendido. Se apaga aquí, arriba en la barra o al cerrar Lup.") } else { t!("Apagado. Nadie puede entrar.") };
         div()
             .flex()
             .flex_none()
@@ -111,11 +112,11 @@ impl PanelMovil {
                     .flex_1()
                     .min_w_0()
                     .gap(px(2.))
-                    .child(div().text_size(rems(1.25)).line_height(rems(1.6)).font_weight(FontWeight::SEMIBOLD).child("Lup en el móvil"))
+                    .child(div().text_size(rems(1.25)).line_height(rems(1.6)).font_weight(FontWeight::SEMIBOLD).child(t!("Lup en el móvil")))
                     .child(div().text_sm().line_height(rems(1.3)).text_color(t.lana_tenue()).child(dicho)),
             )
             .child(
-                boton("cierra-movil", IconName::X, "Cerrar (Esc)")
+                boton("cierra-movil", IconName::X, t!("Cerrar (Esc)"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoPanel::Pide(Pide::Cierra)))),
             )
     }
@@ -130,31 +131,31 @@ impl PanelMovil {
                 .child(Icon::new(icono).small().flex_none().mt(px(2.)).text_color(t.lana_tenue()))
                 .child(div().flex_1().min_w_0().line_height(rems(1.4)).text_color(t.lana_media()).child(dicho))
         };
-        let explica = "Lee tus chats desde el móvil con cualquier IA, escríbeles, páralas y dales permiso. Sin cuentas: se enfoca un \
-                       código y ya está.";
+        let explica = t!("Lee tus chats desde el móvil con cualquier IA, escríbeles, páralas y dales permiso. Sin cuentas: se enfoca un \
+                       código y ya está.");
         let mut enciende = |nombre| Self::pide("enciende-movil", nombre, Pide::Enciende { aunque_sea_publica: false }, cx).primary();
         let abajo = match &self.va {
-            Va::Buscando => div().text_color(t.lana_tenue()).child("Mirando en qué red estás"),
+            Va::Buscando => div().text_color(t.lana_tenue()).child(t!("Mirando en qué red estás")),
             Va::NoPuede(porque) => div()
                 .v_flex()
                 .items_start()
                 .gap(px(12.))
                 .child(div().line_height(rems(1.4)).text_color(t.grana()).child(porque.clone()))
-                .child(enciende("Probar otra vez")),
-            _ => div().h_flex().child(enciende("Encender")),
+                .child(enciende(t!("Probar otra vez"))),
+            _ => div().h_flex().child(enciende(t!("Encender"))),
         };
         div()
             .v_flex()
             .gap(px(14.))
             .child(div().max_w(px(500.)).line_height(rems(1.45)).child(explica))
-            .child(cosa(IconName::Wifi, "El móvil tiene que estar en la misma wifi que este ordenador. Lup no abre nada a internet."))
+            .child(cosa(IconName::Wifi, t!("El móvil tiene que estar en la misma wifi que este ordenador. Lup no abre nada a internet.")))
             .child(cosa(
                 IconName::ShieldCheck,
-                "La primera vez, Windows preguntará si Lup puede usar la red. Di que sí solo en las redes privadas.",
+                t!("La primera vez, Windows preguntará si Lup puede usar la red. Di que sí solo en las redes privadas."),
             ))
             .child(cosa(
                 IconName::Lock,
-                "Quien entre podrá mandar mensajes a tus IA. Lo delicado y los ajustes siguen siendo cosa de este ordenador.",
+                t!("Quien entre podrá mandar mensajes a tus IA. Lo delicado y los ajustes siguen siendo cosa de este ordenador."),
             ))
             .child(abajo.pt(px(4.)))
     }
@@ -162,13 +163,13 @@ impl PanelMovil {
     /// Azul no: no es que alguien te espere. Se dice claro, y el botón de siempre es el de dejarlo.
     fn en_una_publica(&self, nombre: &str, cx: &mut Context<Self>) -> Div {
         let t = cx.t();
-        let cual = if nombre.is_empty() { "Esta red".into() } else { format!("La red «{nombre}»") };
-        let dicho = "Es lo que pone en una cafetería o un hotel: puede haber desconocidos en la misma wifi, y alguno podría intentar \
-                     colarse. Si es la de tu casa, cámbiala a privada en la configuración de red de Windows y vuelve aquí.";
+        let cual = if nombre.is_empty() { t!("Esta red").into() } else { t!("La red «{nombre}»") };
+        let dicho = t!("Es lo que pone en una cafetería o un hotel: puede haber desconocidos en la misma wifi, y alguno podría intentar \
+                     colarse. Si es la de tu casa, cámbiala a privada en la configuración de red de Windows y vuelve aquí.");
         div()
             .v_flex()
             .gap(px(12.))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{cual} es pública para Windows")))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("{cual} es pública para Windows")))
             .child(div().max_w(px(500.)).line_height(rems(1.45)).text_color(t.lana_media()).child(dicho))
             .child(
                 div()
@@ -176,9 +177,9 @@ impl PanelMovil {
                     .flex_wrap()
                     .gap(px(8.))
                     .pt(px(4.))
-                    .child(Self::pide("deja-movil", "Dejarlo apagado", Pide::Cierra, cx).primary())
+                    .child(Self::pide("deja-movil", t!("Dejarlo apagado"), Pide::Cierra, cx).primary())
                     .child(
-                        Self::pide("enciende-en-publica", "Encenderlo de todas formas", Pide::Enciende { aunque_sea_publica: true }, cx)
+                        Self::pide("enciende-en-publica", t!("Encenderlo de todas formas"), Pide::Enciende { aunque_sea_publica: true }, cx)
                             .ghost(),
                     ),
             )
@@ -187,7 +188,7 @@ impl PanelMovil {
     fn el_codigo(enfoca: &Enfoca, cx: &App) -> Div {
         let t = cx.t();
         let minutos = enfoca.queda.as_secs().div_ceil(60);
-        let queda = if minutos <= 1 { "Vale para un móvil, menos de un minuto más.".into() } else { format!("Vale para un móvil, {minutos} minutos más.") };
+        let queda = if minutos <= 1 { t!("Vale para un móvil, menos de un minuto más.").into() } else { t!("Vale para un móvil, {minutos} minutos más.") };
         let paso = |n: &'static str, dicho: &'static str| {
             div()
                 .flex()
@@ -208,16 +209,16 @@ impl PanelMovil {
                     .min_w(px(220.))
                     .gap(px(10.))
                     .pt(px(4.))
-                    .child(paso("1", "Pon el móvil en la misma wifi."))
-                    .child(paso("2", "Abre la cámara y enfoca el código."))
-                    .child(paso("3", "Toca el enlace que sale."))
+                    .child(paso("1", t!("Pon el móvil en la misma wifi.")))
+                    .child(paso("2", t!("Abre la cámara y enfoca el código.")))
+                    .child(paso("3", t!("Toca el enlace que sale.")))
                     .child(div().pt(px(6.)).text_sm().line_height(rems(1.4)).text_color(t.lana_tenue()).child(queda))
                     .child(
                         div()
                             .text_sm()
                             .line_height(rems(1.4))
                             .text_color(t.lana_tenue())
-                            .child("Es como una llave: no lo enseñes ni lo mandes a nadie."),
+                            .child(t!("Es como una llave: no lo enseñes ni lo mandes a nadie.")),
                     ),
             )
     }
@@ -229,11 +230,11 @@ impl PanelMovil {
         }
         let filas = moviles.iter().enumerate().map(|(n, uno)| {
             let id = uno.id.clone();
-            let cuando = match hace(uno.visto).as_str() {
-                _ if uno.dentro => "Dentro ahora".into(),
-                "ahora" => "Acaba de salir".into(),
-                "ayer" => "Estuvo ayer".into(),
-                hace => format!("Estuvo hace {hace}"),
+            let cuando = match hace(uno.visto) {
+                _ if uno.dentro => t!("Dentro ahora").into(),
+                ya if es_ahora(&ya) => t!("Acaba de salir").into(),
+                ayer if es_ayer(&ayer) => t!("Estuvo ayer").into(),
+                hace => t!("Estuvo hace {hace}"),
             };
             div()
                 .h_flex()
@@ -248,22 +249,22 @@ impl PanelMovil {
                     Button::new(("quita-movil", n))
                         .ghost()
                         .small()
-                        .label("Quitar")
-                        .accessibility_label(format!("Quitar {}", uno.nombre))
-                        .tooltip("No podrá volver a entrar sin un código nuevo")
+                        .label(t!("Quitar"))
+                        .accessibility_label(t!("Quitar {}", uno.nombre))
+                        .tooltip(t!("No podrá volver a entrar sin un código nuevo"))
                         .on_click(cx.listener(move |_, _, _, cx| cx.emit(AvisoPanel::Quita(id.clone())))),
                 )
         });
-        Some(div().v_flex().child(div().pb(px(6.)).text_sm().text_color(t.lana_tenue()).child("Pueden entrar")).children(filas))
+        Some(div().v_flex().child(div().pb(px(6.)).text_sm().text_color(t.lana_tenue()).child(t!("Pueden entrar"))).children(filas))
     }
 
     fn encendido(sitio: &str, codigo: Option<&Enfoca>, moviles: &[Apunte], cx: &mut Context<Self>) -> Div {
         let t = cx.t();
         let otro = (codigo.is_none()).then(|| {
-            let nombre = if moviles.is_empty() { "Sacar un código" } else { "Añadir otro móvil" };
+            let nombre = if moviles.is_empty() { t!("Sacar un código") } else { t!("Añadir otro móvil") };
             Self::pide("otro-codigo", nombre, Pide::Codigo, cx).map(|b| if moviles.is_empty() { b.primary() } else { b.outline() })
         });
-        let vuelve = format!("Para volver a entrar desde uno de ellos, abre en él http://{sitio}");
+        let vuelve = t!("Para volver a entrar desde uno de ellos, abre en él http://{sitio}");
         div()
             .v_flex()
             .gap(px(18.))
@@ -278,7 +279,7 @@ impl PanelMovil {
                     .flex_wrap()
                     .gap(px(8.))
                     .children(otro)
-                    .child(Self::pide("apaga-movil", "Apagar", Pide::Apaga, cx).outline()),
+                    .child(Self::pide("apaga-movil", t!("Apagar"), Pide::Apaga, cx).outline()),
             )
     }
 }

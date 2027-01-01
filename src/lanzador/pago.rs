@@ -10,6 +10,7 @@ use crate::claves::{Claves, LA_DE_WINDOWS};
 use crate::cuentas::{Cuentas, Situacion};
 use crate::guardado::Gusto;
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::listas::Listas;
 
 /// Lo que se queda para la próxima vez que se abra Lup: con lo que cobra, lo que había antes de elegirlo.
@@ -70,8 +71,8 @@ impl Lanzador {
         if ia != Ia::Claude || !Claves::hay_en_windows() {
             return None;
         }
-        let usa = Button::new("con-la-de-windows").small().ghost().label("Usar mi clave, por uso");
-        let explica = "La de Anthropic que tienes en las variables de Windows";
+        let usa = Button::new("con-la-de-windows").small().ghost().label(t!("Usar mi clave, por uso"));
+        let explica = t!("La de Anthropic que tienes en las variables de Windows");
         Some(usa.tooltip(explica).on_click(cx.listener(move |este, _, _, cx| {
             let gusto = Gusto { clave_de: Some(LA_DE_WINDOWS.into()), ..Gusto::de(ia, &este.gustos) };
             este.paga_con(&gusto, cx);

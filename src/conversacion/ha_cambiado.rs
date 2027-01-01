@@ -12,6 +12,8 @@ use gpui_kit::*;
 use super::piezas::ANCHO;
 use super::{AvisoHilo, Conversacion, Recado};
 use crate::cambios::{Cuenta, Turnos};
+use crate::idioma::t;
+use crate::puntos::Puntos;
 use crate::tema::ConTintes as _;
 
 #[derive(Default)]
@@ -29,11 +31,14 @@ impl Conversacion {
     pub(super) fn empieza_su_turno(&mut self, cx: &mut Context<Self>) {
         self.ha_cambiado = HaCambiado::default();
         Turnos::empieza(self.hilo.id, self.hilo.proyecto.clone(), cx);
+        Puntos::empieza(self.hilo.id, &self.hilo.proyecto, cx);
     }
 
     pub(super) fn acaba_su_turno(&mut self, cx: &mut Context<Self>) {
         let hilo = self.hilo.id;
         Turnos::acaba(hilo, cx);
+        let tocados = Turnos::del(hilo, cx).map(|turno| turno.tocados().to_vec()).unwrap_or_default();
+        Puntos::acaba(hilo, &self.hilo.proyecto, &tocados, cx);
         let cuenta = cx.spawn(async move |este, cx| {
             for _ in 0..VECES {
                 let Ok(turno) = este.read_with(cx, |_, cx| Turnos::del(hilo, cx).cloned()) else { return };
@@ -60,13 +65,17 @@ impl Conversacion {
     /// Los comentarios de la persona a lo que ha cambiado. Si no se le pueden mandar ahora, devuelve por qué.
     pub fn recibe_comentarios(&mut self, recado: Recado, cx: &mut Context<Self>) -> Result<(), &'static str> {
         if self.de_mudanza {
-            return Err("Ese chat se está llevando sus cambios a otra carpeta. Prueba cuando acabe.");
+            return Err(t!("Ese chat se está llevando sus cambios a otra carpeta. Prueba cuando acabe."));
         }
         if self.la_tiene_otro(cx) {
-            return Err("Ese chat está abierto en otro programa. Ciérralo allí y mándalos otra vez.");
+            return Err(t!("Ese chat está abierto en otro programa. Ciérralo allí y mándalos otra vez."));
         }
         self.entrega(recado, false, cx);
         Ok(())
+    }
+
+    pub(super) fn lo_cambiado_en_corto(&self) -> Option<String> {
+        self.ha_cambiado.cuenta.as_ref().map(Cuenta::en_corto)
     }
 
     /// «3 archivos, +40 −12». Se queda hasta que se le escribe otra cosa.
@@ -78,7 +87,7 @@ impl Conversacion {
             .ghost()
             .small()
             .max_w_full()
-            .accessibility_label(format!("Ver lo que ha cambiado: {dicho}"))
+            .accessibility_label(t!("Ver lo que ha cambiado: {dicho}"))
             .text_color(t.lana_tenue())
             .icon(Icon::new(IconName::FileDiff))
             .child(div().min_w_0().truncate().child(dicho))

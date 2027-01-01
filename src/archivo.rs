@@ -24,6 +24,7 @@ use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::idioma::t;
 use crate::marcar::{Marcado, Zona};
 use crate::motor::herramienta::{Signo, compara};
 use crate::piezas::nombre_de;
@@ -111,7 +112,7 @@ enum Contenido {
 
 fn lee(ruta: &Path) -> anyhow::Result<Contenido> {
     let datos = std::fs::metadata(ruta)?;
-    anyhow::ensure!(datos.is_file(), "Es una carpeta.");
+    anyhow::ensure!(datos.is_file(), t!("Es una carpeta."));
     let cuando = datos.modified().ok();
     let formato = match ruta.extension().and_then(|e| e.to_str()).unwrap_or_default().to_lowercase().as_str() {
         "png" => Some(ImageFormat::Png),
@@ -123,10 +124,10 @@ fn lee(ruta: &Path) -> anyhow::Result<Contenido> {
         _ => None,
     };
     if let Some(formato) = formato {
-        anyhow::ensure!(datos.len() < 40 * 1024 * 1024, "La imagen es demasiado grande para enseñarla aquí.");
+        anyhow::ensure!(datos.len() < 40 * 1024 * 1024, t!("La imagen es demasiado grande para enseñarla aquí."));
         return Ok(Contenido::Imagen { formato, bruto: std::fs::read(ruta)?, cuando });
     }
-    anyhow::ensure!(datos.len() <= DEMASIADO, "Es demasiado grande para abrirlo aquí.");
+    anyhow::ensure!(datos.len() <= DEMASIADO, t!("Es demasiado grande para abrirlo aquí."));
     entiende(std::fs::read(ruta)?, cuando).map(Contenido::Texto)
 }
 
@@ -137,9 +138,9 @@ fn relee(ruta: &Path, cuando: Option<SystemTime>) -> Option<anyhow::Result<Conte
 }
 
 pub(crate) fn entiende(bruto: Vec<u8>, cuando: Option<SystemTime>) -> anyhow::Result<Leido> {
-    anyhow::ensure!(!bruto.contains(&0), "No es un archivo de texto.");
+    anyhow::ensure!(!bruto.contains(&0), t!("No es un archivo de texto."));
     let Ok(escrito) = String::from_utf8(bruto) else {
-        anyhow::bail!("Está escrito con letras de otra época (no es UTF-8). Aquí se estropearían al guardar.");
+        anyhow::bail!(t!("Está escrito con letras de otra época (no es UTF-8). Aquí se estropearían al guardar."));
     };
     Ok(Leido::de(&escrito, cuando))
 }
@@ -218,7 +219,7 @@ fn choca(abierto: &Leido, ahora: anyhow::Result<Contenido>) -> Result<Leido, Otr
     match ahora {
         Ok(Contenido::Texto(disco)) if disco.texto == abierto.texto => Ok(disco.siguiendo_a(abierto)),
         Ok(Contenido::Texto(disco)) => Err(Otro::Texto(disco)),
-        Ok(Contenido::Imagen { .. }) => Err(Otro::NoSeLee("No es un archivo de texto.".into())),
+        Ok(Contenido::Imagen { .. }) => Err(Otro::NoSeLee(t!("No es un archivo de texto.").into())),
         Err(error) if que_ha_dicho(&error) == Some(ErrorKind::NotFound) => Err(Otro::NoEsta),
         Err(error) => Err(Otro::NoSeLee(en_llano(&error))),
     }
@@ -260,11 +261,11 @@ pub(crate) fn en_llano(error: &anyhow::Error) -> String {
     let codigo = error.downcast_ref::<std::io::Error>().and_then(std::io::Error::raw_os_error);
     match (que_ha_dicho(error), codigo) {
         // Lo tiene cogido entero, o el trozo que hace falta.
-        (_, Some(32 | 33)) => "Lo está usando otro programa.".into(),
+        (_, Some(32 | 33)) => t!("Lo está usando otro programa.").into(),
         (Some(ErrorKind::NotFound), _) => {
-            "No está en su sitio: puede que lo hayan borrado, movido o cambiado de nombre.".into()
+            t!("No está en su sitio: puede que lo hayan borrado, movido o cambiado de nombre.").into()
         }
-        (Some(ErrorKind::PermissionDenied), _) => "Windows no da permiso.".into(),
+        (Some(ErrorKind::PermissionDenied), _) => t!("Windows no da permiso.").into(),
         _ => error.to_string(),
     }
 }
@@ -468,7 +469,7 @@ impl Archivo {
                         }
                     }
                     Ok(Err(otro)) => este.otro = Some(otro),
-                    Err(error) => este.fallo = Some(format!("No se ha podido guardar. {}", en_llano(&error))),
+                    Err(error) => este.fallo = Some(t!("No se ha podido guardar. {}", en_llano(&error))),
                 }
                 cx.notify();
             })
@@ -570,25 +571,25 @@ impl Archivo {
                     }
                 });
                 (
-                    "Alguien ha cambiado este archivo mientras lo tenías a medias.".to_string(),
+                    t!("Alguien ha cambiado este archivo mientras lo tenías a medias.").to_string(),
                     vec![
-                        encima("Guardar lo mío encima").ghost(),
-                        Button::new("lo-otro").small().primary().label("Traer lo nuevo").on_click(trae),
+                        encima(t!("Guardar lo mío encima")).ghost(),
+                        Button::new("lo-otro").small().primary().label(t!("Traer lo nuevo")).on_click(trae),
                     ],
                 )
             }
             Otro::NoEsta => (
-                "Este archivo ya no está: puede que lo hayan borrado, movido o cambiado de nombre.".to_string(),
-                vec![encima("Crearlo otra vez").primary()],
+                t!("Este archivo ya no está: puede que lo hayan borrado, movido o cambiado de nombre.").to_string(),
+                vec![encima(t!("Crearlo otra vez")).primary()],
             ),
             Otro::NoSeLee(motivo) => {
                 let mira = cx.listener(|este, _: &ClickEvent, window, cx| este.repasa(window, cx));
                 let mut botones: Vec<Button> = Vec::new();
                 if self.sin_guardar {
-                    botones.push(encima("Guardar lo mío encima").ghost());
+                    botones.push(encima(t!("Guardar lo mío encima")).ghost());
                 }
-                botones.push(Button::new("mira").small().primary().label("Volver a mirar").on_click(mira));
-                (format!("Ahora no se puede leer este archivo, y puede que haya cambiado. {motivo}"), botones)
+                botones.push(Button::new("mira").small().primary().label(t!("Volver a mirar")).on_click(mira));
+                (t!("Ahora no se puede leer este archivo, y puede que haya cambiado. {motivo}"), botones)
             }
         };
         let que = self.marcado.llano(que, cx);

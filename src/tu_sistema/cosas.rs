@@ -9,6 +9,7 @@ use super::json::{self, Nodo};
 use super::variables::parece_clave;
 use super::{Donde, Sitios, toml};
 use crate::ias::Ia;
+use crate::idioma::{di, t};
 use crate::motor::en_llano;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -25,32 +26,32 @@ impl Clase {
 
     pub fn nombre(self) -> &'static str {
         match self {
-            Clase::Habilidad => "Habilidad",
-            Clase::Orden => "Orden",
-            Clase::Agente => "Agente",
-            Clase::Gancho => "Gancho",
-            Clase::Script => "Script",
+            Clase::Habilidad => t!("Habilidad"),
+            Clase::Orden => t!("Orden"),
+            Clase::Agente => t!("Agente"),
+            Clase::Gancho => t!("Gancho"),
+            Clase::Script => t!("Script"),
         }
     }
 
     pub fn varias(self) -> &'static str {
         match self {
-            Clase::Habilidad => "Habilidades",
-            Clase::Orden => "Órdenes",
-            Clase::Agente => "Agentes",
-            Clase::Gancho => "Ganchos",
-            Clase::Script => "Scripts",
+            Clase::Habilidad => t!("Habilidades"),
+            Clase::Orden => t!("Órdenes"),
+            Clase::Agente => t!("Agentes"),
+            Clase::Gancho => t!("Ganchos"),
+            Clase::Script => t!("Scripts"),
         }
     }
 
     /// Qué es, para quien no lo haya usado nunca.
     pub fn que_es(self) -> &'static str {
         match self {
-            Clase::Habilidad => "Una forma de hacer algo, que la IA lee sola cuando le hace falta.",
-            Clase::Orden => "Una petición guardada, que lanzas tú escribiendo «/» y su nombre.",
-            Clase::Agente => "Un ayudante con su propio encargo, al que la IA le pasa trabajo.",
-            Clase::Gancho => "Algo que se ejecuta solo en un momento dado, como al cambiar un archivo.",
-            Clase::Script => "Un programa pequeño tuyo, que puedes lanzar tú o una IA.",
+            Clase::Habilidad => t!("Una forma de hacer algo, que la IA lee sola cuando le hace falta."),
+            Clase::Orden => t!("Una petición guardada, que lanzas tú escribiendo «/» y su nombre."),
+            Clase::Agente => t!("Un ayudante con su propio encargo, al que la IA le pasa trabajo."),
+            Clase::Gancho => t!("Algo que se ejecuta solo en un momento dado, como al cambiar un archivo."),
+            Clase::Script => t!("Un programa pequeño tuyo, que puedes lanzar tú o una IA."),
         }
     }
 }
@@ -188,7 +189,7 @@ fn acaba_en(ruta: &Path, fines: &[&str]) -> bool {
 const DE_SCRIPT: [&str; 13] = ["ps1", "sh", "cmd", "bat", "py", "js", "mjs", "cjs", "ts", "rb", "php", "lua", "pl"];
 
 /// Los archivos de una carpeta, entrando en las de dentro.
-fn dentro_de(carpeta: &Path, hondo: usize, hay: &mut Vec<PathBuf>) {
+pub(super) fn dentro_de(carpeta: &Path, hondo: usize, hay: &mut Vec<PathBuf>) {
     for uno in std::fs::read_dir(carpeta).into_iter().flatten().flatten() {
         let ruta = uno.path();
         let nombre = uno.file_name();
@@ -238,7 +239,7 @@ fn lo_que_dice(clase: Clase, nombre: &str, ruta: &Path) -> String {
     conocida.map_or(suya, String::from)
 }
 
-fn principio(ruta: &Path) -> Option<String> {
+pub(super) fn principio(ruta: &Path) -> Option<String> {
     use std::io::Read as _;
     let mut bruto = vec![];
     std::fs::File::open(ruta).ok()?.take(64_000).read_to_end(&mut bruto).ok()?;
@@ -267,12 +268,12 @@ pub fn mira(clase: Clase, ias: &[Ia], donde: Donde, sitios: &Sitios) -> Vec<Cosa
         for (cosa, orden) in &mut puestos {
             if let Some(suyo) = hay.iter().find(|una| orden.contains(&crate::piezas::nombre_de(&una.ruta))) {
                 cosa.frase =
-                    format!("{} Puesto en {}.", con_punto(&suyo.frase), sitios.en_corto(&cosa.ruta)).trim().into();
+                    t!("{} Puesto en {}.", con_punto(&suyo.frase), sitios.en_corto(&cosa.ruta)).trim().into();
                 cosa.ruta = suyo.ruta.clone();
             }
         }
         hay.retain(|una| !puestos.iter().any(|(_, orden)| orden.contains(&crate::piezas::nombre_de(&una.ruta))));
-        hay.iter_mut().for_each(|una| una.frase = format!("Sin poner. {}", una.frase).trim().into());
+        hay.iter_mut().for_each(|una| una.frase = t!("Sin poner. {}", una.frase).trim().into());
         hay.splice(0..0, puestos.into_iter().map(|(cosa, _)| cosa));
     }
     hay
@@ -283,21 +284,21 @@ fn con_punto(frase: &str) -> String {
     if acabada { frase.into() } else { format!("{frase}.") }
 }
 
-fn cuando_salta(momento: &str) -> String {
+pub(crate) fn cuando_salta(momento: &str) -> String {
     match momento {
-        "PreToolUse" => "Antes de cada acción",
-        "PostToolUse" => "Después de cada acción",
-        "PostToolUseFailure" => "Cuando algo falla",
-        "UserPromptSubmit" => "Al mandarle algo",
-        "SessionStart" => "Al empezar",
-        "SessionEnd" => "Al cerrar",
-        "Stop" => "Cuando acaba de contestar",
-        "SubagentStart" => "Al empezar un ayudante",
-        "SubagentStop" => "Al acabar un ayudante",
-        "Notification" => "Cuando te avisa",
-        "PreCompact" => "Antes de resumir",
-        "PostCompact" => "Después de resumir",
-        "PermissionRequest" => "Cuando te pide permiso",
+        "PreToolUse" => t!("Antes de cada acción"),
+        "PostToolUse" => t!("Después de cada acción"),
+        "PostToolUseFailure" => t!("Cuando algo falla"),
+        "UserPromptSubmit" => t!("Al mandarle algo"),
+        "SessionStart" => t!("Al empezar"),
+        "SessionEnd" => t!("Al cerrar"),
+        "Stop" => t!("Cuando acaba de contestar"),
+        "SubagentStart" => t!("Al empezar un ayudante"),
+        "SubagentStop" => t!("Al acabar un ayudante"),
+        "Notification" => t!("Cuando te avisa"),
+        "PreCompact" => t!("Antes de resumir"),
+        "PostCompact" => t!("Después de resumir"),
+        "PermissionRequest" => t!("Cuando te pide permiso"),
         otro => otro,
     }
     .into()
@@ -409,35 +410,39 @@ pub fn sitio(clase: Clase, ia: Option<Ia>, donde: Donde, sitios: &Sitios, nombre
 
 pub fn plantilla(clase: Clase, ia: Option<Ia>, nombre: &str) -> String {
     match (clase, ia) {
-        (Clase::Habilidad, _) => format!(
+        (Clase::Habilidad, _) => t!(
             "---\nname: {nombre}\ndescription: Qué hace y cuándo usarla, con las palabras que tú dirías. Con esto decide la IA si le hace falta.\n---\n\n\
              # {nombre}\n\n1. Mira primero:\n2. Haz:\n3. Comprueba:\n\n## Qué no hacer\n\n- \n"
         ),
         (Clase::Orden, Some(Ia::Gemini)) => {
-            "description = \"Qué hace, en una frase\"\n\nprompt = \"\"\"\nHaz esto con {{args}}:\n\n1. \n2. \n\"\"\"\n".into()
+            format!("description = \"{}\"\n\nprompt = \"\"\"\n{}\n\n1. \n2. \n\"\"\"\n", t!("Qué hace, en una frase"), t!("Haz esto con {}:", "{{args}}"))
         }
         (Clase::Orden, _) => {
-            "---\ndescription: Qué hace, en una frase\n---\n\nHaz esto con $ARGUMENTS:\n\n1. \n2. \n".into()
+            t!("---\ndescription: Qué hace, en una frase\n---\n\nHaz esto con $ARGUMENTS:\n\n1. \n2. \n").into()
         }
-        (Clase::Agente, Some(Ia::Codex)) => format!(
+        (Clase::Agente, Some(Ia::Codex)) => t!(
             "name = \"{nombre}\"\ndescription = \"Cuándo hay que pasarle trabajo\"\n\ndeveloper_instructions = \"\"\"\n{}\"\"\"\n",
-            DE_UN_AGENTE
+            di(DE_UN_AGENTE)
         ),
         (Clase::Agente, Some(Ia::OpenCode)) => {
-            format!("---\ndescription: Cuándo hay que pasarle trabajo\nmode: subagent\n---\n\n{DE_UN_AGENTE}")
+            t!("---\ndescription: Cuándo hay que pasarle trabajo\nmode: subagent\n---\n\n{DE_UN_AGENTE}", DE_UN_AGENTE = di(DE_UN_AGENTE))
         }
-        (Clase::Agente, _) => format!("---\nname: {nombre}\ndescription: Cuándo hay que pasarle trabajo\n---\n\n{DE_UN_AGENTE}"),
-        (Clase::Gancho, _) => GANCHO.into(),
-        (Clase::Script, _) => "# Qué hace, en una frase\n\nparam(\n    [string]$Que = \"\"\n)\n\n$ErrorActionPreference = \"Stop\"\n\nWrite-Output \"Hola: $Que\"\n".into(),
+        (Clase::Agente, _) => t!("---\nname: {nombre}\ndescription: Cuándo hay que pasarle trabajo\n---\n\n{DE_UN_AGENTE}", DE_UN_AGENTE = di(DE_UN_AGENTE)),
+        (Clase::Gancho, _) => GANCHO
+            .replace("{QUE}", t!("Qué hace, en una frase"))
+            .replace("{COMO}", t!("Aún no está puesto. Para que Claude lo ejecute después de cambiar un archivo, añade esto en AJUSTES:"))
+            .replace("{LE_LLEGA}", t!("Claude le pasa lo que ha hecho por la entrada, escrito en JSON."))
+            .replace("{ACABA}", t!("Si acaba con 0, sigue; con 2, se para y lee lo que hayas escrito por la salida de errores.")),
+        (Clase::Script, _) => "# {QUE}\n\nparam(\n    [string]$Que = \"\"\n)\n\n$ErrorActionPreference = \"Stop\"\n\nWrite-Output \"Hola: $Que\"\n".replace("{QUE}", t!("Qué hace, en una frase")),
     }
 }
 
 const DE_UN_AGENTE: &str = "Te encargas de:\n\n- \n\nNo cambies ningún archivo si no te lo piden.\nAl acabar, di qué has mirado, qué has encontrado y dónde.\n";
 
 /// Un gancho que se pone solo sería una sorpresa: se crea y se explica cómo ponerlo.
-const GANCHO: &str = r#"# Qué hace, en una frase
+const GANCHO: &str = r#"# {QUE}
 #
-# Aún no está puesto. Para que Claude lo ejecute después de cambiar un archivo, añade esto en AJUSTES:
+# {COMO}
 #
 #   "hooks": {
 #     "PostToolUse": [
@@ -454,8 +459,8 @@ const GANCHO: &str = r#"# Qué hace, en una frase
 #     ]
 #   }
 #
-# Claude le pasa lo que ha hecho por la entrada, escrito en JSON.
-# Si acaba con 0, sigue; con 2, se para y lee lo que hayas escrito por la salida de errores.
+# {LE_LLEGA}
+# {ACABA}
 
 $Llega = [Console]::In.ReadToEnd() | ConvertFrom-Json
 $Archivo = $Llega.tool_input.file_path
@@ -467,9 +472,9 @@ exit 0
 pub fn crea(clase: Clase, ia: Option<Ia>, donde: Donde, sitios: &Sitios, escrito: &str) -> Result<PathBuf, Pega> {
     let nombre = nombre_limpio(escrito);
     if nombre.is_empty() {
-        return Err(Pega::Otra("Falta el nombre.".into()));
+        return Err(Pega::Otra(t!("Falta el nombre.").into()));
     }
-    let ruta = sitio(clase, ia, donde, sitios, &nombre).ok_or_else(|| Pega::Otra("Esa IA no tiene de esas.".into()))?;
+    let ruta = sitio(clase, ia, donde, sitios, &nombre).ok_or_else(|| Pega::Otra(t!("Esa IA no tiene de esas.").into()))?;
     let mut dentro = plantilla(clase, ia, &nombre);
     if clase == Clase::Gancho {
         // La del proyecto se dice con su variable: vale en el ordenador de cualquiera.

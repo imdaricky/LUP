@@ -13,6 +13,7 @@ use crate::flotante::Junto;
 use crate::guardado::{Gusto, HiloGuardado};
 use crate::ias::{Ia, Instaladas};
 use crate::escribir::ajuste;
+use crate::idioma::t;
 use crate::modelos::{Uso, para_pedir};
 use crate::motor::{Capacidades, Orden, Suceso};
 use crate::selector::{AvisoSelector, Cual, Para, Percha, Selector, colgador};
@@ -41,14 +42,14 @@ fn lo_que_quepa(ia: &'static str, modelo: Option<String>) -> Div {
 }
 
 /// Que se ve que cobra, sin gritarlo: no es un fallo ni espera a nadie.
-pub(super) fn por_uso_dicho(cx: &App) -> Div {
+fn lo_que_cobra_dicho(cobra: &'static str, cx: &App) -> Div {
     let t = cx.t();
     div()
         .flex_none()
         .text_xs()
         .line_height(rems(1.05))
         .text_color(t.lana_media())
-        .child("Por uso")
+        .child(cobra)
 }
 
 impl Conversacion {
@@ -76,6 +77,10 @@ impl Conversacion {
 
     /// «Pregunta antes», si es de las que se dejan decir cuánto pueden hacer solas.
     pub(super) fn cuanta_mano(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        // En un chat que solo explica no hay nada que elegir, pero se dice.
+        if self.solo_explica() {
+            return Some(div().flex_none().child(self.dice_que_solo_explica(cx)));
+        }
         (!modos(self.hilo.ia).is_empty()).then(|| {
             let percha = self.percha(Cual::Modo, cx);
             let boton = boton_de_modo(&self.hilo.modo, percha.is_some(), cx)
@@ -91,12 +96,12 @@ impl Conversacion {
         // En una columna estrecha no cabe, y ya lo dice al acercarse.
         let cabe = self.hueco.is_none_or(|hueco| hueco.size.width > px(560.));
         let nivel = uso.nivel(&sabe).filter(|_| cabe && modelo.is_some());
-        let por_uso = self.por_uso(cx);
+        let (por_uso, cobra) = (self.por_uso(cx), self.lo_que_cobra(cx));
         let explica = match (uso.dicho(&sabe), &por_uso) {
             (Some(dicho), Some(cobra)) => format!("{dicho}. {cobra}"),
-            (Some(dicho), None) => format!("{dicho}. Aquí se cambia, y también la IA"),
+            (Some(dicho), None) => t!("{dicho}. Aquí se cambia, y también la IA"),
             (None, Some(cobra)) => cobra.clone(),
-            (None, None) => "Cambiar el modelo o la IA".into(),
+            (None, None) => t!("Cambiar el modelo o la IA").into(),
         };
         let cual = Cual::Modelo(self.hilo.ia);
         // De él cuelgan los modelos y, con «/ia», las demás.
@@ -106,12 +111,12 @@ impl Conversacion {
             .min_w_0()
             .accessibility_label({
                 let dicho = modelo.as_ref().map_or(ia.into(), |modelo| format!("{ia}, {modelo}"));
-                if por_uso.is_some() { format!("{dicho}, por uso") } else { dicho }
+                cobra.map_or(dicho.clone(), |cobra| format!("{dicho}, {}", cobra.to_lowercase()))
             })
             .child(lo_que_quepa(ia, modelo))
             .children(nivel.map(|nivel| div().flex_none().text_color(cx.t().lana_tenue()).child(nivel)))
             // También en una columna estrecha: es dinero.
-            .children(por_uso.map(|_| por_uso_dicho(cx)))
+            .children(cobra.map(|cobra| lo_que_cobra_dicho(cobra, cx)))
             .child(Icon::new(IconName::ChevronDown).size(px(13.)).text_color(cx.t().lana_tenue()))
             .aria_expanded(percha.is_some())
             .when(percha.is_none(), |boton| boton.tooltip(explica))
@@ -173,12 +178,20 @@ impl Conversacion {
             // Sigue abierta: los modelos entre los que se elige son otros.
             AvisoSelector::Paga(gusto) if gusto.clave_de == self.hilo.clave_de => return,
             AvisoSelector::Paga(gusto) => return self.pon_modelo(gusto, cx),
+            AvisoSelector::Otro(gusto) if gusto.ia == self.hilo.ia => self.pon_modelo(gusto, cx),
+            // El que solo explica es siempre Claude.
+            AvisoSelector::Otro(_) if self.solo_explica() => {}
+            AvisoSelector::Otro(gusto) => {
+                let recado = self.lo_que_hay_escrito(cx);
+                cx.emit(AvisoHilo::AlLado(gusto.clone(), recado));
+            }
             AvisoSelector::Claves => cx.emit(AvisoHilo::Claves),
             AvisoSelector::Modo(modo) => self.pon_modo(modo, cx),
             AvisoSelector::SigueCon(ia) => self.sigue_con(*ia, cx),
             AvisoSelector::Conecta(ia, paso) => cx.emit(AvisoHilo::Conecta(*ia, *paso)),
             // Lo demás solo se ofrece al empezar.
             AvisoSelector::Marca(_)
+            | AvisoSelector::Compara(_)
             | AvisoSelector::Carpeta(_)
             | AvisoSelector::OtraCarpeta
             | AvisoSelector::Cierra => {}
@@ -188,8 +201,14 @@ impl Conversacion {
 
     /// En otro hilo, al lado, con lo que haya escrito.
     pub(super) fn sigue_con(&self, ia: Ia, cx: &mut Context<Self>) {
-        let texto = self.entrada.read(cx).value().to_string();
-        cx.emit(AvisoHilo::SigueCon(ia, Recado { texto, adjuntos: self.adjuntos.clone() }));
+        if self.solo_explica() {
+            return;
+        }
+        cx.emit(AvisoHilo::SigueCon(ia, self.lo_que_hay_escrito(cx)));
+    }
+
+    fn lo_que_hay_escrito(&self, cx: &App) -> Recado {
+        Recado { texto: self.entrada.read(cx).value().to_string(), adjuntos: self.adjuntos.clone() }
     }
 
     /// Vale desde el próximo mensaje.
@@ -197,21 +216,24 @@ impl Conversacion {
         if gusto.clave_de != self.hilo.clave_de {
             return self.paga_con(gusto, cx);
         }
-        // De un proveedor puesto después de abrirla no sabe nada: al mandar se abre con él.
-        if !self.trabaja() {
-            self.suelta_si_paga_de_otra_manera(cx);
-        }
         if self.modelo_en_uso.is_some() {
             self.antes = lo_elegido(&self.hilo);
         }
         (self.hilo.modelo, self.hilo.esfuerzo) = (gusto.modelo.clone(), gusto.esfuerzo.clone());
+        // OpenCode solo tiene la clave del proveedor que llevaba: con uno de otro, al mandar se abre otra vez.
+        let hay_que_abrirla = self.paga_de_otra_manera(cx);
+        if !self.trabaja() {
+            self.suelta_si_paga_de_otra_manera(cx);
+        }
         let (modelo, esfuerzo) = para_pedir(gusto, &self.sabe(cx));
         // Si no se sabe cuál es, sigue con el que lleva hasta que se vuelva a abrir.
         if self.motor.is_none() || modelo.is_some() {
             (self.modelo_en_uso, self.esfuerzo_en_uso) = (None, None);
         }
-        self.manda_al_motor(modelo.map(Orden::Modelo), cx);
-        self.manda_al_motor(esfuerzo.map(Orden::Esfuerzo), cx);
+        self.cambia_de_sitio(cx);
+        // A la que sigue abierta, acabando lo suyo, no se le pide: de ese proveedor no sabe nada y diría que no.
+        self.manda_al_motor(modelo.filter(|_| !hay_que_abrirla).map(Orden::Modelo), cx);
+        self.manda_al_motor(esfuerzo.filter(|_| !hay_que_abrirla).map(Orden::Esfuerzo), cx);
     }
 
     fn pon_esfuerzo(&mut self, gusto: &Gusto, cx: &mut Context<Self>) {

@@ -10,6 +10,7 @@ use gpui_kit::*;
 use super::comentarios::{Comentario, Revision, para_la_ia};
 use super::tocar::Dicho;
 use super::{AvisoCambios, Cambios, Hoja, Mira, Turnos};
+use crate::idioma::t;
 use crate::piezas::nota;
 use crate::tema::ConTintes as _;
 
@@ -104,8 +105,8 @@ impl Cambios {
     pub fn se_han_mandado(&mut self, numeros: &[u64], cx: &mut Context<Self>) {
         self.dicho = Some(match Revision::se_han_mandado(numeros, cx) {
             Ok(()) => Dicho::bien(match numeros.len() {
-                1 => "Comentario mandado.".into(),
-                varios => format!("{varios} comentarios mandados."),
+                1 => t!("Comentario mandado.").into(),
+                varios => t!("{varios} comentarios mandados."),
             }),
             Err(error) => Dicho::mal(error),
         });
@@ -137,8 +138,8 @@ impl Cambios {
     ) -> (String, AnyElement, Option<AnyElement>) {
         let t = cx.t();
         let titulo = match manda.numeros.len() {
-            1 => "Mandar tu comentario".to_string(),
-            varios => format!("Mandar tus {varios} comentarios"),
+            1 => t!("Mandar tu comentario").to_string(),
+            varios => t!("Mandar tus {varios} comentarios"),
         };
         let uno = |id: usize, hilo: Option<u64>, nombre: String, detalle: String| {
             let aqui = manda.hilo == hilo;
@@ -147,7 +148,7 @@ impl Cambios {
                 .small()
                 .w_full()
                 .selected(aqui)
-                .accessibility_label(format!("Mandarlos a {nombre}, {detalle}"))
+                .accessibility_label(t!("Mandarlos a {nombre}, {detalle}"))
                 .child(
                     div()
                         .h_flex()
@@ -165,14 +166,14 @@ impl Cambios {
                 }))
         };
         let chats = self.chats.iter().enumerate().map(|(ix, chat)| {
-            let trabaja = if chat.trabaja { ", trabajando: lo leerá en cuanto pueda" } else { "" };
+            let trabaja = if chat.trabaja { t!(", trabajando: lo leerá en cuanto pueda") } else { "" };
             uno(ix + 1, Some(chat.hilo), chat.titulo.clone(), format!("{}{trabaja}", chat.ia.nombre()))
         });
         let chats: Vec<_> = chats.collect();
         let cambiados = match manda.cambiados {
             0 => None,
-            1 => Some("En uno de los sitios ha cambiado algo desde que lo comentaste, y así se le dice."),
-            _ => Some("En varios de los sitios ha cambiado algo desde que los comentaste, y así se le dice."),
+            1 => Some(t!("En uno de los sitios ha cambiado algo desde que lo comentaste, y así se le dice.")),
+            _ => Some(t!("En varios de los sitios ha cambiado algo desde que los comentaste, y así se le dice.")),
         };
         let dentro = div()
             .v_flex()
@@ -185,13 +186,13 @@ impl Cambios {
                     .max_h(px(190.))
                     .overflow_y_scroll()
                     .children(chats)
-                    .child(uno(0, None, "Un chat nuevo".into(), self.nuevo.nombre().into())),
+                    .child(uno(0, None, t!("Un chat nuevo").into(), self.nuevo.nombre().into())),
             )
             .child(
                 div()
                     .v_flex()
                     .gap_1()
-                    .child(nota("Esto es lo que va a leer. Puedes cambiarlo.", cx))
+                    .child(nota(t!("Esto es lo que va a leer. Puedes cambiarlo."), cx))
                     .child(
                         div()
                             .rounded(crate::tema::esquina(9.))
@@ -213,14 +214,14 @@ impl Cambios {
                 Button::new("no-los-mandes")
                     .ghost()
                     .small()
-                    .label("Seguir comentando")
+                    .label(t!("Seguir comentando"))
                     .on_click(cx.listener(|este, _, window, cx| este.cierra_la_hoja(window, cx))),
             )
             .child(
                 Button::new("mandalos")
                     .primary()
                     .small()
-                    .label("Mandar")
+                    .label(t!("Mandar"))
                     .tooltip("Ctrl+Intro")
                     .disabled(vacio || manda.ya)
                     .on_click(cx.listener(|este, _, window, cx| este.manda(window, cx))),

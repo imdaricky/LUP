@@ -4,6 +4,8 @@
 //! Son archivos de una línea de JSON por mensaje y pueden pesar más de un giga, así que nunca se
 //! leen enteros: solo el final.
 
+mod imagenes;
+
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -11,9 +13,16 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
+use crate::idioma::t;
+use crate::largos::marcas::sin_ellas;
 use crate::sistema;
+use crate::solo::se_ve::como_se_veia;
 use crate::motor::claude::{como_se_escribe, ocupa, texto_de_resultado};
-use crate::motor::{Suceso, VACIA, herramienta::recorta, texto};
+use crate::motor::{
+    ACABA_DE_FONDO, HA_FALLADO_DE_FONDO, SE_HA_PARADO_DE_FONDO, Suceso, VACIA, dice_de_fondo, herramienta::recorta, texto,
+};
+
+pub use imagenes::imagen_de;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Vieja {
@@ -27,6 +36,8 @@ pub struct Vieja {
 pub enum Pasado {
     Persona { texto: String, imagenes: usize },
     Suceso(Suceso),
+    /// Lo que viene detrás es de esa hora, en segundos desde 1970.
+    Hora(u64),
 }
 
 /// Un trozo de una conversación: lo que se habló, y en qué byte de su archivo empieza.
@@ -52,7 +63,7 @@ const DESDE_UNO: u64 = 3 * 1024 * 1024;
 
 /// La carpeta donde Claude Code guarda las conversaciones de un proyecto.
 pub fn carpeta(proyecto: &Path) -> Option<PathBuf> {
-    let directa = donde_iria(proyecto)?;
+    let directa = carpeta_para(proyecto)?;
     if directa.is_dir() {
         return Some(directa);
     }
@@ -65,7 +76,12 @@ pub fn carpeta(proyecto: &Path) -> Option<PathBuf> {
         .map(|e| e.path())
 }
 
-fn donde_iria(proyecto: &Path) -> Option<PathBuf> {
+/// Donde tendría que estar el archivo de esa conversación, aunque ni él ni su carpeta estén ya.
+pub fn donde_iria(proyecto: &Path, id: &str) -> Option<PathBuf> {
+    Some(carpeta(proyecto).or_else(|| carpeta_para(proyecto))?.join(format!("{id}.jsonl")))
+}
+
+fn carpeta_para(proyecto: &Path) -> Option<PathBuf> {
     let nombre: String = proyecto
         .to_string_lossy()
         .chars()
@@ -81,7 +97,7 @@ pub fn copias_de(id: &str) -> Option<PathBuf> {
 
 /// Un hilo que pasa a trabajar en otra carpeta se lleva su conversación: Claude las busca según la carpeta.
 pub fn muda(id: &str, de: &Path, a: &Path) -> io::Result<()> {
-    let (Some(de), Some(a)) = (carpeta(de), carpeta(a).or_else(|| donde_iria(a))) else { return Ok(()) };
+    let (Some(de), Some(a)) = (carpeta(de), carpeta(a).or_else(|| carpeta_para(a))) else { return Ok(()) };
     let suya = format!("{id}.jsonl");
     pon_al_dia(&de.join(&suya), &a.join(&suya))
 }
@@ -245,9 +261,9 @@ fn quien_la_tiene(ficha: &str, id: &str) -> Option<(u32, Option<u64>, &'static s
         return None;
     }
     let programa = match texto(&ficha, "entrypoint") {
-        "claude-vscode" => "VS Code",
-        "cli" => "un terminal",
-        _ => "otro programa",
+        "claude-vscode" => t!("VS Code"),
+        "cli" => t!("un terminal"),
+        _ => t!("otro programa"),
     };
     Some((ficha["pid"].as_u64()?.try_into().ok()?, texto(&ficha, "procStart").parse().ok(), programa))
 }
@@ -340,8 +356,9 @@ pub fn dichos(fila: &Value) -> Vec<Dicho> {
     }
     let bloques = mensaje["content"].as_array().into_iter().flatten();
     bloques
-        .filter(|bloque| texto(bloque, "type") == "text" && !texto(bloque, "text").trim().is_empty())
-        .map(|bloque| Dicho { es_tuyo: false, texto: texto(bloque, "text").to_string() })
+        .filter(|bloque| texto(bloque, "type") == "text")
+        .map(|bloque| Dicho { es_tuyo: false, texto: sin_ellas(texto(bloque, "text")).into_owned() })
+        .filter(|dicho| !dicho.texto.trim().is_empty())
         .collect()
 }
 
@@ -367,64 +384,107 @@ fn lee(texto_: &str) -> Vec<Pasado> {
 fn lee_filas(filas: impl Iterator<Item = Value>) -> Vec<Pasado> {
     let mut pasado = Vec::new();
     for fila in filas {
-        if fila["isCompactSummary"] == true {
-            let (resumen, _) = dicho_por_la_persona(&fila["message"]["content"]);
-            pasado.push(Pasado::Suceso(Suceso::Resumido(resumen)));
-        }
-        if !es_de_la_charla(&fila) {
-            continue;
-        }
-        let contenido = &fila["message"]["content"];
-        match texto(&fila, "type") {
-            "user" | "attachment" => {
-                let Some(contenido) = escrito_en(&fila) else { continue };
-                for bloque in contenido.as_array().into_iter().flatten() {
-                    if texto(bloque, "type") == "tool_result" {
-                        pasado.push(Pasado::Suceso(Suceso::Resultado {
-                            id: texto(bloque, "tool_use_id").into(),
-                            texto: texto_de_resultado(&bloque["content"]),
-                            error: bloque["is_error"] == true,
-                        }));
-                    }
-                }
-                let (dicho, imagenes) = dicho_por_la_persona(contenido);
-                match dicho.as_str() {
-                    // El archivo de una que se ha vaciado empieza así, y ahí no hay nada de lo de antes.
-                    VACIA => pasado.push(Pasado::Suceso(Suceso::DeNuevo)),
-                    // Que ha resumido ya lo dice ella aparte.
-                    "/compact" => {}
-                    "" if imagenes == 0 => {}
-                    _ => {
-                        pasado.push(Pasado::Persona { texto: dicho, imagenes });
-                        // De lo que se escribe con ella trabajando no se guarda cómo estaba todo.
-                        let numero = fila["uuid"].as_str().filter(|_| texto(&fila, "type") == "user");
-                        pasado.extend(numero.map(|suyo| Pasado::Suceso(Suceso::Numero(suyo.into()))));
-                    }
-                }
-            }
-            "assistant" => {
-                for bloque in contenido.as_array().into_iter().flatten() {
-                    match texto(bloque, "type") {
-                        "text" => {
-                            pasado.push(Pasado::Suceso(Suceso::Texto(texto(bloque, "text").into())));
-                            pasado.push(Pasado::Suceso(Suceso::FinTexto));
-                        }
-                        "tool_use" => pasado.push(Pasado::Suceso(Suceso::Herramienta {
-                            id: texto(bloque, "id").into(),
-                            nombre: texto(bloque, "name").into(),
-                            entrada: bloque["input"].clone(),
-                        })),
-                        _ => {}
-                    }
-                }
-            }
-            "system" if texto(&fila, "subtype") == "compact_boundary" => {
-                pasado.push(Pasado::Suceso(Suceso::Resumido(String::new())));
-            }
-            _ => {}
+        let antes = pasado.len();
+        lee_una(&fila, &mut pasado);
+        if let Some(hora) = segundos(texto(&fila, "timestamp")).filter(|_| pasado.len() > antes) {
+            pasado.insert(antes, Pasado::Hora(hora));
         }
     }
     pasado
+}
+
+fn lee_una(fila: &Value, pasado: &mut Vec<Pasado>) {
+    if fila["isCompactSummary"] == true {
+        let (resumen, _) = dicho_por_la_persona(&fila["message"]["content"]);
+        pasado.push(Pasado::Suceso(Suceso::Resumido(resumen)));
+    }
+    if let Some(aviso) = lo_de_fondo(fila) {
+        return pasado.extend(aviso.map(|aviso| Pasado::Suceso(Suceso::Aviso(aviso))));
+    }
+    if !es_de_la_charla(fila) {
+        return;
+    }
+    let contenido = &fila["message"]["content"];
+    match texto(fila, "type") {
+        "user" | "attachment" => {
+            let Some(contenido) = escrito_en(fila) else { return };
+            for bloque in contenido.as_array().into_iter().flatten() {
+                if texto(bloque, "type") == "tool_result" {
+                    pasado.push(Pasado::Suceso(Suceso::Resultado {
+                        id: texto(bloque, "tool_use_id").into(),
+                        texto: texto_de_resultado(&bloque["content"]),
+                        error: bloque["is_error"] == true,
+                    }));
+                }
+            }
+            let (dicho, imagenes) = dicho_por_la_persona(contenido);
+            match dicho.as_str() {
+                // El archivo de una que se ha vaciado empieza así, y ahí no hay nada de lo de antes.
+                VACIA => pasado.push(Pasado::Suceso(Suceso::DeNuevo)),
+                // Que ha resumido ya lo dice ella aparte.
+                "/compact" => {}
+                "" if imagenes == 0 => {}
+                _ => {
+                    pasado.push(Pasado::Persona { texto: dicho, imagenes });
+                    // De lo que se escribe con ella trabajando no se guarda cómo estaba todo.
+                    let numero = fila["uuid"].as_str().filter(|_| texto(fila, "type") == "user");
+                    pasado.extend(numero.map(|suyo| Pasado::Suceso(Suceso::Numero(suyo.into()))));
+                }
+            }
+        }
+        "assistant" => {
+            for bloque in contenido.as_array().into_iter().flatten() {
+                match texto(bloque, "type") {
+                    "text" => {
+                        pasado.push(Pasado::Suceso(Suceso::Texto(texto(bloque, "text").into())));
+                        pasado.push(Pasado::Suceso(Suceso::FinTexto));
+                    }
+                    "tool_use" => pasado.push(Pasado::Suceso(Suceso::Herramienta {
+                        id: texto(bloque, "id").into(),
+                        nombre: texto(bloque, "name").into(),
+                        entrada: bloque["input"].clone(),
+                    })),
+                    _ => {}
+                }
+            }
+        }
+        "system" if texto(fila, "subtype") == "compact_boundary" => {
+            pasado.push(Pasado::Suceso(Suceso::Resumido(String::new())));
+        }
+        _ => {}
+    }
+}
+
+/// Lo que se le dice a la IA cuando acaba algo que dejó de fondo no lo ha escrito nadie: se cuenta como cuando pasa. De
+/// un agente que acaba bien no se dice nada, que ya lo cuenta ella.
+fn lo_de_fondo(fila: &Value) -> Option<Option<String>> {
+    const NOTA: &str = "<task-notification>";
+    if fila["isSidechain"] == true {
+        return None;
+    }
+    let adjunto = &fila["attachment"];
+    let escrito = if texto(fila, "type") == "attachment" { &adjunto["prompt"] } else { &fila["message"]["content"] };
+    let dicho = match escrito {
+        Value::Array(trozos) => trozos.iter().map(|trozo| texto(trozo, "text")).find(|dicho| !dicho.is_empty())?,
+        otro => otro.as_str()?,
+    };
+    let dicho = dicho.trim_start().strip_prefix(NOTA)?;
+    let entre = |nombre: &str| {
+        let (_, detras) = dicho.split_once(&format!("<{nombre}>"))?;
+        Some(detras.split_once(&format!("</{nombre}>"))?.0.trim())
+    };
+    let cuenta = entre("summary").unwrap_or_default();
+    let es_agente = cuenta.starts_with("Agent ");
+    let como = match entre("status") {
+        Some("failed") => HA_FALLADO_DE_FONDO,
+        _ if es_agente => return Some(None),
+        Some("completed") => ACABA_DE_FONDO,
+        Some(_) => SE_HA_PARADO_DE_FONDO,
+        None => return Some(None),
+    };
+    // «Background command "Compilar" completed (exit code 0)»: lo suyo va entre comillas.
+    let frase = cuenta.split_once('"').and_then(|(_, detras)| Some(detras.rsplit_once('"')?.0)).unwrap_or_default();
+    Some(Some(dice_de_fondo(como, frase)))
 }
 
 /// Lo que escribió la persona, sin las notas que el programa mete en medio.
@@ -460,6 +520,9 @@ const NOTAS: [&str; 9] = [
 ];
 
 fn sin_notas(texto: &str) -> String {
+    if let Some(de_lup) = como_se_veia(texto) {
+        return de_lup;
+    }
     let mut limpio = texto.to_string();
     for nota in NOTAS {
         let (abre, cierra) = (format!("<{nota}>"), format!("</{nota}>"));
@@ -496,6 +559,26 @@ esto no es json"#;
         assert_eq!(p[1], Pasado::Suceso(Suceso::Texto("Voy.".into())));
         assert!(matches!(&p[4], Pasado::Suceso(Suceso::Resultado { texto, error: false, .. }) if texto == "uno"));
         assert_eq!(p[5], Pasado::Persona { texto: "mira esto".into(), imagenes: 1 });
+    }
+
+    #[test]
+    fn lo_que_acaba_de_fondo_se_cuenta_igual_que_cuando_paso() {
+        let nota = |como: &str, cuenta: &str| {
+            let dicho = format!("<task-notification>\n<task-id>b1</task-id>\n<status>{como}</status>\n<summary>{cuenta}</summary>\n</task-notification>");
+            json!({"type":"user","message":{"role":"user","content":dicho}}).to_string()
+        };
+        let aviso = |como: &str| vec![Pasado::Suceso(Suceso::Aviso(dice_de_fondo(como, "Compilar")))];
+        let orden = "Background command \"Compilar\" completed (exit code 0)";
+        assert_eq!(lee(&nota("completed", orden)), aviso(ACABA_DE_FONDO));
+        assert_eq!(lee(&nota("failed", orden)), aviso(HA_FALLADO_DE_FONDO));
+        assert_eq!(lee(&nota("killed", orden)), aviso(SE_HA_PARADO_DE_FONDO));
+        // De un agente que acaba bien no se dice nada, y lo que ella escribe después sí se lee.
+        let sigue = json!({"type":"assistant","message":{"content":[{"type":"text","text":"Ya está compilado."}]}});
+        let todo = format!("{}\n{sigue}", nota("completed", "Agent \"Contar\" completed"));
+        assert_eq!(lee(&todo), [Pasado::Suceso(Suceso::Texto("Ya está compilado.".into())), Pasado::Suceso(Suceso::FinTexto)]);
+        // Escrito dentro de otra cosa, es de la persona.
+        let suyo = json!({"type":"user","message":{"role":"user","content":"¿Qué es <task-notification>?"}}).to_string();
+        assert!(matches!(&lee(&suyo)[..], [Pasado::Persona { .. }, ..]));
     }
 
     #[test]

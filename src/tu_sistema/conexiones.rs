@@ -12,6 +12,7 @@ use super::toml::{self, No, Toml};
 use super::variables::parece_clave;
 use super::{Donde, Sitios};
 use crate::ias::Ia;
+use crate::idioma::t;
 
 /// Con qué forma está escrita la lista en ese archivo.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -163,7 +164,7 @@ fn que_es(orden: Option<String>, argumentos: &[String], direccion: Option<&str>)
     match (orden, direccion) {
         (Some(orden), _) => programa_de(&orden, &argumentos.iter().map(String::as_str).collect::<Vec<_>>()),
         (None, Some(direccion)) => sitio_de(direccion),
-        (None, None) => "Sin orden ni dirección".into(),
+        (None, None) => t!("Sin orden ni dirección").into(),
     }
 }
 
@@ -298,7 +299,7 @@ pub fn entiende(escrito: &str) -> Result<Llega, Option<&'static str>> {
     }
     if escrito.starts_with("http://") || escrito.starts_with("https://") {
         return match escrito.contains(char::is_whitespace) || sitio_de(escrito).is_empty() {
-            true => Err(Some("Esa dirección no está entera.")),
+            true => Err(Some(t!("Esa dirección no está entera."))),
             false => Ok(Llega::Direccion(escrito.into())),
         };
     }
@@ -314,7 +315,7 @@ pub fn entiende(escrito: &str) -> Result<Llega, Option<&'static str>> {
     }
     match quedan.next() {
         Some(programa) => Ok(Llega::Orden { claves, programa, argumentos: quedan.collect() }),
-        None => Err(Some("Falta el programa, detrás de la clave.")),
+        None => Err(Some(t!("Falta el programa, detrás de la clave."))),
     }
 }
 
@@ -340,7 +341,7 @@ impl Llega {
 
 pub fn pega_del_nombre(nombre: &str) -> Option<&'static str> {
     let vale = |letra: char| letra.is_ascii_alphanumeric() || "-_".contains(letra);
-    (!nombre.chars().all(vale)).then_some("Solo letras sin tilde, números, «-» y «_».")
+    (!nombre.chars().all(vale)).then_some(t!("Solo letras sin tilde, números, «-» y «_»."))
 }
 
 /// Dónde se guardaría, para decirlo antes de hacerlo.
@@ -354,11 +355,11 @@ pub struct Destino {
 fn fuente_para(ia: Ia, donde: Donde, sitios: &Sitios, llega: &Llega) -> Result<Fuente, Pega> {
     let todas = fuentes(ia, donde, sitios);
     if donde == Donde::ParaTodo || !llega.lleva_clave() {
-        return todas.into_iter().next().ok_or_else(|| Pega::Otra("Esa IA no tiene conexiones.".into()));
+        return todas.into_iter().next().ok_or_else(|| Pega::Otra(t!("Esa IA no tiene conexiones.").into()));
     }
     // Una clave no se deja en un archivo que se va con el proyecto.
     todas.into_iter().find(|fuente| fuente.privada).ok_or_else(|| {
-        Pega::Otra(format!(
+        Pega::Otra(t!(
             "Lleva una clave, y el archivo de {} se comparte con el proyecto. Añádela «Para todo», que se queda en tu ordenador.",
             ia.nombre()
         ))
@@ -435,18 +436,18 @@ fn no_se_sabe(ruta: &Path, no: No) -> Pega {
     match no {
         No::Roto(roto) => Pega::roto(ruta, roto.0),
         No::DeOtraManera => {
-            Pega::Otra("Está escrita de una manera que no sé cambiar sin riesgo. Ábrela y cámbiala ahí.".into())
+            Pega::Otra(t!("Está escrita de una manera que no sé cambiar sin riesgo. Ábrela y cámbiala ahí.").into())
         }
     }
 }
 
 /// La escribe donde toca a esa IA. Si ya hay una con ese nombre, no la pisa.
 pub fn anade(ia: Ia, donde: Donde, sitios: &Sitios, nombre: &str, llega: &Llega) -> Result<Destino, Pega> {
-    if let Some(pega) = pega_del_nombre(nombre).or(nombre.is_empty().then_some("Falta el nombre.")) {
+    if let Some(pega) = pega_del_nombre(nombre).or(nombre.is_empty().then_some(t!("Falta el nombre."))) {
         return Err(Pega::Otra(pega.into()));
     }
     let fuente = fuente_para(ia, donde, sitios, llega)?;
-    let ya_hay = || Pega::Otra(format!("{} ya tiene una conexión que se llama «{nombre}».", ia.nombre()));
+    let ya_hay = || Pega::Otra(t!("{} ya tiene una conexión que se llama «{nombre}».", ia.nombre()));
     escribe::cambia(&fuente.ruta, |texto| match &fuente.forma {
         Forma::Json(camino) => {
             let suyo: Vec<&str> = camino.iter().map(String::as_str).chain([nombre]).collect();

@@ -79,6 +79,10 @@ pub fn claude_con(suya: &Suya, clave: Option<Clave>, modelo: Option<&str>) -> En
         return este;
     }
     este.pon.push(("ANTHROPIC_BASE_URL".into(), suya.direccion.into()));
+    // Delante de sus instrucciones Claude Code pone una marca que cambia de una conversación a otra y, en las versiones de
+    // antes, con cada mensaje. Anthropic la quita al recibirla; para los demás es texto, y lo que va detrás deja de ser
+    // igual que la vez anterior: lo cobrarían entero siempre.
+    este.pon.push(("CLAUDE_CODE_ATTRIBUTION_HEADER".into(), "0".into()));
     // Vacía a propósito: es lo que piden ellos para que no use la de Anthropic.
     este.pon.push((LAS_DE_CLAUDE[0].into(), String::new()));
     // Uno en este ordenador no mira la clave, pero Claude Code no llama a nadie sin una.
@@ -119,35 +123,34 @@ fn variable_de_uno_a_mano(id: &str) -> String {
     format!("LUP_CLAVE_{}", id.chars().map(letra).collect::<String>())
 }
 
-/// OpenCode con todos los que haya puestos: el modelo de cualquiera se puede elegir a mitad de un hilo. A los de su
-/// catálogo los conecta con encontrar su variable; los demás hay que contárselos. `ya_tiene` es lo que la persona le
+/// OpenCode con el proveedor del modelo que lleva, si es de los puestos en Lup: las claves de los demás no le llegan. A los
+/// de su catálogo los conecta con encontrar su variable; los otros hay que contárselos. `ya_tiene` es lo que la persona le
 /// diga por la misma puerta, para no pisárselo. De fábrica toca lo que quiera fuera del proyecto: con `pregunta_fuera`,
 /// pide permiso.
-pub fn opencode_con(puestos: Vec<(&Puesto, Option<Clave>)>, ya_tiene: Option<String>, pregunta_fuera: bool) -> Entorno {
+pub fn opencode_con(suyo: Option<(&Puesto, Option<Clave>)>, ya_tiene: Option<String>, pregunta_fuera: bool) -> Entorno {
     let mut este = Entorno::default();
     let mut suyos = Map::new();
-    for (puesto, clave) in puestos {
+    if let Some((puesto, clave)) = suyo {
         let proveedor = &puesto.proveedor;
         if let (Some(variable), false) = (proveedor.variable(), proveedor.es_a_mano()) {
             este.claves.extend(clave.map(|clave| (variable.into(), clave)));
-            continue;
+        } else if let Some(direccion) = proveedor.direccion() {
+            let escritos = proveedor.modelos.iter().map(|id| (id.clone(), id.clone()));
+            let traidos = puesto.modelos.iter().map(|uno: &Suyo| (uno.id.clone(), uno.nombre.clone()));
+            let modelos: Map<String, Value> = traidos.chain(escritos).map(|(id, nombre)| (id, json!({"name": nombre}))).collect();
+            let mut uno = json!({
+                "npm": "@ai-sdk/openai-compatible",
+                "name": proveedor.nombre,
+                "options": {"baseURL": direccion.entera()},
+                "models": modelos,
+            });
+            if let Some(clave) = clave {
+                let variable = variable_de_uno_a_mano(&proveedor.id);
+                uno["env"] = json!([variable]);
+                este.claves.push((variable, clave));
+            }
+            suyos.insert(proveedor.id.clone(), uno);
         }
-        let Some(direccion) = proveedor.direccion() else { continue };
-        let escritos = proveedor.modelos.iter().map(|id| (id.clone(), id.clone()));
-        let traidos = puesto.modelos.iter().map(|uno: &Suyo| (uno.id.clone(), uno.nombre.clone()));
-        let modelos: Map<String, Value> = traidos.chain(escritos).map(|(id, nombre)| (id, json!({"name": nombre}))).collect();
-        let mut uno = json!({
-            "npm": "@ai-sdk/openai-compatible",
-            "name": proveedor.nombre,
-            "options": {"baseURL": direccion.entera()},
-            "models": modelos,
-        });
-        if let Some(clave) = clave {
-            let variable = variable_de_uno_a_mano(&proveedor.id);
-            uno["env"] = json!([variable]);
-            este.claves.push((variable, clave));
-        }
-        suyos.insert(proveedor.id.clone(), uno);
     }
     if (pregunta_fuera || !suyos.is_empty())
         && let Some(entero) = junta(ya_tiene, suyos, pregunta_fuera)
@@ -232,6 +235,19 @@ mod pruebas {
         assert_eq!(pone(&este, "ANTHROPIC_API_KEY"), Some("inventada-0000"));
         assert_eq!((pone(&este, "ANTHROPIC_BASE_URL"), pone(&este, "ANTHROPIC_AUTH_TOKEN")), (None, None));
         assert!(este.quita.contains(&"ANTHROPIC_BASE_URL"));
+        // Allí la marca no estorba, y es la suya.
+        assert_eq!(pone(&este, "CLAUDE_CODE_ATTRIBUTION_HEADER"), None);
+    }
+
+    #[test]
+    fn con_otra_direccion_lo_primero_que_se_manda_es_siempre_igual() {
+        for id in ["deepseek", "openrouter", "ollama"] {
+            let suya = conocido(id).unwrap().claude.unwrap();
+            let (una, otra) = (claude_con(&suya, clave(), Some("pan")), claude_con(&suya, clave(), Some("pan")));
+            assert_eq!(pone(&una, "CLAUDE_CODE_ATTRIBUTION_HEADER"), Some("0"), "{id}");
+            // Ni la hora ni un número al azar: abrirlo dos veces es ponerle lo mismo.
+            assert_eq!(una, otra, "{id}");
+        }
     }
 
     #[test]
@@ -247,10 +263,10 @@ mod pruebas {
     }
 
     #[test]
-    fn a_opencode_le_llegan_todos_y_los_de_a_mano_explicados() {
+    fn a_opencode_le_llega_el_suyo_y_si_es_de_a_mano_explicado() {
         let a_mano = Proveedor::a_mano("Mi casa", &Direccion::de("http://127.0.0.1:9000/v1").unwrap(), vec!["pan".into()]);
         let ollama = Puesto { proveedor: conocido("ollama").unwrap().into(), tapada: None, modelos: Arc::new(vec![Suyo::llamado("gemma")]) };
-        let dice = opencode_con(vec![(&ollama, None)], None, false);
+        let dice = opencode_con(Some((&ollama, None)), None, false);
         let dice: Value = serde_json::from_str(pone(&dice, "OPENCODE_CONFIG_CONTENT").unwrap()).unwrap();
         // Lo de casa no lleva variable, y su catálogo no lo conoce.
         assert_eq!(dice["provider"]["ollama"]["options"]["baseURL"], "http://127.0.0.1:11434/v1");
@@ -259,8 +275,8 @@ mod pruebas {
         let puesto = |proveedor| Puesto { proveedor, tapada: None, modelos: Arc::new(vec![Suyo::llamado("hogaza")]) };
         let (uno, otro) = (puesto(conocido("groq").unwrap().into()), puesto(a_mano));
         let ya_tenia = Some(r#"{"model":"groq/x","provider":{"suyo":{}}}"#.to_string());
-        let este = opencode_con(vec![(&uno, clave()), (&otro, clave())], ya_tenia, false);
-        assert_eq!((pone(&este, "GROQ_API_KEY"), pone(&este, "LUP_CLAVE_MIO_MI_CASA")), (Some("inventada-0000"), Some("inventada-0000")));
+        let este = opencode_con(Some((&otro, clave())), ya_tenia, false);
+        assert_eq!(pone(&este, "LUP_CLAVE_MIO_MI_CASA"), Some("inventada-0000"));
         let dice = pone(&este, "OPENCODE_CONFIG_CONTENT").unwrap();
         assert!(!dice.contains("inventada"), "la clave no va ahí escrita: {dice}");
         let dice: Value = serde_json::from_str(dice).unwrap();
@@ -270,14 +286,15 @@ mod pruebas {
         assert_eq!(suyo["models"], json!({"hogaza": {"name": "hogaza"}, "pan": {"name": "pan"}}));
         assert_eq!(suyo["env"], json!(["LUP_CLAVE_MIO_MI_CASA"]));
         // Si lo que tenía no se entiende, no se toca.
-        assert!(opencode_con(vec![(&otro, None)], Some("{no".into()), true).pon.is_empty());
-        assert_eq!(opencode_con(vec![(&uno, clave())], None, false).pon, []);
+        assert!(opencode_con(Some((&otro, None)), Some("{no".into()), true).pon.is_empty());
+        let este = opencode_con(Some((&uno, clave())), None, false);
+        assert_eq!((pone(&este, "GROQ_API_KEY"), este.pon.len()), (Some("inventada-0000"), 0));
     }
 
     #[test]
     fn opencode_pregunta_antes_de_salir_del_proyecto() {
         let dice = |ya_tiene: Option<&str>| {
-            let este = opencode_con(vec![], ya_tiene.map(String::from), true);
+            let este = opencode_con(None, ya_tiene.map(String::from), true);
             serde_json::from_str::<Value>(pone(&este, "OPENCODE_CONFIG_CONTENT").unwrap()).unwrap()
         };
         assert_eq!(dice(None), json!({"permission": {"external_directory": "ask"}}));

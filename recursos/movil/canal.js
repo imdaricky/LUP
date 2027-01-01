@@ -1,6 +1,7 @@
 // La conexión con Lup. Si se corta vuelve sola, y lo que se mandó sin que llegara el acuse sale otra vez con la misma seña:
 // Lup solo lo hace una vez.
 import { VERSION, azar, clave_de, claves, en_letras } from './cifrado.js';
+import { t } from './idioma.js';
 
 const LATIDO = 15_000;
 const SIN_RESPUESTA = 8_000;
@@ -237,5 +238,5 @@ function como_se_llama() {
   if (/iPhone/.test(dice)) return 'iPhone';
   if (/iPad/.test(dice) || (/Macintosh/.test(dice) && navigator.maxTouchPoints > 1)) return 'iPad';
   if (/Android/.test(dice)) return 'Android';
-  return 'Navegador';
+  return t('Navegador');
 }

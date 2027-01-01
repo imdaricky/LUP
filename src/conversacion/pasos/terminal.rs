@@ -12,8 +12,9 @@ use super::leido::{como_acabo, las_ultimas};
 use super::{Conversacion, ha_fallado};
 use crate::charla::Paso;
 use crate::conversacion::piezas::fijo;
+use crate::idioma::t;
 use crate::motor::herramienta::{describe, orden_entera};
-use crate::tema::ConTintes as _;
+use crate::tema::{ConTintes as _, de_codigo};
 
 /// Lo que se ve sin abrir: de una que falla, algo más, que es donde está el porqué.
 const DE_LA_ORDEN: usize = 2;
@@ -33,12 +34,12 @@ impl Conversacion {
         let falta = de_la_orden.len() > DE_LA_ORDEN || todas > ultimas.len();
         let abierta = falta && self.las_abiertas().contains(&ix);
         // Sin descripción, lo que hace es la propia orden, y ya sale debajo.
-        let nombre = if que.objeto.starts_with(de_la_orden.first().copied().unwrap_or("\0").trim_end()) { "una orden".into() } else { que.objeto };
+        let nombre = if que.objeto.starts_with(de_la_orden.first().copied().unwrap_or("\0").trim_end()) { t!("una orden").into() } else { que.objeto };
         let bien = fin.is_some() && !mal && !negado;
         let cabeza = self
             .cabeza(ix, paso, IconName::SquareTerminal, falta, (&que.verbo, nombre, None), cx)
             .when_some(numero.filter(|_| mal), |fila, numero| {
-                fila.child(div().flex_none().text_color(t.lana_tenue()).child(format!("Código {numero}")))
+                fila.child(div().flex_none().text_color(t.lana_tenue()).child(t!("Código {numero}")))
             })
             .when(bien, |fila| {
                 fila.child(
@@ -48,7 +49,7 @@ impl Conversacion {
                         .gap_1()
                         .text_color(t.lana_tenue())
                         .child(Icon::new(IconName::Check).xsmall())
-                        .child("Bien"),
+                        .child(t!("Bien")),
                 )
             });
         let a_la_vista = if abierta { de_la_orden.len() } else { DE_LA_ORDEN };
@@ -56,14 +57,14 @@ impl Conversacion {
         // El «$» no es de la orden: ni se marca ni se copia.
         let mandada = div()
             .flex()
-            .child(fijo_suelto().py_1().pl_3().text_color(t.lana_tenue()).child("$"))
+            .child(de_codigo(div(), cx).py_1().pl_3().text_color(t.lana_tenue()).child("$"))
             .child(div().flex_1().min_w_0().child(renglones(&mandada, Some(Lengua::de_ordenes()), &self.marcado, cx).pl(px(-4.))));
-        let ver = if abierta { "Plegar".to_string() } else { format!("Ver las {} líneas", todas.max(de_la_orden.len())) };
+        let ver = if abierta { t!("Plegar").to_string() } else { t!("Ver las {} líneas", todas.max(de_la_orden.len())) };
         self.ventanita(cx)
             .child(cabeza)
             .child(if abierta { mandada.into_any_element() } else { mandada.overflow_hidden().into_any_element() })
             .when(abierta && !dicho.is_empty(), |caja| {
-                caja.child(self.todo("dice", ix).child(fijo(self.marcado.llano(dicho.to_string(), cx), t.lana_media())))
+                caja.child(self.todo("dice", ix).child(fijo(self.marcado.llano(dicho.to_string(), cx), t.lana_media(), cx)))
             })
             .when(!abierta && !ultimas.is_empty() && !negado, |caja| {
                 let lineas: Vec<Renglon> = ultimas.iter().map(|linea| Renglon::llano(linea)).collect();
@@ -73,9 +74,4 @@ impl Conversacion {
             .when(falta, |caja| caja.child(self.ver_mas(ix, ver, cx)))
             .into_any_element()
     }
-}
-
-/// La letra de máquina, sin caja.
-fn fijo_suelto() -> Div {
-    div().font_family(crate::tema::FIJA).text_size(rems(0.8)).line_height(rems(1.25))
 }

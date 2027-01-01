@@ -12,6 +12,7 @@ use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
 use crate::arbol::{carpeta_de, une};
 use crate::archivo::en_llano;
 use crate::guardado::insiste;
+use crate::idioma::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Clase {
@@ -42,14 +43,14 @@ pub fn destino(
     let escrito = escrito.trim();
     let acabado = !escrito.ends_with(['/', '\\']) || clase == Clase::Carpeta;
     if escrito.starts_with(['/', '\\']) {
-        return Err(Some("Quita la barra del principio.".into()));
+        return Err(Some(t!("Quita la barra del principio.").into()));
     }
     let mut partes: Vec<&str> = carpeta.split('/').filter(|parte| !parte.is_empty()).collect();
     let mut hay_nombre = false;
     for parte in escrito.split(['/', '\\']).filter(|parte| !parte.is_empty() && *parte != ".") {
         hay_nombre = parte != "..";
         if !hay_nombre {
-            partes.pop().ok_or("Se sale de la carpeta del proyecto.".to_string())?;
+            partes.pop().ok_or(t!("Se sale de la carpeta del proyecto.").to_string())?;
             continue;
         }
         if let Some(pega) = pega_del_nombre(parte) {
@@ -71,25 +72,25 @@ pub fn destino(
 fn pega_del_nombre(nombre: &str) -> Option<String> {
     const SUYOS: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
     if let Some(letra) = nombre.chars().find(|letra| r#"<>:"|?*"#.contains(*letra)) {
-        return Some(format!("Windows no admite «{letra}» en un nombre."));
+        return Some(t!("Windows no admite «{letra}» en un nombre."));
     }
     if nombre.chars().any(char::is_control) {
-        return Some("Hay una letra que no se ve y que Windows no admite.".into());
+        return Some(t!("Hay una letra que no se ve y que Windows no admite.").into());
     }
     if nombre.ends_with('.') || nombre.ends_with(' ') {
-        let como = if nombre.ends_with('.') { "un punto" } else { "un espacio" };
-        return Some(format!("Windows no admite un nombre que acabe en {como}."));
+        let como = if nombre.ends_with('.') { t!("un punto") } else { t!("un espacio") };
+        return Some(t!("Windows no admite un nombre que acabe en {como}."));
     }
     // «con.txt» también es suyo: solo mira lo de antes del primer punto.
     let principio = nombre.split('.').next().unwrap_or_default().trim_end().to_uppercase();
     let puerto = principio.strip_prefix("COM").or_else(|| principio.strip_prefix("LPT"));
     if SUYOS.contains(&principio.as_str()) || puerto.is_some_and(|n| n.chars().count() == 1 && "123456789¹²³".contains(n)) {
-        return Some(format!("«{nombre}» es un nombre que Windows se guarda para él."));
+        return Some(t!("«{nombre}» es un nombre que Windows se guarda para él."));
     }
     if nombre.eq_ignore_ascii_case(".git") {
-        return Some("Lo de «.git» lo lleva git: desde aquí no se toca.".into());
+        return Some(t!("Lo de «.git» lo lleva git: desde aquí no se toca.").into());
     }
-    (nombre.encode_utf16().count() > 255).then(|| "El nombre es demasiado largo.".into())
+    (nombre.encode_utf16().count() > 255).then(|| t!("El nombre es demasiado largo.").into())
 }
 
 fn pega_del_sitio(raiz: &Path, ruta: &str, clase: Clase, antes: Option<&str>) -> Option<String> {
@@ -98,7 +99,7 @@ fn pega_del_sitio(raiz: &Path, ruta: &str, clase: Clase, antes: Option<&str>) ->
     let se_lee_igual = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
     let destino = entera(raiz, ruta);
     if destino.as_os_str().encode_wide().count() > LO_MAS_LARGO {
-        return Some("Es demasiado largo, contando las carpetas en las que está.".into());
+        return Some(t!("Es demasiado largo, contando las carpetas en las que está.").into());
     }
     if let Some(antes) = antes {
         // Es él mismo, con otras mayúsculas o sin cambiar nada.
@@ -106,19 +107,19 @@ fn pega_del_sitio(raiz: &Path, ruta: &str, clase: Clase, antes: Option<&str>) ->
             return None;
         }
         if clase == Clase::Carpeta && ruta.to_lowercase().starts_with(&format!("{}/", antes.to_lowercase())) {
-            return Some("Una carpeta no se puede meter dentro de sí misma.".into());
+            return Some(t!("Una carpeta no se puede meter dentro de sí misma.").into());
         }
     }
     let estorba = crate::arbol::hasta(ruta).into_iter().find(|carpeta| entera(raiz, carpeta).is_file());
     if let Some(archivo) = estorba {
-        return Some(format!("«{archivo}» es un archivo, no una carpeta."));
+        return Some(t!("«{archivo}» es un archivo, no una carpeta."));
     }
     let que = match destino.symlink_metadata() {
-        Ok(datos) if datos.is_dir() => "una carpeta que se llama",
-        Ok(_) => "un archivo que se llama",
+        Ok(datos) if datos.is_dir() => t!("una carpeta que se llama"),
+        Ok(_) => t!("un archivo que se llama"),
         Err(_) => return None,
     };
-    Some(format!("Ya hay {que} así."))
+    Some(t!("Ya hay {que} así."))
 }
 
 /// Lo crea vacío, con las carpetas que falten. Devuelve cómo ha quedado escrito.
@@ -173,9 +174,9 @@ fn con_todo_su_largo(ruta: &Path) -> Vec<u16> {
 pub fn porque(error: io::Error, clase: Clase) -> String {
     match error.raw_os_error() {
         Some(5) if clase == Clase::Carpeta => {
-            "Windows no deja: puede que otro programa tenga abierto algo de dentro.".into()
+            t!("Windows no deja: puede que otro programa tenga abierto algo de dentro.").into()
         }
-        Some(80 | 183) => "Ya hay algo que se llama así.".into(),
+        Some(80 | 183) => t!("Ya hay algo que se llama así.").into(),
         _ => en_llano(&error.into()),
     }
 }
@@ -241,11 +242,11 @@ pub fn cuenta(ruta: &Path) -> Cuenta {
 /// «la carpeta «web», con 12 archivos».
 pub fn que_es(nombre: &str, clase: Clase, cuenta: Cuenta) -> String {
     match (clase, cuenta) {
-        (Clase::Archivo, _) => format!("el archivo «{nombre}»"),
-        (_, Cuenta { hay_mas: true, .. }) => format!("la carpeta «{nombre}», con más de 20.000 archivos"),
-        (_, Cuenta { archivos: 0, .. }) => format!("la carpeta «{nombre}», que no tiene archivos"),
-        (_, Cuenta { archivos: 1, .. }) => format!("la carpeta «{nombre}», con un archivo"),
-        (_, Cuenta { archivos, .. }) => format!("la carpeta «{nombre}», con {archivos} archivos"),
+        (Clase::Archivo, _) => t!("el archivo «{nombre}»"),
+        (_, Cuenta { hay_mas: true, .. }) => t!("la carpeta «{nombre}», con más de 20.000 archivos"),
+        (_, Cuenta { archivos: 0, .. }) => t!("la carpeta «{nombre}», que no tiene archivos"),
+        (_, Cuenta { archivos: 1, .. }) => t!("la carpeta «{nombre}», con un archivo"),
+        (_, Cuenta { archivos, .. }) => t!("la carpeta «{nombre}», con {archivos} archivos"),
     }
 }
 

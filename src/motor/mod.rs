@@ -6,11 +6,14 @@
 //! para que la pantalla de la conversación no sepa con cuál está hablando.
 
 pub mod acp;
+mod avisos_claude;
 pub mod claude;
 pub mod codex;
 pub mod conexiones;
 pub mod en_llano;
+mod habilidades;
 pub mod herramienta;
+pub mod imagenes;
 pub mod permisos_claude;
 
 use std::collections::VecDeque;
@@ -23,8 +26,12 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::clase;
 use crate::claves::Entorno;
 use crate::ias::Ia;
+use crate::idioma::t;
+use crate::largos::Limpieza;
+use crate::largos::cache::Cache;
 use crate::lleno::Lleno;
 use crate::sistema::{self, Atadura};
 
@@ -32,15 +39,33 @@ use crate::sistema::{self, Atadura};
 pub const FALTA_ENTRAR: &str = "Falta entrar con tu cuenta.";
 
 /// Lo que dice un motor cuando la conversación que tenía que retomar ya no está. Se sigue empezando otra.
-pub const YA_NO_ESTA: &str = "Esta conversación ya no está en el ordenador. Lo que mandes ahora empieza otra, sin lo de antes.";
+pub const YA_NO_ESTA: &str = "Esta conversación ya no está en el ordenador. Lo que mandes ahora empieza otra, y se le cuenta lo que ves aquí.";
+
+/// Si lo que contesta una IA al pedirle que retome una conversación es que ya no la tiene. Cada una lo dice a su manera.
+fn ya_no_la_tiene(dicho: &str) -> bool {
+    let dicho = dicho.to_lowercase();
+    ["not found", "no rollout", "no such", "does not exist", "doesn't exist", "unknown session"].iter().any(|ya_no| dicho.contains(ya_no))
+}
 
 /// Lo que se le contesta a una IA que ha pedido permiso y no se le da. Detrás puede ir el porqué.
 pub const DICHO_QUE_NO: &str = "La persona ha dicho que no.";
+/// Lo mismo cuando la persona no está y contesta Lup: es él quien dice que no, y así se le cuenta.
+pub const DICHO_POR_LUP: &str = "Lup ha dicho que no:";
 /// Como empieza el aviso de que algo que hacía de fondo ha ido bien.
 pub const ACABA_DE_FONDO: &str = "Ha acabado lo que hacía de fondo";
+pub const HA_FALLADO_DE_FONDO: &str = "Ha fallado lo que hacía de fondo";
+pub const SE_HA_PARADO_DE_FONDO: &str = "Se ha parado lo que hacía de fondo";
+
+/// Igual cuando pasa que al leerlo otro día.
+pub fn dice_de_fondo(como: &str, frase: &str) -> String {
+    if frase.is_empty() { format!("{como}.") } else { format!("{como}: {frase}") }
+}
 
 /// El modo en el que a los permisos que pida la IA contesta Lup. La palabra es la de Claude Code.
 pub const SIN_PREGUNTAR: &str = "bypassPermissions";
+
+/// Como llama Claude Code a preguntar solo lo que él ve peligroso.
+pub const SI_HAY_RIESGO: &str = "auto";
 
 /// Lo que se le escribe a Claude para que se olvide de lo hablado.
 pub const VACIA: &str = "/clear";
@@ -57,6 +82,8 @@ const PACIENCIA: Duration = Duration::from_secs(10);
 pub enum Suceso {
     /// Está lista y dice qué sabe hacer.
     Lista(Capacidades),
+    /// Lo que cree que va a ser el mensaje siguiente.
+    Propone(String),
     /// El identificador con el que se puede retomar la conversación.
     Sesion(String),
     /// Un trozo de texto de la respuesta.
@@ -75,6 +102,11 @@ pub enum Suceso {
         texto: String,
         error: bool,
     },
+    /// Las imágenes que ha devuelto un paso. Van justo antes de su resultado.
+    Imagenes {
+        id: String,
+        suyas: Vec<Imagen>,
+    },
     /// Le pasa algo a lo que ha puesto en marcha aparte: un agente, o una orden que deja de fondo. `id` es el del paso
     /// con el que lo encargó.
     Aparte {
@@ -88,6 +120,9 @@ pub enum Suceso {
     Empieza,
     /// Lo que tiene en marcha por detrás, cada cosa con su frase. Vacío cuando ya no queda nada.
     DeFondo(Vec<String>),
+    /// Eso ya no está entre lo que tiene en marcha. Cómo ha acabado puede no haberlo dicho aún. Es el nombre con el que
+    /// se le pararía.
+    YaNoSigue(String),
     /// Ha leído lo que se le escribió mientras trabajaba.
     Leido(String),
     /// Eso no lo ha leído, ni lo va a leer.
@@ -96,10 +131,16 @@ pub enum Suceso {
         error: Option<String>,
     },
     Limites(Vec<Limite>),
+    /// Se ha quedado sin plan a mitad, y espera ella a esa hora (segundos desde 1970) para seguir.
+    EsperaAlPlan(u64),
     /// Cuánto lleva lleno el chat.
     Lleno(Lleno),
+    /// Lo que no ha tenido que leer de cero. Una vez por cada respuesta, si lo dice.
+    Cache(Cache),
     /// Ha empezado de nuevo: de lo anterior ya no se acuerda.
     DeNuevo,
+    /// Y ha empezado con una nota de lo anterior. Esto no lo dice ninguna IA: lo apunta Lup.
+    Limpio(Limpieza),
     Modelo(String),
     /// Cuánto piensa antes de contestar. `None` es que con ese modelo no se elige.
     Esfuerzo(Option<String>),
@@ -372,6 +413,10 @@ pub enum Orden {
     Movil(Option<String>),
     /// Cómo van sus conexiones, o algo con una de ellas.
     Conexiones(conexiones::Pide),
+    /// Lo que tiene que perseguir hasta cumplirlo, si es de las que lo llevan por su cuenta, o que lo deje.
+    Objetivo(Option<String>),
+    /// Que proponga o no el mensaje siguiente, si al abrirla se le dijo que lo hiciera.
+    Propone(bool),
 }
 
 #[derive(Debug, Clone)]
@@ -411,6 +456,10 @@ pub trait Lengua: Send {
     fn dice(&mut self, orden: Orden) -> Vec<Value>;
     /// Si ya atiende a lo que se le pide. Mientras se abre no puede parar nada.
     fn abierta(&self) -> bool;
+    /// Si al cerrarla y abrirla otra vez se acuerda de lo hablado.
+    fn sabe_volver(&self) -> bool {
+        true
+    }
     /// Lo que se le deja para contestar, si lo que se le pida ahora va a esperar a que lo haga.
     fn paciencia(&self) -> Option<Duration> {
         None
@@ -431,6 +480,8 @@ pub struct Arranque {
     /// Lo que cambia según con qué se paga. Las claves van aquí, que no se dejan imprimir.
     pub paga: Entorno,
     pub carpeta: PathBuf,
+    /// El de la copia del proyecto en la que trabaja.
+    pub puerto: Option<u16>,
 }
 
 /// Un motor en marcha. Al soltarlo se le cierra la entrada y acaba él solo.
@@ -449,10 +500,16 @@ impl Motor {
         arranque: &Arranque,
         lengua: Box<dyn Lengua>,
     ) -> anyhow::Result<(Self, smol::channel::Receiver<Suceso>)> {
+        crate::confianza::comprueba(&arranque.carpeta)?;
+        // Por aquí pasan todas, también las que se abren solo para preguntarles qué saben hacer.
+        if let Some(porque) = clase::no_deja(clase::puerta::Pide::Explica) {
+            anyhow::bail!(porque);
+        }
         let mut orden = orden_sin_ventana(&arranque.programa);
         orden
             .args(&arranque.argumentos)
             .envs(arranque.entorno.iter().copied())
+            .envs(crate::copias::puerto::entorno(arranque.puerto))
             .current_dir(&arranque.carpeta)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -535,7 +592,7 @@ impl Motor {
                 let dicho = ultimas.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
                 let error = (!bien).then(|| {
                     if dicho.trim().is_empty() {
-                        "Se ha cerrado sin decir por qué.".to_string()
+                        t!("Se ha cerrado sin decir por qué.").to_string()
                     } else {
                         dicho
                     }
@@ -563,6 +620,15 @@ impl Motor {
 
     pub fn abierta(&self) -> bool {
         self.lengua.lock().unwrap().abierta()
+    }
+
+    pub fn sabe_volver(&self) -> bool {
+        self.lengua.lock().unwrap().sabe_volver()
+    }
+
+    /// Su número de proceso. Nada, si justo se está cerrando.
+    pub fn pid(&self) -> Option<u32> {
+        self.hijo.try_lock().ok().map(|hijo| hijo.id())
     }
 }
 
@@ -710,6 +776,7 @@ mod pruebas {
             entorno: vec![],
             paga: Default::default(),
             carpeta: std::env::temp_dir(),
+            puerto: None,
         };
         let (motor, _sucesos) = Motor::arranca(&arranque, Box::new(Muda)).unwrap();
         let suyo = motor.hijo.lock().unwrap().id();

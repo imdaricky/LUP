@@ -1,0 +1,46 @@
+{} (línea {desde})	{} (line {desde})
+{} (líneas {desde} a {hasta})	{} (lines {desde} to {hasta})
+Abre un terminal en esta carpeta	Opens a terminal in this folder
+Agentes	Agents
+Añadirla	Add it
+Busca «{pide}» entre {entre}	Search for “{pide}” among {entre}
+Carpetas	Folders
+Con qué modelo contesta y cuánto piensa	Which model answers and how hard it thinks
+Con quién	Who with
+Con quién hablas	Who you're talking to
+Ctrl Mayús A	Ctrl Shift A
+Ctrl Mayús G	Ctrl Shift G
+Ctrl Mayús T	Ctrl Shift T
+Ctrl N	Ctrl N
+De este proyecto	From this project
+De Lup	From Lup
+Empieza otra conversación	Starts another conversation
+En la carpeta del proyecto	In the project folder
+En qué carpeta	In which folder
+Explicar una orden, apuntes, chuleta y repaso	Explain a command, notes, cheat sheet and review
+las IA	the AIs
+Lo que ha cambiado en la carpeta	What changed in the folder
+Lo que saben todos los chats de este proyecto	What every chat in this project knows
+los modelos	the models
+Modo	Mode
+Que pueda cambiar todo el proyecto	Let it change the whole project
+Que solo cambie archivos de una carpeta	Only let it change files in one folder
+Quitarla	Remove it
+Sigue con ella al lado, en otro hilo	Continue with it alongside, in another chat
+Solo este chat, sin nada alrededor	Just this chat, with nothing around it
+Te vas y sigue sola hasta cumplir lo que escribas	You leave and it carries on alone until what you write is done
+Toda la carpeta	The whole folder
+Tuyas	Yours
+Un agente, para encargarle algo	An agent, to give it something to do
+Una orden de este proyecto	A command from this project
+Una orden de la IA	A command from the AI
+Una orden tuya	One of your commands
+Ver las {cuantas}	See all {cuantas}
+Ver las {cuantas} carpetas	See all {cuantas} folders
+Ver las {cuantas} de {}	See all {cuantas} from {}
+Ver las {cuantas} de este proyecto	See all {cuantas} from this project
+Ver las {cuantas} tuyas	See all {cuantas} of yours
+Ver los {cuantas} agentes	See all {cuantas} agents
+Ver los {cuantas} archivos sueltos	See all {cuantas} loose files
+Ver más	See more
+Y {} más, escribiendo su nombre	And {} more, by typing their name

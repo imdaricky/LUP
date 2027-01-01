@@ -4,6 +4,7 @@
 
 use super::claves::tapa;
 use crate::charla::{Fin, Hecho, Pieza};
+use crate::idioma::{en_los_dos, t};
 use crate::motor::herramienta::{Clase, cambios, describe, orden_entera, primera_linea, recorta};
 use crate::piezas::nombre_de;
 
@@ -61,16 +62,16 @@ pub fn lo_que_se_lee(piezas: &[Pieza]) -> Option<String> {
     let suyo = |pieza: &Pieza| if let Pieza::Persona { texto, .. } = pieza { Some(texto.clone()) } else { None };
     let mut lineas: Vec<String> = antes.iter().rev().filter_map(suyo).take(ANTES).collect();
     lineas.reverse();
-    lineas.iter_mut().for_each(|texto| *texto = format!("Antes pidió: {}", en_poco(texto, DE_CADA_UNO)));
-    lineas.extend(nuevo.iter().filter_map(suyo).map(|texto| format!("Persona: {}", en_poco(&texto, 2 * DE_CADA_UNO))));
+    lineas.iter_mut().for_each(|texto| *texto = t!("Antes pidió: {}", en_poco(texto, DE_CADA_UNO)));
+    lineas.extend(nuevo.iter().filter_map(suyo).map(|texto| t!("Persona: {}", en_poco(&texto, 2 * DE_CADA_UNO))));
 
+    let de_la_persona = lineas.len();
     let dichas: Vec<&str> = nuevo.iter().filter_map(|pieza| if let Pieza::Respuesta { texto, .. } = pieza { Some(texto.as_str()) } else { None }).collect();
     let (ultima, otras) = dichas.split_last().map_or((None, &[][..]), |(ultima, otras)| (Some(ultima), otras));
-    lineas.extend(otras.iter().skip(otras.len().saturating_sub(RESPUESTAS)).map(|texto| format!("IA: {}", en_poco(texto, DE_EN_MEDIO))));
+    lineas.extend(otras.iter().skip(otras.len().saturating_sub(RESPUESTAS)).map(|texto| t!("IA: {}", en_poco(texto, DE_EN_MEDIO))));
     lineas.extend(lo_hecho(nuevo));
-    lineas.extend(ultima.map(|texto| format!("IA, al final: {}", el_final(texto))));
-    let hay = lineas.iter().any(|linea| !linea.starts_with("Antes pidió") && !linea.starts_with("Persona"));
-    hay.then(|| format!("<charla>\n{}\n</charla>", lineas.join("\n")))
+    lineas.extend(ultima.map(|texto| t!("IA, al final: {}", el_final(texto))));
+    (lineas.len() > de_la_persona).then(|| format!("<charla>\n{}\n</charla>", lineas.join("\n")))
 }
 
 fn lo_hecho(piezas: &[Pieza]) -> Vec<String> {
@@ -99,33 +100,33 @@ fn lo_hecho(piezas: &[Pieza]) -> Vec<String> {
             }
             Pieza::Lista(cosas) => {
                 let quedan: Vec<&str> = cosas.iter().filter(|cosa| cosa.1 != Hecho::Hecho).map(|cosa| cosa.0.as_str()).collect();
-                let lleva = format!("Su lista: {} de {} hechas", cosas.len() - quedan.len(), cosas.len());
-                lineas.push(if quedan.is_empty() { lleva } else { format!("{lleva}. Quedan: {}", en_poco(&quedan.join("; "), DE_CADA_UNO)) });
+                let lleva = t!("Su lista: {} de {} hechas", cosas.len() - quedan.len(), cosas.len());
+                lineas.push(if quedan.is_empty() { lleva } else { t!("{lleva}. Quedan: {}", en_poco(&quedan.join("; "), DE_CADA_UNO)) });
             }
-            Pieza::Error(porque) => lineas.push(format!("Se ha parado con un error: {}", en_poco(porque, DE_EN_MEDIO))),
+            Pieza::Error(porque) => lineas.push(t!("Se ha parado con un error: {}", en_poco(porque, DE_EN_MEDIO))),
             _ => {}
         }
     }
     if !archivos.is_empty() {
         let dichos: Vec<String> = archivos.iter().take(ARCHIVOS).map(|(nombre, pone, quita)| format!("{nombre} (+{pone} −{quita})")).collect();
         let sobran = archivos.len().saturating_sub(ARCHIVOS);
-        let mas = if sobran > 0 { format!(" y {sobran} más") } else { String::new() };
-        lineas.push(format!("Archivos cambiados: {}{mas}", dichos.join(", ")));
+        let mas = if sobran > 0 { t!(" y {sobran} más") } else { String::new() };
+        lineas.push(t!("Archivos cambiados: {}{mas}", dichos.join(", ")));
     }
     if !ordenes.is_empty() {
         let ultimas = &ordenes[ordenes.len().saturating_sub(ORDENES)..];
-        lineas.push(format!("Órdenes: {}", ultimas.join(" | ")));
+        lineas.push(t!("Órdenes: {}", ultimas.join(" | ")));
     }
     lineas
 }
 
 fn como_ha_ido(fin: Option<&Fin>) -> String {
     match fin {
-        Some(fin) if fin.es_un_no() => " (la persona dijo que no)".into(),
+        Some(fin) if fin.es_un_no() => t!(" (la persona dijo que no)").into(),
         // Lo que explica un fallo suele estar al final.
         Some(fin) if fin.error => {
             let porque = fin.texto.lines().rev().find(|linea| !linea.trim().is_empty()).unwrap_or_default();
-            format!(" (ha fallado: {})", en_poco(porque, 120))
+            t!(" (ha fallado: {})", en_poco(porque, 120))
         }
         _ => String::new(),
     }
@@ -157,7 +158,7 @@ pub fn entiende(dicho: &str) -> Option<Vec<Contada>> {
     let dicho = dicho.replace('`', "");
     for linea in dicho.lines().map(sin_adornos).filter(|linea| !linea.is_empty()) {
         let palabra = PALABRAS.into_iter().find_map(|palabra| {
-            let resto = linea.strip_prefix(palabra)?.trim_start_matches(['*', '»']).strip_prefix(':')?;
+            let resto = en_los_dos(palabra).iter().find_map(|una| linea.strip_prefix(una))?.trim_start_matches(['*', '»', '”']).strip_prefix(':')?;
             Some((palabra, sin_adornos(resto)))
         });
         match (palabra, lineas.last_mut()) {
@@ -178,7 +179,7 @@ fn sin_adornos(texto: &str) -> String {
 /// Se le pide que se salte la línea y a veces lo dice: «Falta: nada».
 fn no_hay_nada(resto: &str) -> bool {
     let dicho = resto.trim_end_matches(['.', '»']).to_lowercase();
-    dicho.is_empty() || ["nada", "ninguno", "ninguna", "no hay nada", "-", "—"].contains(&dicho.as_str())
+    dicho.is_empty() || ["nada", "ninguno", "ninguna", "no hay nada", "nothing", "none", "-", "—"].contains(&dicho.as_str())
 }
 
 #[cfg(test)]
@@ -193,7 +194,7 @@ mod pruebas {
     }
 
     fn respuesta(texto: &str) -> Pieza {
-        Pieza::Respuesta { texto: texto.into(), acabada: true }
+        Pieza::Respuesta { texto: texto.into(), acabada: true, cuando: None }
     }
 
     fn paso(nombre: &str, entrada: Value, error: Option<&str>) -> Pieza {

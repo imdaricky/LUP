@@ -5,6 +5,8 @@
 //!
 //! Sacado de lo que dice la versión 2.1.358 al arrancar.
 
+use crate::idioma::{di, t};
+
 /// Nombre, lo que hace y lo que se le escribe detrás, si se le escribe algo.
 const ORDENES: &[(&str, &str, &str)] = &[
     ("advisor", "Deja que pregunte a un modelo mejor en los momentos clave", "<fable, opus, sonnet u off>"),
@@ -116,7 +118,7 @@ const HABILIDADES: &[(&str, &str, &str)] = &[
 /// Lo que hace una de sus órdenes y lo que se le escribe detrás.
 pub fn orden(nombre: &str) -> Option<(&'static str, &'static str)> {
     let nombre = nombre.rsplit(':').next().unwrap_or(nombre);
-    ORDENES.iter().find(|una| una.0 == nombre).map(|una| (una.1, una.2))
+    ORDENES.iter().find(|una| una.0 == nombre).map(|una| (di(una.1), di(una.2)))
 }
 
 pub fn habilidad(nombre: &str, detalle: &str) -> Option<&'static str> {
@@ -130,8 +132,8 @@ pub fn ayudante(nombre: &str, detalle: &str) -> Option<&'static str> {
 /// De qué clase es un ayudante, en una palabra. El que vale para todo no lleva ninguna.
 pub fn clase_de_ayudante(tipo: &str) -> &str {
     match tipo {
-        "Explore" => "Explora",
-        "Plan" => "Planea",
+        "Explore" => t!("Explora"),
+        "Plan" => t!("Planea"),
         "general-purpose" | "claude" => "",
         otro => otro,
     }
@@ -141,7 +143,7 @@ fn la_conocida(tabla: &[(&str, &str, &'static str)], nombre: &str, detalle: &str
     let (nombre, detalle) = (nombre.to_lowercase(), detalle.to_lowercase());
     // Las de un complemento llevan su apellido delante.
     let nombre = nombre.rsplit(':').next().unwrap_or(&nombre);
-    tabla.iter().find(|una| una.0 == nombre && detalle.contains(una.1)).map(|una| una.2)
+    tabla.iter().find(|una| una.0 == nombre && detalle.contains(una.1)).map(|una| di(una.2))
 }
 
 #[cfg(test)]

@@ -14,6 +14,7 @@ use flate2::write::DeflateEncoder;
 use sha2::{Digest as _, Sha256};
 
 use crate::enlace::cifrado;
+use crate::idioma::t;
 
 /// Cómo va guardado: lo dice la primera letra.
 const TAL_CUAL: u8 = b'0';
@@ -57,9 +58,10 @@ impl Almacen {
     fn de_esa(&self, huella: &str) -> io::Result<PathBuf> {
         // Lo que se lee del disco puede estar roto: que nunca acabe siendo una ruta.
         let vale = huella.len() == 64 && huella.bytes().all(|letra| letra.is_ascii_hexdigit());
-        if vale { Ok(self.cosas().join(&huella[..2]).join(&huella[2..])) } else { Err(roto("Una huella rota")) }
+        if vale { Ok(self.cosas().join(&huella[..2]).join(&huella[2..])) } else { Err(roto(t!("Una huella rota"))) }
     }
 
+    #[cfg(test)]
     pub fn esta(&self, huella: &str) -> bool {
         self.de_esa(huella).is_ok_and(|ruta| ruta.is_file())
     }
@@ -74,7 +76,7 @@ impl Almacen {
         }
         let mut va = vec![if secreto { CIFRADO } else { APRETADO }];
         if secreto {
-            va.extend(cifrado::guarda(bytes).ok_or_else(|| roto("Windows no ha podido cifrarlo"))?);
+            va.extend(cifrado::guarda(bytes).ok_or_else(|| roto(t!("Windows no ha podido cifrarlo")))?);
         } else {
             let mut aprieta = DeflateEncoder::new(va, Compression::fast());
             aprieta.write_all(bytes)?;
@@ -102,7 +104,7 @@ impl Almacen {
     /// Lo que se guardó, comprobado: nunca se le devuelve a la persona un archivo que no sea el suyo.
     pub fn saca(&self, cual: &str) -> io::Result<Vec<u8>> {
         let bruto = fs::read(self.de_esa(cual)?)?;
-        let (como, resto) = bruto.split_first().ok_or_else(|| roto("Está vacío"))?;
+        let (como, resto) = bruto.split_first().ok_or_else(|| roto(t!("Está vacío")))?;
         let bytes = match *como {
             TAL_CUAL => resto.to_vec(),
             APRETADO => {
@@ -110,10 +112,10 @@ impl Almacen {
                 DeflateDecoder::new(resto).read_to_end(&mut fuera)?;
                 fuera
             }
-            CIFRADO => cifrado::saca(resto).ok_or_else(|| roto("Windows no ha podido descifrarlo"))?,
-            _ => return Err(roto("No se entiende")),
+            CIFRADO => cifrado::saca(resto).ok_or_else(|| roto(t!("Windows no ha podido descifrarlo")))?,
+            _ => return Err(roto(t!("No se entiende"))),
         };
-        if huella(&bytes) == cual { Ok(bytes) } else { Err(roto("Lo guardado no es lo que era")) }
+        if huella(&bytes) == cual { Ok(bytes) } else { Err(roto(t!("Lo guardado no es lo que era"))) }
     }
 
     /// Quita lo que ya no nombra nadie. Devuelve cuánto ocupa lo que queda.

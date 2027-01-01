@@ -12,6 +12,7 @@ use super::plano::{Banda, Caja, LADO, LOGO, Que, TITULO};
 use super::{AvisoEsquema, Esquema};
 use crate::conversacion::{Retrato, Suyo};
 use crate::hilo::{Estado, glifo};
+use crate::idioma::t;
 use crate::piezas::{Pulsable as _, de_azul, duracion};
 use crate::tema::{ConTintes as _, Tintes};
 
@@ -35,7 +36,7 @@ impl Esquema {
         let te_pide = retrato.suyos.iter().find(|suyo| suyo.te_espera()).map(|suyo| (Some(suyo.id.clone()), suyo.tarea.clone()));
         let te_pide = if manda.estado == Estado::Espera { Some((None, String::new())) } else { te_pide };
         let hace = match &te_pide {
-            Some((Some(_), tarea)) => format!("Te pide permiso: {tarea}"),
+            Some((Some(_), tarea)) => t!("Te pide permiso: {tarea}"),
             _ => manda.hace.clone(),
         };
         let color = if te_pide.is_some() { t.azul_letra() } else { color };
@@ -55,7 +56,7 @@ impl Esquema {
             .child(
                 div()
                     .id("quien-manda")
-                    .pulsable("Ver lo hablado con quien manda")
+                    .pulsable(t!("Ver lo hablado con quien manda"))
                     .flex()
                     .flex_none()
                     .items_center()
@@ -115,14 +116,14 @@ impl Esquema {
                 let boton = Button::new("al-lado").ghost().small().icon(Icon::new(IconName::Columns2).text_color(t.lana_tenue()));
                 fila.child(
                     boton
-                        .when(ancha, |boton| boton.label("Verlo al lado").text_color(t.lana_media()))
-                        .tooltip("Ver el esquema al lado del chat")
-                        .accessibility_label("Ver el esquema al lado del chat")
+                        .when(ancha, |boton| boton.label(t!("Verlo al lado")).text_color(t.lana_media()))
+                        .tooltip(t!("Ver el esquema al lado del chat"))
+                        .accessibility_label(t!("Ver el esquema al lado del chat"))
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoEsquema::AlLado))),
                 )
             })
             .children(te_pide.filter(|_| !self.aqui).map(|(id, _)| {
-                de_azul(Button::new("a-contestar")).small().label("Contestar").on_click(cx.listener(move |este, _, _, cx| {
+                de_azul(Button::new("a-contestar")).small().label(t!("Contestar")).on_click(cx.listener(move |este, _, _, cx| {
                     este.elige(id.as_deref(), cx);
                     cx.emit(AvisoEsquema::AlChat);
                 }))
@@ -139,15 +140,15 @@ impl Esquema {
         let nombre = match banda.que {
             Que::Suelto => return Empty.into_any_element(),
             Que::De(clase) => clase.nombre(),
-            Que::LoDemas => "Lo demás",
-            Que::DeFondo => "De fondo",
+            Que::LoDemas => t!("Lo demás"),
+            Que::DeFondo => t!("De fondo"),
         };
         let todos = banda.quienes.len();
         let siguen = banda.quienes.iter().filter(|quien| retrato.suyos[**quien].sigue()).count();
         let cuantos = match todos - siguen {
             0 => todos.to_string(),
             acabados if acabados == todos => todos.to_string(),
-            acabados => format!("{acabados} de {todos} acabados"),
+            acabados => t!("{acabados} de {todos} acabados"),
         };
         en_su_sitio(self.plano.marcos[n])
             .rounded(crate::tema::esquina(12.))
@@ -281,7 +282,7 @@ impl Esquema {
             .pt_4()
             .gap_1()
             .text_sm()
-            .child("Ahora trabaja sin ayuda.")
-            .child(div().text_color(t.lana_tenue()).child("Cuando reparta el trabajo entre varios agentes, saldrán aquí."))
+            .child(t!("Ahora trabaja sin ayuda."))
+            .child(div().text_color(t.lana_tenue()).child(t!("Cuando reparta el trabajo entre varios agentes, saldrán aquí.")))
     }
 }

@@ -1,0 +1,206 @@
+<ajuste=valor>	<setting=value>
+<auto o un número>	<auto or a number>
+<cada cuánto y qué, como 5m mira las pruebas>	<how often and what, like 5m check the tests>
+<cómo de a fondo: low, medium, high…>	<how thorough: low, medium, high…>
+<cuál>	<which one>
+<de qué proyecto>	<from which project>
+<el cambio>	<the change>
+<fable, opus, sonnet u off>	<fable, opus, sonnet or off>
+<instrucciones para resumir>	<instructions for the summary>
+<nombre>	<name>
+<on u off>	<on or off>
+<qué cambiar o explicar>	<what to change or explain>
+<qué falla>	<what fails>
+<qué parte>	<which part>
+<reconnect, enable o disable, y cuál>	<reconnect, enable or disable, and which one>
+<sobre qué>	<about what>
+<tu pregunta>	<your question>
+Abre el programa de este proyecto para ver el cambio	Opens this project's program to see the change
+abrir cualquier página	open any page
+Apunta los pasos	Notes the steps
+Apunta todo lo que hace y busca qué falla	Logs everything it does and looks for what's failing
+Apunta un paso	Notes a step
+Ayuda a hacer programas que usan Claude	Helps make programs that use Claude
+Busca fallos en lo que ha cambiado	Looks for bugs in what changed
+Busca la causa de un fallo antes de arreglarlo	Finds the cause of a failure before fixing it
+Busca los trabajos grandes que más dinero te darían o te ahorrarían	Looks for the big jobs that would make or save you the most money
+Busca por muchos archivos, sin tocar nada	Searches many files, without touching anything
+Busca por qué salió mal un trabajo hecho con estas habilidades	Finds out why a job done with these skills went wrong
+buscar en internet	search the web
+buscar en internet 	search the web for 
+Cambia Claude Code por dentro: sus paneles y lo que hace	Changes Claude Code from the inside: its panels and what it does
+Cambia el nombre de la conversación	Renames the conversation
+Cambia sus ajustes: permisos, órdenes automáticas y variables	Changes its settings: permissions, automatic commands and variables
+Cambia un ajuste	Changes a setting
+cambiar cualquier archivo	change any file
+cambiar y borrar archivos	change and delete files
+Cierra un trabajo terminado y decide cómo se junta	Wraps up finished work and decides how it's merged
+Claude Code avisa: {dicho}	Claude Code warns: {dicho}
+Cómo escribir un guion para varios ayudantes a la vez	How to write a script for several helpers at once
+Cómo hacer gráficos y paneles que se entiendan	How to make charts and dashboards that are easy to read
+Cómo se usan estas habilidades	How these skills are used
+Comprueba que funciona antes de darlo por hecho	Checks that it works before calling it done
+Comprueba una crítica antes de hacerle caso	Checks a piece of criticism before acting on it
+Con qué ayudantes y otras sesiones de Claude puede hablar	Which helpers and other Claude sessions it can talk to
+Contesta dudas sobre Claude Code	Answers questions about Claude Code
+Crea habilidades nuevas y las prueba	Creates new skills and tests them
+Crea habilidades nuevas y mejora las que hay	Creates new skills and improves the ones there are
+Crea logos, del encargo a los archivos finales	Creates logos, from the brief to the final files
+Crea y cambia documentos de tu Google Drive	Creates and edits documents in your Google Drive
+crear, cambiar y borrar archivos sin preguntar	create, change and delete files without asking
+Créditos para seguir cuando llegas al límite	Credits to keep going when you reach the limit
+cualquier orden	any command
+Cuánto deja que se llene antes de resumir lo hablado	How full it lets things get before summarizing
+Cuánto sitio ocupa lo hablado	How much room the conversation takes up
+Da permiso de antemano a las órdenes que solo leen	Allows read-only commands in advance
+Deja que pregunte a un modelo mejor en los momentos clave	Lets it ask a better model at key moments
+Diseña paneles y herramientas que se usan a diario	Designs dashboards and tools for everyday use
+Diseña webs con criterio y las prueba en el navegador	Designs websites with good judgment and tests them in the browser
+Diseña webs con personalidad, que no parezcan de plantilla	Designs websites with personality, that don't look like a template
+Diseña, critica y pule pantallas hasta el último detalle	Designs, critiques and polishes screens down to the last detail
+Documentos para escribir y compartir en claude.ai	Documents to write and share on claude.ai
+Edita	Edits
+Ejecuta	Runs
+El color de su línea en el terminal	The color of its line in the terminal
+Empieza de cero. Lo de antes queda guardado	Starts from scratch. What came before stays saved
+En esa dirección no contesta nadie.	Nobody answers at that address.
+en esta carpeta	in this folder
+en esta carpeta, también para quien la comparta	in this folder, also for whoever shares it
+en este hilo	in this chat
+en todas tus carpetas	in all your folders
+En todos los sitios donde aparece.	Everywhere it appears.
+Encarga	Assigns
+encargar trabajo a 	give work to 
+encargar trabajo a cualquier ayudante	give work to any helper
+Encargos que se hacen solos en la nube, a su hora	Jobs that run by themselves in the cloud, at their time
+Enseña solo tu mensaje, el resumen y la respuesta	Shows only your message, the summary and the answer
+entrar en «{}»	go into “{}”
+entrar en «{carpeta}»	go into “{carpeta}”
+Es nuevo	It's new
+Es para escribirle a un programa que ya está en marcha.	It's to write to a program that's already running.
+Es un archivo delicado: con él se cambia cómo trabaja Claude Code.	It's a delicate file: it changes how Claude Code works.
+Es un archivo delicado: con él se cambia cómo trabajan tus programas.	It's a delicate file: it changes how your programs work.
+Es un enlace a otro sitio: en realidad toca {sitio}	It's a link to somewhere else: it really touches {sitio}
+Esa dirección no existe, o no hay internet.	That address doesn't exist, or there's no internet.
+Escribe	Writes
+Escribe el plan antes de empezar	Writes the plan before starting
+Escribe la guía de este proyecto, su CLAUDE.md	Writes this project's guide, its CLAUDE.md
+Escribe la prueba primero y luego lo que la pasa	Writes the test first, then what makes it pass
+Escribe o explica las normas de Claude Approvals	Writes or explains the Claude Approvals rules
+escribir cualquier archivo	write any file
+Está apagada.	It's off.
+Esta conversación ya no está en el ordenador. Lo que mandes ahora empieza otra, sin lo de antes.	This conversation is no longer on this computer. What you send now starts a new one, without what came before.
+Esta conversación ya no está en el ordenador. Lo que mandes ahora empieza otra, y se le cuenta lo que ves aquí.	This conversation is no longer on the computer. What you send now starts another one, and it is told what you see here.
+Está fuera de la carpeta de este proyecto.	It's outside this project's folder.
+Este chat está encerrado en una carpeta, y esto puede tocar cualquier cosa.	This chat is locked to a folder, and this can touch anything.
+Estilos, colores y letras para elegir al diseñar una pantalla	Styles, colors and fonts to choose from when designing a screen
+Explora	Explores
+Falta entrar con tu cuenta.	You still need to sign in with your account.
+Guarda en el escritorio lo que tiene en la memoria	Saves what it has in memory to the desktop
+Ha acabado con un error ({subtipo}).	It ended with an error ({subtipo}).
+Ha fallado lo que hacía de fondo	What it was doing in the background failed
+Ha llegado al límite de pasos seguidos.	It reached the limit of steps in a row.
+Ha llegado al límite de una respuesta.	It reached the limit for one answer.
+Ha pedido un permiso que Lup aún no sabe enseñar, y se le ha dicho que no.	It asked for a permission Lup can't show yet, and was told no.
+Ha tardado demasiado en contestar.	It took too long to answer.
+Hace falta un plan de pago de Claude, y haber entrado con esa cuenta.	You need a paid Claude plan, and to have signed in with that account.
+Hace widgets de Claude para un iPhone	Makes Claude widgets for an iPhone
+Hace widgets de Claude para un móvil Android	Makes Claude widgets for an Android phone
+Investiga en internet y entrega un informe con sus fuentes	Researches online and hands you a report with its sources
+Investiga y hace encargos de varios pasos	Researches and does jobs with several steps
+La persona ha dicho que no.	The person said no.
+La versión antigua de design-taste-frontend	The old version of design-taste-frontend
+Las conexiones con otros programas	The connections with other programs
+Le cuenta al modo automático cómo trabajas	Tells automatic mode how you work
+Le enseña a abrir el programa de este proyecto	Teaches it to open this project's program
+Le pones una meta y no para hasta cumplirla	You give it a goal and it doesn't stop until it's met
+Lee	Reads
+Lee páginas de internet	Reads web pages
+Lee, crea y cambia documentos de Word	Reads, creates and edits Word documents
+Lee, crea y cambia hojas de cálculo	Reads, creates and edits spreadsheets
+Lee, crea y cambia presentaciones de PowerPoint	Reads, creates and edits PowerPoint presentations
+Lee, crea, une y rellena archivos PDF	Reads, creates, merges and fills in PDF files
+leer cualquier archivo	read any file
+Limpia lo que ha cambiado, y sigue haciendo lo mismo	Cleans up what changed, and it still does the same
+Lleva acentos o «ñ», y con esas letras Claude Code pregunta aunque la orden solo lea.	It has accents or “ñ”, and with those letters Claude Code asks even if the command only reads.
+Lleva otra orden dentro que no se puede mirar antes.	It has another command inside that can't be checked beforehand.
+Lleva tu sistema de diseño a Claude Design	Takes your design system to Claude Design
+Lo borra	Deletes it
+Lo deja igual que está	Leaves it just as it is
+Lo ejecuta fuera de la carpeta de este proyecto: {donde}	It runs it outside this project's folder: {donde}
+lo que empiece por «{}»	anything starting with “{}”
+lo que hay en «{suya}»	what's in “{suya}”
+Lo que llevas gastado y lo que te queda	What you've used and what you have left
+Lo reescribe entero	Rewrites it entirely
+Maneja los programas de tu ordenador	Uses the programs on your computer
+Maneja un navegador y prueba webs	Drives a browser and tests websites
+Mes	Month
+Mide lo bien que revisa el código de este proyecto	Measures how well it reviews this project's code
+No encuentro ese programa en el ordenador.	I can't find that program on this computer.
+No encuentro ese programa o esa dirección.	I can't find that program or that address.
+No ha dicho dónde se sigue.	It didn't say where to follow it.
+No ha querido contestar a esto.	It didn't want to answer this.
+Para lo que no encaja en ningún otro	For whatever doesn't fit any other
+Permitir siempre {}	Always allow {}
+Permitir siempre cambiar estos archivos en este hilo	Always allow changing these files in this chat
+Permitir siempre conectarse a {sitio} en este hilo	Always allow connecting to {sitio} in this chat
+Permitir siempre esta misma orden en este hilo	Always allow this same command in this chat
+Pide a otro ayudante que revise lo hecho	Asks another helper to review the work
+Pide una clave, o la que tiene no vale.	It asks for a key, or the one it has isn't valid.
+Piensa cómo hacer algo antes de empezar	Thinks through how to do something before starting
+Piensa la idea contigo antes de hacer nada	Thinks the idea through with you before doing anything
+Planea	Plans
+Pone al día un paso	Updates a step
+Pone en marcha los complementos que han cambiado	Starts the add-ons that have changed
+Pone o quita el modo rápido	Turns fast mode on or off
+por qué	why
+Prepara la línea de abajo de Claude en el terminal	Sets up Claude's bottom line in the terminal
+Prepara sus herramientas	Gets its tools ready
+Prueba el cambio y te dice si funciona	Tests the change and tells you whether it works
+Qué habilidades ocupan sitio sin usarse	Which skills take up room without being used
+Quiere conectarse a {sitio}.	It wants to connect to {sitio}.
+Reparte el trabajo	Hands out the work
+Reparte encargos sueltos entre varios ayudantes a la vez	Hands separate jobs to several helpers at once
+Reparte un cambio grande entre varios ayudantes	Splits a big change between several helpers
+Repite un encargo cada cierto tiempo	Repeats a job every so often
+Resume la conversación en una línea	Sums up the conversation in one line
+Resume lo hablado para hacer sitio	Summarizes what was said to make room
+Revisa la seguridad de lo que ha cambiado	Checks the security of what changed
+Revisa pantallas con las normas de diseño de Apple	Checks screens against Apple's design guidelines
+Revisa que Claude Code esté bien puesto y lo arregla	Checks that Claude Code is set up right, and fixes it
+Sale del proyecto	Goes outside the project
+Se corta nada más conectar.	It drops as soon as it connects.
+Se ha parado lo que hacía de fondo	What it was doing in the background stopped
+Se queda trabajando de fondo.	Keeps working in the background.
+Semana	Week
+Si dices que sí, podrá escribir en todo lo que hay en {raiz} hasta que acabe este hilo.	If you say yes, it can write to everything in {raiz} until this chat ends.
+Sigue de fondo.	Still in the background.
+Sigue en marcha hasta que se pare.	Keeps running until it's stopped.
+Sigue un plan dando cada paso a un ayudante	Follows a plan, giving each step to a helper
+Sigue un plan ya escrito, paso a paso	Follows a plan that's already written, step by step
+Solo cambian los finales de línea	Only the line endings change
+Su manera de contestar	The way it answers
+Te enseña su plan	Shows you its plan
+Te pregunta	Asks you
+todo, también borrar y ejecutar cualquier orden	everything, including deleting and running any command
+Trabaja en una copia aparte, sin tocar lo que hay	Works in a separate copy, without touching what's there
+Trae lo que otra IA recuerda de ti	Brings over what another AI remembers about you
+Trae los ajustes de otra IA de programar	Brings over the settings from another coding AI
+Tu cuenta de Claude lo tiene desactivado.	Your Claude account has it turned off.
+Tu organización lo tiene desactivado.	Your organization has it turned off.
+Tu resumen de la mañana	Your morning summary
+Un estilo sobrio, de revista, en un solo tono cálido	A restrained, magazine-like style in a single warm tone
+Un estilo tranquilo y cuidado, con mucho aire	A calm, careful style with plenty of space
+Un informe de cómo usas Claude Code	A report on how you use Claude Code
+Una guía para que tu equipo empiece con Claude Code	A guide for your team to get started with Claude Code
+Una revisión a fondo en la nube. Cuesta de 5 a 25 dólares	An in-depth review in the cloud. It costs 5 to 25 dollars
+Usa	Uses
+Usa el navegador de la aplicación de Claude	Uses the Claude app's browser
+Usa la habilidad	Uses the skill
+Usa tu Chrome, con la extensión de Claude	Uses your Chrome, with the Claude extension
+usar cualquier habilidad	use any skill
+usar la habilidad 	use the skill 
+usar todo lo de {}	use everything from {}
+Va sin la caja de protección.	It runs without the sandbox.
+Vigila	Watches
+Vuelve a leer las habilidades que han cambiado	Reads the skills that have changed again

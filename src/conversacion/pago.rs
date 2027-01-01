@@ -12,6 +12,7 @@ use crate::charla::Pieza;
 use crate::claves::{Claves, LA_DE_WINDOWS};
 use crate::guardado::Gusto;
 use crate::ias::Ia;
+use crate::idioma::{di, t};
 use crate::listas::Listas;
 use crate::motor::{Capacidades, FALTA_ENTRAR, Suceso};
 use crate::tema::ConTintes as _;
@@ -43,14 +44,29 @@ impl Conversacion {
         Claves::por_uso(self.hilo.ia, self.hilo.clave_de.as_deref(), modelo.as_deref(), &propias, cx)
     }
 
+    /// Lo que se pone junto al modelo si cuesta dinero. En OpenCode, sin saber cuál es, no se puede asegurar.
+    pub(super) fn lo_que_cobra(&self, cx: &App) -> Option<&'static str> {
+        let no_se_sabe = || self.hilo.ia == Ia::OpenCode && self.uso().nombre(&self.sabe(cx)).is_none();
+        self.por_uso(cx).map(|_| if no_se_sabe() { t!("Puede costar") } else { t!("Por uso") })
+    }
+
+    /// El modelo, por su nombre, y si cuesta dinero: lo que no es igual en dos chats con la misma IA.
+    pub fn con_que_va(&self, cx: &App) -> (Option<String>, Option<&'static str>) {
+        (self.uso().nombre(&self.sabe(cx)), self.lo_que_cobra(cx))
+    }
+
     /// Lo que cuenta de sí misma al abrirse. Si resulta que cobra por uso y no se sabía, se dice en el chat.
-    pub(super) fn dice_lo_que_sabe(&mut self, dice: Capacidades, cx: &mut Context<Self>) {
+    pub(super) fn dice_lo_que_sabe(&mut self, mut dice: Capacidades, cx: &mut Context<Self>) {
         let (ia, proyecto) = (self.hilo.ia, self.hilo.proyecto.clone());
         let ya_se_sabia = Listas::de(ia, &proyecto, cx).is_some_and(|sabe| sabe.cobra == Some(true));
         if self.abierta_con.is_none() && dice.cobra == Some(true) && !ya_se_sabia {
             let nombre = ia.nombre();
-            let dicho = format!("{nombre} lleva una clave puesta en sus ajustes: este chat se paga por uso, no con tu plan.");
+            let dicho = t!("{nombre} lleva una clave puesta en sus ajustes: este chat se paga por uso, no con tu plan.");
             self.nueva_pieza(Pieza::Aviso(dicho), cx);
+        }
+        if ia == Ia::OpenCode && !self.claves_dadas.is_empty() {
+            // Con la clave de un proveedor delante puede empezar con uno de los suyos, y sin ella sería otro.
+            dice.de_siempre = None;
         }
         Listas::apunta(ia, &proyecto, Claves::sin_lo_de_la_clave(self.abierta_con.as_deref(), dice), cx);
     }
@@ -60,14 +76,14 @@ impl Conversacion {
         self.cambia_de_pago(gusto, cx);
         let como = match self.por_uso(cx) {
             Some(dicho) => a_media_frase(&dicho),
-            None if self.hilo.clave_de.is_some() => "con el modelo de tu ordenador, que no cobra nadie".into(),
-            None => format!("con tu cuenta de {}", self.hilo.ia.nombre()),
+            None if self.hilo.clave_de.is_some() => t!("con el modelo de tu ordenador, que no cobra nadie").into(),
+            None => t!("con tu cuenta de {}", self.hilo.ia.nombre()),
         };
         let corta = match self.de_fondo.len() {
             0 => String::new(),
-            _ => " Al mandarlo se cierra lo que tiene de fondo.".into(),
+            _ => t!(" Al mandarlo se cierra lo que tiene de fondo.").into(),
         };
-        self.di_desde_cuando(format!("{DESDE_AHORA}{como}.{corta}"), cx);
+        self.di_desde_cuando(format!("{}{como}.{corta}", di(DESDE_AHORA)), cx);
     }
 
     fn cambia_de_pago(&mut self, gusto: &Gusto, cx: &mut Context<Self>) {
@@ -85,7 +101,7 @@ impl Conversacion {
         // En uno sin empezar ya lo dice el botón.
         let Some(ultima) = ultima else { return };
         match &mut self.charla.piezas[ultima] {
-            Pieza::Aviso(antes) if antes.starts_with(DESDE_AHORA) => {
+            Pieza::Aviso(antes) if antes.starts_with(di(DESDE_AHORA)) => {
                 *antes = dicho;
                 self.repinta(Toque::Cambia(ultima), cx);
             }
@@ -95,14 +111,17 @@ impl Conversacion {
 
     /// Lo que está abierto lleva una clave que ya no es la que toca, o le falta una.
     pub(super) fn paga_de_otra_manera(&self, cx: &App) -> bool {
-        let clave_de = self.hilo.clave_de.as_deref();
-        let otra = self.abierta_con.as_deref() != clave_de || self.claves_dadas != Claves::huella(self.hilo.ia, clave_de, cx);
-        self.motor.is_some() && otra
+        self.motor.is_some() && (self.abierta_con != self.hilo.clave_de || self.claves_dadas != self.la_que_toca(cx))
+    }
+
+    /// Qué clave lleva este chat con lo que hay elegido, sin decirla.
+    pub(super) fn la_que_toca(&self, cx: &App) -> String {
+        Claves::huella(self.hilo.ia, self.hilo.clave_de.as_deref(), self.hilo.modelo.as_deref(), cx)
     }
 
     /// Se cierra, y al mandar se abre con lo nuevo.
     pub(super) fn suelta_si_paga_de_otra_manera(&mut self, cx: &App) {
-        if self.paga_de_otra_manera(cx) {
+        if self.se_abre_de_otra_manera(cx) {
             self.suelta_el_motor();
             self.de_fondo.clear();
             self.permisos.clear();
@@ -131,13 +150,13 @@ impl Conversacion {
         if self.hilo.ia != Ia::Claude || !Claves::hay_en_windows() {
             return None;
         }
-        let usa = Button::new("con-la-de-windows").small().outline().label("Usar esa clave").on_click(cx.listener(|este, _, _, cx| {
+        let usa = Button::new("con-la-de-windows").small().outline().label(t!("Usar esa clave")).on_click(cx.listener(|este, _, _, cx| {
             let gusto = Gusto { clave_de: Some(LA_DE_WINDOWS.into()), ..lo_elegido(&este.hilo) };
             // Acaba de leer que cobra, y es para lo que ya ha escrito: en el chat no hay nada que añadir.
             este.cambia_de_pago(&gusto, cx);
             este.repite_en_su_sitio(cx);
         }));
-        let dicho = "O sin cuenta: en las variables de Windows tienes una clave de Anthropic. Con ella se paga por uso.";
+        let dicho = t!("O sin cuenta: en las variables de Windows tienes una clave de Anthropic. Con ella se paga por uso.");
         Some(
             div()
                 .h_flex()

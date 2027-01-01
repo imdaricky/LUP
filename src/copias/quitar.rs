@@ -16,6 +16,7 @@ use super::{
     Copia, Git, IGNORADOS, MARCA, comprueba, es_de_git, instantanea, llevar, lo_que_falta, quita_la_rama, sitio_de, sitios,
 };
 use crate::guardado::{Lectura, escribe_json, insiste, lee_json};
+use crate::idioma::t;
 
 /// Lo que hay dentro de una copia que se quiere quitar.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -51,7 +52,7 @@ pub fn que_lleva(copia: &Copia) -> anyhow::Result<Dentro> {
         return Ok(Dentro { rescatado, a_medio_quitar, ..Default::default() });
     }
     let git = Git::en(&copia.raiz);
-    let ahora = instantanea(&copia.raiz, std::slice::from_ref(&copia.base), "Como estaba la copia")?;
+    let ahora = instantanea(&copia.raiz, std::slice::from_ref(&copia.base), t!("Como estaba la copia"))?;
     let ya_estaba = copia.llevada.as_ref().map_or(&copia.base, |llevada| &llevada.copia);
     let distintos = git.trozos(&["diff-tree", "-r", "-z", "--name-only", "--no-renames", ya_estaba, &ahora.arbol])?;
     let puntas = puntas(git, copia)?;
@@ -113,11 +114,11 @@ struct Quitando {
 pub(super) fn quita_de(sitio: &Path, copia: &Copia, visto: &Dentro) -> anyhow::Result<Option<PathBuf>> {
     let _turno = llevar::turno();
     let suya = copia.marca().is_some() && esta_dentro(sitio, &copia.raiz);
-    anyhow::ensure!(suya, "Esa carpeta no la ha hecho Lup: no se toca.");
-    let falta = || format!("Para quitar la copia hace falta {}, y git no la encuentra", copia.proyecto.display());
+    anyhow::ensure!(suya, t!("Esa carpeta no la ha hecho Lup: no se toca."));
+    let falta = || t!("Para quitar la copia hace falta {}, y git no la encuentra", copia.proyecto.display());
     let donde = sitios(&copia.proyecto).with_context(falta)?;
     let git = Git::en(&donde.raiz);
-    anyhow::ensure!(que_lleva(copia)?.sello == visto.sello, "La copia ha cambiado mientras tanto: vuelve a mirarla.");
+    anyhow::ensure!(que_lleva(copia)?.sello == visto.sello, t!("La copia ha cambiado mientras tanto: vuelve a mirarla."));
     let nota = llevar::lo_de(&donde, copia).join(QUITANDO);
     let de_antes = match lee_json::<Quitando>(&nota) {
         // Si la copia sigue entera, se empieza otra vez: la IA puede haber seguido trabajando en ella.
@@ -143,7 +144,7 @@ pub(super) fn quita_de(sitio: &Path, copia: &Copia, visto: &Dentro) -> anyhow::R
     if copia.raiz.exists() {
         // Escrita así, Windows no mira qué nombres son ni lo largos que son.
         suelta_los_accesos(&fs::canonicalize(&copia.raiz)?)
-            .context("En la copia hay un acceso a otra carpeta que no se deja quitar")?;
+            .context(t!("En la copia hay un acceso a otra carpeta que no se deja quitar"))?;
     }
     if la_tiene_git {
         // Lo que no haya podido con ello se mira abajo.
@@ -152,7 +153,7 @@ pub(super) fn quita_de(sitio: &Path, copia: &Copia, visto: &Dentro) -> anyhow::R
     if copia.raiz.exists() {
         let queda = || {
             let donde = copia.raiz.display();
-            format!("Aún queda algo en {donde}, y la copia sigue en la lista para que lo vuelvas a probar")
+            t!("Aún queda algo en {donde}, y la copia sigue en la lista para que lo vuelvas a probar")
         };
         quita_los_restos(git, copia).with_context(queda)?;
     }
@@ -185,7 +186,7 @@ pub(super) fn suelta_los_accesos(carpeta: &Path) -> io::Result<()> {
 /// reconocer la copia. Se les cambia el nombre a esos, se le vuelve a presentar lo que queda y lo quita él.
 fn quita_los_restos(git: Git, copia: &Copia) -> anyhow::Result<()> {
     // Escrita así, Windows no mira qué nombres son.
-    cambia_los_nombres(&fs::canonicalize(&copia.raiz)?).context("Hay un archivo que no se deja quitar")?;
+    cambia_los_nombres(&fs::canonicalize(&copia.raiz)?).context(t!("Hay un archivo que no se deja quitar"))?;
     let aqui = copia.raiz.to_string_lossy();
     if !es_de_git(git, copia)? {
         // En una carpeta con cosas git no hace una copia: se hace al lado, vacía, y se le dice que ahora es esta.
@@ -202,8 +203,8 @@ fn quita_los_restos(git: Git, copia: &Copia) -> anyhow::Result<()> {
         fs::remove_dir(&al_lado)?;
         git.bruto(&["worktree", "repair", &aqui], b"")?;
     }
-    git.bruto(&["worktree", "remove", "--force", &aqui], b"").context("Git no ha podido con ello")?;
-    anyhow::ensure!(!copia.raiz.exists(), "Git no ha podido con ello");
+    git.bruto(&["worktree", "remove", "--force", &aqui], b"").context(t!("Git no ha podido con ello"))?;
+    anyhow::ensure!(!copia.raiz.exists(), t!("Git no ha podido con ello"));
     Ok(())
 }
 
@@ -238,6 +239,6 @@ fn esta_dentro(sitio: &Path, raiz: &Path) -> bool {
 fn nadie_la_usa(raiz: &Path) -> anyhow::Result<()> {
     let otro = raiz.with_extension("quitando");
     insiste(10, || fs::rename(raiz, &otro))
-        .context("Algo tiene abierta esa copia: un terminal, un programa o un archivo. Ciérralo y vuelve a probar")?;
-    insiste(40, || fs::rename(&otro, raiz)).with_context(|| format!("La copia se ha quedado en {}", otro.display()))
+        .context(t!("Algo tiene abierta esa copia: un terminal, un programa o un archivo. Ciérralo y vuelve a probar"))?;
+    insiste(40, || fs::rename(&otro, raiz)).with_context(|| t!("La copia se ha quedado en {}", otro.display()))
 }

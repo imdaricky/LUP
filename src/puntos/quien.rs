@@ -1,7 +1,7 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Qué archivos no están como entonces, y de quién es cada cambio.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::foto::{Hojas, se_guardo};
 
@@ -24,6 +24,8 @@ pub struct Cambiado {
     pub ruta: String,
     /// La huella de cómo estaba. Nada, si no estaba.
     pub antes: Option<String>,
+    /// La de cómo está ahora. Nada, si ya no está.
+    pub ahora: Option<String>,
     pub mano: Mano,
     /// Es el mismo archivo en otro sitio: el que falta allí está aquí, o al revés.
     pub pareja: Option<String>,
@@ -41,10 +43,11 @@ fn por_nombre(hojas: &Hojas) -> BTreeMap<String, (&str, &str)> {
 }
 
 /// Lo que hay que cambiar para volver a `antes`, lo de la IA primero, y los que no se guardaron. `turnos`: los del chat
-/// desde ese mensaje.
-pub fn que_ha_cambiado(antes: &Hojas, ahora: &Hojas, turnos: &[Turno]) -> (Vec<Cambiado>, Vec<String>) {
+/// desde ese mensaje. `ajenos`: los que dicen haber tocado otros chats que trabajaban a la vez, o después.
+pub fn que_ha_cambiado(antes: &Hojas, ahora: &Hojas, turnos: &[Turno], ajenos: &[String]) -> (Vec<Cambiado>, Vec<String>) {
     let (habia, hay) = (por_nombre(antes), por_nombre(ahora));
     let turnos: Vec<DeQuien> = turnos.iter().map(DeQuien::de).collect();
+    let ajenos: HashSet<String> = ajenos.iter().map(|ruta| ruta.to_lowercase()).collect();
     let (mut cambiados, mut sin_guardar) = (vec![], vec![]);
     let nombres = habia.keys().chain(hay.keys().filter(|clave| !habia.contains_key(*clave)));
     for clave in nombres {
@@ -58,10 +61,15 @@ pub fn que_ha_cambiado(antes: &Hojas, ahora: &Hojas, turnos: &[Turno]) -> (Vec<C
             sin_guardar.push(ruta);
             continue;
         }
-        let mano = de_quien(clave, es.map(|es| es.1), &turnos);
-        cambiados.push(Cambiado { ruta, antes: era.map(|era| era.1.to_string()), mano, pareja: None });
+        let mano = match de_quien(clave, es.map(|es| es.1), &turnos) {
+            Mano::Mientras if ajenos.contains(clave) => Mano::Otra,
+            Mano::Suya if ajenos.contains(clave) => Mano::Despues,
+            suya => suya,
+        };
+        let huella = |uno: Option<&(&str, &str)>| uno.map(|uno| uno.1.to_string());
+        cambiados.push(Cambiado { ruta, antes: huella(era), ahora: huella(es), mano, pareja: None });
     }
-    empareja(&mut cambiados, &hay);
+    empareja(&mut cambiados);
     cambiados.sort_by(|uno, otro| (uno.mano, &uno.ruta).cmp(&(otro.mano, &otro.ruta)));
     (cambiados, sin_guardar)
 }
@@ -98,13 +106,13 @@ fn de_quien(clave: &str, es: Option<&str>, turnos: &[DeQuien]) -> Mano {
 }
 
 /// Uno que ya no está y otro nuevo que dice lo mismo: se ha movido. Solo si no hay duda de cuál es cuál.
-fn empareja(cambiados: &mut [Cambiado], hay: &BTreeMap<String, (&str, &str)>) {
+fn empareja(cambiados: &mut [Cambiado]) {
     let mut faltan: HashMap<String, Vec<usize>> = HashMap::new();
     let mut nuevos: HashMap<String, Vec<usize>> = HashMap::new();
     for (ix, uno) in cambiados.iter().enumerate() {
-        match (&uno.antes, hay.get(&uno.ruta.to_lowercase())) {
+        match (&uno.antes, &uno.ahora) {
             (Some(era), None) => faltan.entry(era.clone()).or_default().push(ix),
-            (None, Some(es)) => nuevos.entry(es.1.to_string()).or_default().push(ix),
+            (None, Some(es)) => nuevos.entry(es.clone()).or_default().push(ix),
             _ => {}
         }
     }
@@ -133,9 +141,9 @@ mod pruebas {
 
     #[test]
     fn un_cambio_de_mayusculas_no_borra_nada() {
-        let (cambiados, _) = que_ha_cambiado(&hojas(&[("Leeme.md", "1")]), &hojas(&[("LEEME.md", "1")]), &[]);
+        let (cambiados, _) = que_ha_cambiado(&hojas(&[("Leeme.md", "1")]), &hojas(&[("LEEME.md", "1")]), &[], &[]);
         assert_eq!(cambiados, []);
-        let (cambiados, _) = que_ha_cambiado(&hojas(&[("Leeme.md", "1")]), &hojas(&[("LEEME.md", "2")]), &[]);
+        let (cambiados, _) = que_ha_cambiado(&hojas(&[("Leeme.md", "1")]), &hojas(&[("LEEME.md", "2")]), &[], &[]);
         assert_eq!(rutas(&cambiados), [("Leeme.md", Some("1"))]);
     }
 
@@ -143,8 +151,18 @@ mod pruebas {
     fn lo_que_no_se_guardo_ni_se_devuelve_ni_se_borra() {
         let antes = hojas(&[("video.mp4", "~10-1"), ("quieto.bin", "~5-1"), ("era.txt", "1")]);
         let ahora = hojas(&[("video.mp4", "~11-2"), ("quieto.bin", "~5-1"), ("nuevo.iso", "~99-3"), ("era.txt", "~50-2")]);
-        let (cambiados, sin_guardar) = que_ha_cambiado(&antes, &ahora, &[]);
+        let (cambiados, sin_guardar) = que_ha_cambiado(&antes, &ahora, &[], &[]);
         assert_eq!((rutas(&cambiados), sin_guardar), (vec![("era.txt", Some("1"))], vec!["video.mp4".into(), "nuevo.iso".into()]));
+    }
+
+    #[test]
+    fn si_otro_chat_dice_que_lo_ha_tocado_no_es_solo_de_ella() {
+        let (antes, ahora) = (hojas(&[("a", "1"), ("b", "1"), ("c", "1")]), hojas(&[("a", "2"), ("b", "2"), ("c", "2")]));
+        let (tocados, ajenos) = (["a".to_string(), "c".into()], ["A".to_string(), "b".into()]);
+        let turno = Turno { antes: Some(antes.clone()), despues: Some(ahora.clone()), tocados: &tocados };
+        let (cambiados, _) = que_ha_cambiado(&antes, &ahora, &[turno], &ajenos);
+        let manos: Vec<_> = cambiados.iter().map(|uno| (uno.ruta.as_str(), uno.mano)).collect();
+        assert_eq!(manos, [("c", Mano::Suya), ("b", Mano::Otra), ("a", Mano::Despues)]);
     }
 
     #[test]
@@ -152,7 +170,7 @@ mod pruebas {
         let (antes, ahora) = (hojas(&[("a.rs", "1"), ("x", "7"), ("y", "7")]), hojas(&[("src/a.rs", "1"), ("z", "7")]));
         let tocados = ["src/a.rs".to_string()];
         let turno = Turno { antes: Some(antes.clone()), despues: Some(ahora.clone()), tocados: &tocados };
-        let (cambiados, _) = que_ha_cambiado(&antes, &ahora, &[turno]);
+        let (cambiados, _) = que_ha_cambiado(&antes, &ahora, &[turno], &[]);
         let de = |ruta: &str| cambiados.iter().find(|uno| uno.ruta == ruta).map(|uno| (uno.mano, uno.pareja.as_deref())).unwrap();
         assert_eq!((de("a.rs"), de("src/a.rs")), ((Mano::Suya, Some("src/a.rs")), (Mano::Suya, Some("a.rs"))));
         // Con dos iguales que faltan no se sabe cuál es el que se ha movido.

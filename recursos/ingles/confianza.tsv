@@ -1,0 +1,54 @@
+¿Te fías de «{nombre}»?	Do you trust “{nombre}”?
+«{nombre}» ha cambiado. ¿Te sigues fiando?	“{nombre}” has changed. Do you still trust it?
+(vacío)	(empty)
+{}: {orden}. Ver dónde lo dice	{}: {orden}. See where it says so
+{cosas}. Hasta que contestes, aquí no se abre nada.	{cosas}. Nothing opens here until you answer.
+Ahora trae {varias} cosas más que se ponen en marcha solas	It now has {varias} more things that start on their own
+Ahora trae algo más que se pone en marcha solo	It now has something else that starts on its own
+Al abrirla con VS Code	When you open it with VS Code
+Al cambiar de rama o traer cambios	When switching branches or pulling changes
+Al cambiar un archivo	When a file changes
+Al comparar archivos	When comparing files
+Al empezar, un añadido	An add-on, when starting
+Al guardar en git	When committing in git
+Al hablar con el sitio donde se sube	When talking to the place it is uploaded to
+Al juntar cambios	When merging changes
+Al mirar o sacar un archivo con git	When looking at or checking out a file with git
+Al pedir tu cuenta para subir o traer	When asking for your account to push or pull
+Al poner al día lo de dentro	When updating what is inside
+Al subir a internet	When pushing to the internet
+Al subir o traer cambios	When pushing or pulling changes
+Al traer cambios	When pulling changes
+Al usar git	When using git
+Al usar git, los ganchos de esta carpeta	When git is used, this folder’s hooks
+Aún no has dicho si te fías de esta carpeta.	You have not said yet whether you trust this folder.
+Cada vez que se mira qué ha cambiado	Every time it checks what has changed
+Cambia por dónde va	Changes where it goes through
+Cuando git enseña algo	When git shows something
+Cuando git pide escribir algo	When git asks you to write something
+Elegir otra	Choose another
+Es demasiado grande para mirarlo	It is too big to look at
+Está mal escrito	It is badly written
+Lo que hables pasa por	What you say goes through
+Me fío	I trust it
+Mientras está abierto	While it is open
+No es texto normal	It is not plain text
+No se deja leer	It can’t be read
+No se entiende lo que lanza	There is no telling what it runs
+No se puede mirar entero	It can’t be looked at in full
+Para sacar una clave	To get a key
+puede hacer cualquier cosa	can do anything
+puede lanzar cualquier orden	can run any command
+puede lanzar órdenes	can run commands
+Se recuerda. Si cambia, se vuelve a preguntar	It is remembered. If it changes, you are asked again
+Si se usa «git {suyo}»	If “git {suyo}” is used
+sin nombre	no name
+Sin preguntarte	Without asking you
+Su conexión «{}»	Its connection “{}”
+Su conexión «{nombre}»	Its connection “{nombre}”
+Trae {varias} cosas que se ponen en marcha solas	It has {varias} things that start on their own
+Trae algo que se pone en marcha solo	It has something that starts on its own
+Trae más ajustes de otro archivo	Brings in more settings from another file
+un gancho	a hook
+Ver las {hay}	See all {hay}
+Y {sobran} más.	And {sobran} more.

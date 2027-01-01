@@ -1,0 +1,17 @@
+{} está ahora detrás de un enlace a otra carpeta. No se ha tocado nada.	{} is now behind a link to another folder. Nothing was touched.
+{} no se deja escribir: {error}.	{} can't be written: {error}.
+Claude aún está guardando las copias de los archivos. Prueba otra vez en un momento.	Claude is still saving the copies of the files. Try again in a moment.
+Claude no ha podido: {porque}	Claude couldn't: {porque}
+Claude se ha cerrado, o tarda demasiado en contestar.	Claude closed, or is taking too long to answer.
+Claude ya no tiene guardada esta conversación.	Claude no longer has this conversation saved.
+Claude ya no tiene las copias de esos archivos. No se ha tocado nada.	Claude no longer has the copies of those files. Nothing was touched.
+Cómo estaba está guardado en {}	How it was is saved in {}
+Esta versión de Claude Code no sabe devolver los archivos. Ponlo al día y prueba otra vez.	This version of Claude Code can't put files back. Update it and try again.
+Han vuelto, pero no se podrá deshacer desde aquí. {} {error}	They're back, but it can't be undone from here. {} {error}
+Los archivos han cambiado mientras lo mirabas. No se ha tocado nada: míralo otra vez.	The files changed while you were looking. Nothing was touched: look again.
+No ha dicho por qué.	It didn't say why.
+No se deja leer {}: {error}	{} can't be read: {error}
+No se ha tocado nada: antes hay que guardar cómo está todo, y no se ha podido. {error}	Nothing was touched: how everything is has to be saved first, and it couldn't be. {error}
+Todo sigue como estaba.	Everything is still as it was.
+Un archivo que se tenía que quedar como estaba no se ha dejado escribir. {}	A file that had to stay as it was couldn't be written. {}
+Ya no está guardado cómo estaba {}: {error}.	How {} was is no longer saved: {error}.

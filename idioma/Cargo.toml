@@ -1,0 +1,10 @@
+[package]
+name = "lup-idioma"
+version = "0.1.0"
+edition = "2024"
+description = "Pone cada frase de Lup en español o en inglés"
+publish = false
+license-file = "../LICENSE"
+
+[lib]
+proc-macro = true

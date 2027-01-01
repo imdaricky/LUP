@@ -10,8 +10,11 @@ use serde_json::{Value, json};
 
 use super::{Imagen, 
     Capacidades, ClaseOpcion, ClasePermiso, DeSiempre, FALTA_ENTRAR, FUERA, Lengua, Limite, Modelo, Opcion,
-    OpcionPermiso, Orden, Permiso, Pregunta, Respuesta, Retoma, Suceso, cae_fuera, texto,
+    OpcionPermiso, Orden, Permiso, Pregunta, Respuesta, Retoma, Suceso, YA_NO_ESTA, cae_fuera, texto, ya_no_la_tiene,
 };
+use super::imagenes::las_trae;
+use crate::idioma::{di, t};
+use crate::largos::cache::Cache;
 use crate::lleno::Lleno;
 
 enum Espera {
@@ -24,6 +27,8 @@ enum Espera {
     /// Algo que se le ha escrito con el turno en marcha.
     AMitad(String),
     Limites,
+    /// Puede que su versión no lo tenga, y entonces no pasa nada.
+    SiSabe,
     Otra,
 }
 
@@ -107,6 +112,9 @@ impl Codex {
         if let Some(error) = linea.get("error") {
             let dicho = texto(error, "message").to_string();
             let suceso = match espera {
+                Some(Espera::Hilo) if self.retoma.is_some() && ya_no_la_tiene(&dicho) => {
+                    Suceso::FinTurno { error: Some(YA_NO_ESTA.into()) }
+                }
                 Some(Espera::Saludo | Espera::Hilo) => Suceso::Cerrado(Some(dicho)),
                 Some(Espera::Turno(escrito)) => {
                     let vuelve = escrito.into_iter().map(Suceso::Devuelto);
@@ -114,7 +122,7 @@ impl Codex {
                 }
                 // Ha acabado justo antes, o es un turno al que no se le puede añadir nada: ya se le dirá.
                 Some(Espera::AMitad(id)) => return (self.vuelve_sin_leer(&id), vec![]),
-                Some(Espera::Limites | Espera::Modelos) => return (vec![], vec![]),
+                Some(Espera::Limites | Espera::Modelos | Espera::SiSabe) => return (vec![], vec![]),
                 _ => Suceso::Aviso(dicho),
             };
             return (vec![suceso], vec![]);
@@ -274,7 +282,12 @@ impl Codex {
                 vec![herramienta(&nombre, cosa["arguments"].clone())]
             }
             ("webSearch", false) => vec![herramienta("WebSearch", json!({"query": cosa["query"]}))],
-            ("mcpToolCall" | "webSearch", true) => vec![fin(String::new())],
+            ("mcpToolCall" | "webSearch", true) => {
+                las_trae(&id, &cosa["result"]["content"]).into_iter().chain([fin(String::new())]).collect()
+            }
+            ("imageView", true) if cosa["path"].is_string() => {
+                vec![herramienta("Read", json!({"file_path": cosa["path"]})), fin(String::new())]
+            }
             ("contextCompaction", true) => {
                 vec![Suceso::Resumido(String::new())]
             }
@@ -287,33 +300,33 @@ impl Codex {
         let mut avisos: Vec<String> = vec![];
         let mut para_contestar = Value::Null;
         // Lo que da «siempre» es distinto para cada cosa: la misma orden exacta, los mismos archivos o el mismo sitio.
-        let mut siempre = "Permitir siempre esta misma orden en este hilo".to_string();
+        let mut siempre = t!("Permitir siempre esta misma orden en este hilo").to_string();
         let (herramienta, mut entrada, clase) = match texto(linea, "method") {
             "item/commandExecution/requestApproval" => {
                 let sitio = texto(&datos["networkApprovalContext"], "host");
                 if !sitio.is_empty() {
-                    avisos.push(format!("Quiere conectarse a {sitio}."));
-                    siempre = format!("Permitir siempre conectarse a {sitio} en este hilo");
+                    avisos.push(t!("Quiere conectarse a {sitio}."));
+                    siempre = t!("Permitir siempre conectarse a {sitio} en este hilo");
                 }
                 if texto(datos, "kind") == "writeStdin" {
-                    avisos.push("Es para escribirle a un programa que ya está en marcha.".into());
+                    avisos.push(t!("Es para escribirle a un programa que ya está en marcha.").into());
                 }
                 let donde = texto(datos, "cwd");
                 if !donde.is_empty() && cae_fuera(donde, &self.carpeta) {
-                    avisos.push(format!("Lo ejecuta fuera de la carpeta de este proyecto: {donde}"));
+                    avisos.push(t!("Lo ejecuta fuera de la carpeta de este proyecto: {donde}"));
                 }
                 ("Bash", json!({"command": datos["command"]}), ClasePermiso::Accion)
             }
             "item/fileChange/requestApproval" => {
-                siempre = "Permitir siempre cambiar estos archivos en este hilo".into();
+                siempre = t!("Permitir siempre cambiar estos archivos en este hilo").into();
                 let entrada = self.cambios.get(texto(datos, "itemId")).cloned().unwrap_or_else(|| json!({}));
                 let archivos = entrada["archivos"].as_array().into_iter().flatten();
                 let fuera = |ruta: &str| !ruta.is_empty() && cae_fuera(ruta, &self.carpeta);
                 if archivos.flat_map(|a| [texto(a, "ruta"), texto(a, "a")]).any(fuera) {
-                    avisos.push(FUERA.into());
+                    avisos.push(di(FUERA).into());
                 }
                 if let Some(raiz) = datos["grantRoot"].as_str() {
-                    avisos.push(format!("Si dices que sí, podrá escribir en todo lo que hay en {raiz} hasta que acabe este hilo."));
+                    avisos.push(t!("Si dices que sí, podrá escribir en todo lo que hay en {raiz} hasta que acabe este hilo."));
                 }
                 ("Edit", entrada, ClasePermiso::Accion)
             }
@@ -352,9 +365,9 @@ impl Codex {
             entrada,
             clase,
             opciones: vec![
-                OpcionPermiso::nueva("accept", "Permitir", ClaseOpcion::Permitir),
+                OpcionPermiso::nueva("accept", t!("Permitir"), ClaseOpcion::Permitir),
                 OpcionPermiso::nueva("acceptForSession", &siempre, ClaseOpcion::PermitirSiempre),
-                OpcionPermiso::nueva("decline", "No", ClaseOpcion::Negar),
+                OpcionPermiso::nueva("decline", t!("No"), ClaseOpcion::Negar),
             ],
             de: None,
             avisos,
@@ -391,7 +404,7 @@ impl Lengua for Codex {
                         texto(linea, "method"),
                         "item/permissions/requestApproval" | "mcpServer/elicitation/request"
                     );
-                    let aviso = "Ha pedido un permiso que Lup aún no sabe enseñar, y se le ha dicho que no.";
+                    let aviso = t!("Ha pedido un permiso que Lup aún no sabe enseñar, y se le ha dicho que no.");
                     return (era_para_ti.then(|| Suceso::Aviso(aviso.into())).into_iter().collect(), vec![no]);
                 }
             },
@@ -428,7 +441,8 @@ impl Lengua for Codex {
             "account/rateLimits/updated" => limites(&datos["rateLimits"]),
             // Los ayudantes van en su propio hilo, con su propio sitio.
             "thread/tokenUsage/updated" if self.es_su_hilo(texto(datos, "threadId")) => {
-                lleno(&datos["tokenUsage"]).into_iter().collect()
+                let gasto = &datos["tokenUsage"];
+                lleno(gasto).into_iter().chain(Cache::de_codex(&gasto["last"]).map(Suceso::Cache)).collect()
             }
             "turn/completed" => {
                 self.turno = None;
@@ -454,7 +468,12 @@ impl Lengua for Codex {
                     self.modo = modo;
                     self.modo_nuevo = true;
                 }
-                Orden::Interrumpir | Orden::PararFondo | Orden::ParaUno(_) | Orden::Movil(_) | Orden::Conexiones(_) => {}
+                Orden::Interrumpir
+                | Orden::PararFondo
+                | Orden::ParaUno(_)
+                | Orden::Movil(_)
+                | Orden::Conexiones(_)
+                | Orden::Propone(_) => {}
                 otra => self.guardado.push(otra),
             }
             return vec![];
@@ -513,7 +532,12 @@ impl Lengua for Codex {
                 }
             }
             // Lo suyo no se queda trabajando de fondo. Y lo que se le ha escrito a mitad ya no se puede retirar.
-            Orden::PararFondo | Orden::ParaUno(_) | Orden::Movil(_) | Orden::Conexiones(_) | Orden::Retira(_) => vec![],
+            Orden::PararFondo | Orden::ParaUno(_) | Orden::Movil(_) | Orden::Conexiones(_) | Orden::Retira(_) | Orden::Propone(_) => vec![],
+            Orden::Objetivo(Some(objetivo)) => {
+                let datos = json!({"threadId": hilo, "objective": objetivo, "status": "active"});
+                vec![self.pide("thread/goal/set", datos, Espera::SiSabe)]
+            }
+            Orden::Objetivo(None) => vec![self.pide("thread/goal/clear", json!({"threadId": hilo}), Espera::SiSabe)],
             Orden::Resume => {
                 self.parar = false;
                 vec![self.pide("thread/compact/start", json!({"threadId": hilo}), Espera::Turno(None))]
@@ -845,9 +869,13 @@ mod pruebas {
     #[test]
     fn dice_cuanto_lleva_el_chat_por_lo_ultimo_y_no_por_la_suma() {
         let mut c = lista("default");
-        let lleno = |lleva| [Suceso::Lleno(Lleno::nuevo(lleva, 258_400, true).unwrap())];
+        let lleno = |lleva| {
+            let cache = Cache::de_codex(&json!({"inputTokens": lleva - 100, "cachedInputTokens": 0}));
+            [Suceso::Lleno(Lleno::nuevo(lleva, 258_400, true).unwrap()), Suceso::Cache(cache.unwrap())]
+        };
         assert_eq!(c.oye(&gasta("h1", 64_600, json!(258_400))).0, lleno(64_600));
-        assert!(c.oye(&gasta("h1", 64_600, Value::Null)).0.is_empty(), "se inventa cuánto cabe");
+        let sin_medida = c.oye(&gasta("h1", 64_600, Value::Null)).0;
+        assert!(!sin_medida.iter().any(|uno| matches!(uno, Suceso::Lleno(_))), "se inventa cuánto cabe");
         assert!(c.oye(&gasta("ayudante", 9_000, json!(258_400))).0.is_empty());
         // Al retomar, lo dice antes de que el hilo esté abierto.
         let mut c = Codex::nueva("C:\\x", Some(Retoma { sesion: "h1", hasta: None }), None, "default");
@@ -871,6 +899,18 @@ mod pruebas {
         let manda = c.dice(Orden::Mensaje { texto: "otra cosa".into(), imagenes: vec![] });
         assert_eq!(manda[0]["params"]["threadId"], "h2");
         assert_eq!(c.oye(&json!({"id":manda[0]["id"],"result":{"turn":{"id":"t7"}}})).0, [Suceso::Numero("t7".into())]);
+    }
+
+    /// Con la forma que dice la guía de su app-server.
+    #[test]
+    fn se_le_pone_y_se_le_quita_un_objetivo_y_si_no_sabe_no_pasa_nada() {
+        let mut c = lista("default");
+        let pone = c.dice(Orden::Objetivo(Some("Que pasen las pruebas".into())));
+        let datos = json!({"threadId":"h1","objective":"Que pasen las pruebas","status":"active"});
+        assert_eq!((texto(&pone[0], "method"), &pone[0]["params"]), ("thread/goal/set", &datos));
+        let no_sabe = json!({"id":pone[0]["id"],"error":{"code":-32601,"message":"Method not found"}});
+        assert_eq!(c.oye(&no_sabe), (vec![], vec![]));
+        assert_eq!(texto(&c.dice(Orden::Objetivo(None))[0], "method"), "thread/goal/clear");
     }
 
     #[test]

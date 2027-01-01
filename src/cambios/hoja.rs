@@ -9,6 +9,7 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::*;
 
 use super::{Cambios, Hoja, Mira};
+use crate::idioma::t;
 use crate::piezas::{boton, nombre_de};
 use crate::repo::{Estado, Tocado};
 use crate::tema::ConTintes as _;
@@ -49,7 +50,7 @@ impl Cambios {
             .pb_2()
             .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(titulo))
             .child(
-                boton("cierra-la-hoja", IconName::X, "Cerrar (Esc)")
+                boton("cierra-la-hoja", IconName::X, t!("Cerrar (Esc)"))
                     .on_click(cx.listener(|este, _, window, cx| este.cierra_la_hoja(window, cx))),
             );
         let hoja = div()
@@ -102,31 +103,31 @@ impl Cambios {
     fn la_hoja_de_quitar(&self, tocado: &Tocado, cx: &mut Context<Self>) -> (String, AnyElement, Option<AnyElement>) {
         let t = cx.t();
         let nombre = nombre_de(std::path::Path::new(&tocado.ruta));
-        let entonces = if self.mira == Mira::Todo { "en lo último guardado" } else { "cuando le escribiste" };
+        let entonces = if self.mira == Mira::Todo { t!("en lo último guardado") } else { t!("cuando le escribiste") };
         let cuenta = self.cuentas.get(&tocado.ruta).copied();
         let cuenta = cuenta.or_else(|| self.parches.get(&tocado.ruta).map(|parche| parche.cuenta())).unwrap_or_default();
         let (titulo, que, boton) = match tocado.estado {
             Estado::Nuevo => (
-                format!("¿Tirar «{nombre}» a la papelera?"),
-                "Es un archivo nuevo: no está en lo de antes.".to_string(),
-                "Tirarlo a la papelera",
+                t!("¿Tirar «{nombre}» a la papelera?"),
+                t!("Es un archivo nuevo: no está en lo de antes.").to_string(),
+                t!("Tirarlo a la papelera"),
             ),
             Estado::Borrado => (
-                format!("¿Recuperar «{nombre}»?"),
-                format!("Vuelve a estar en su sitio, como estaba {entonces}."),
-                "Recuperarlo",
+                t!("¿Recuperar «{nombre}»?"),
+                t!("Vuelve a estar en su sitio, como estaba {entonces}."),
+                t!("Recuperarlo"),
             ),
             _ => (
-                format!("¿Quitar lo que cambia en «{nombre}»?"),
-                format!("Se queda como estaba {entonces}.{}", lo_que_se_va(cuenta)),
-                "Quitar lo que cambia",
+                t!("¿Quitar lo que cambia en «{nombre}»?"),
+                t!("Se queda como estaba {entonces}.{}", lo_que_se_va(cuenta)),
+                t!("Quitar lo que cambia"),
             ),
         };
         let dentro = div()
             .v_flex()
             .gap_2()
             .child(que)
-            .child(div().text_color(t.lana_tenue()).child(format!("Se puede deshacer mientras Lup siga abierto. Está en {}.", tocado.ruta)));
+            .child(div().text_color(t.lana_tenue()).child(t!("Se puede deshacer mientras Lup siga abierto. Está en {}.", tocado.ruta)));
         let botones = div()
             .h_flex()
             .justify_end()
@@ -135,7 +136,7 @@ impl Cambios {
                 Button::new("no-lo-quites")
                     .ghost()
                     .small()
-                    .label("Dejarlo como está")
+                    .label(t!("Dejarlo como está"))
                     .on_click(cx.listener(|este, _, window, cx| este.cierra_la_hoja(window, cx))),
             )
             .child(Button::new("quita-el-archivo").primary().small().label(boton).on_click(cx.listener({
@@ -153,15 +154,15 @@ impl Cambios {
 fn lo_que_se_va((pone, quita): (usize, usize)) -> String {
     let van = match pone {
         0 => None,
-        1 => Some("se quita 1 línea nueva".to_string()),
-        varias => Some(format!("se quitan {varias} líneas nuevas")),
+        1 => Some(t!("se quita 1 línea nueva").to_string()),
+        varias => Some(t!("se quitan {varias} líneas nuevas")),
     };
     let vuelven = match quita {
         0 => None,
-        1 => Some("vuelve 1 de antes".to_string()),
-        varias => Some(format!("vuelven {varias} de antes")),
+        1 => Some(t!("vuelve 1 de antes").to_string()),
+        varias => Some(t!("vuelven {varias} de antes")),
     };
-    let frase = van.into_iter().chain(vuelven).collect::<Vec<_>>().join(" y ");
+    let frase = van.into_iter().chain(vuelven).collect::<Vec<_>>().join(t!(" y "));
     let mut letras = frase.chars();
     letras.next().map_or(String::new(), |primera| format!(" {}{}.", primera.to_uppercase(), letras.as_str()))
 }

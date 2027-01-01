@@ -13,10 +13,11 @@ use crate::conversacion::Recado;
 use crate::copias::Copias;
 use crate::guardado::Gusto;
 use crate::ias::Ia;
+use crate::idioma::t;
 
 impl Taller {
     /// Los chats de esa carpeta, el último con el que se ha hablado delante.
-    fn chats_de(&self, carpeta: &Path, cx: &App) -> Vec<Chat> {
+    pub(super) fn chats_de(&self, carpeta: &Path, cx: &App) -> Vec<Chat> {
         let mut suyos: Vec<_> =
             self.memoria.hilos.iter().filter(|hilo| hilo.ia.conversa() && hilo.proyecto == carpeta).collect();
         suyos.sort_by_key(|hilo| Reverse(hilo.cuando));
@@ -25,7 +26,7 @@ impl Taller {
     }
 
     /// Con la que se empieza un chat nuevo: la que se elige siempre.
-    fn la_de_siempre(&self) -> Ia {
+    pub(super) fn la_de_siempre(&self) -> Ia {
         self.memoria.preferidas.iter().copied().find(|ia| ia.conversa()).unwrap_or(Ia::Claude)
     }
 
@@ -58,7 +59,7 @@ impl Taller {
         };
         let mandado = match charla {
             Some(charla) => charla.update(cx, |charla, cx| charla.recibe_comentarios(recado, cx)),
-            None => Err("Ese chat ya no está. Elige otro."),
+            None => Err(t!("Ese chat ya no está. Elige otro.")),
         };
         match mandado {
             Ok(()) => {

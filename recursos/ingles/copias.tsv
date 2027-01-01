@@ -1,0 +1,61 @@
+ Además: {}	 Also: {}
+, puerto {puerto}	, port {puerto}
+«{}» no se deja leer. {que_hacer}	“{}” can't be read. {que_hacer}
+«{ruta}» acaba de cambiar	“{ruta}” has just changed
+«{ruta}» es un enlace a otro sitio, y así no se puede llevar.	“{ruta}” is a link to somewhere else, and it can't be taken like that.
+«{ruta}» no se deja copiar	“{ruta}” can't be copied
+{dicho} {}. La lista está en {}	{dicho} {}. The list is in {}
+Algo ha cambiado mientras se preparaba. Vuelve a intentarlo.	Something changed while this was being prepared. Try again.
+Algo tiene abierta esa copia: un terminal, un programa o un archivo. Ciérralo y vuelve a probar	Something has that copy open: a terminal, a program or a file. Close it and try again
+Aún queda algo en {donde}, y la copia sigue en la lista para que lo vuelvas a probar	There's still something in {donde}, and the copy stays in the list so you can try again
+Como estaba la carpeta	How the folder was
+Como estaba la carpeta al hacer la copia	How the folder was when the copy was made
+Como estaba la copia	How the copy was
+Como queda la carpeta	How the folder ends up
+El git de este ordenador es demasiado antiguo para esto.	This computer's git is too old for this.
+en esta git se ha quedado a medias de juntar cambios	git is halfway through merging changes in this one
+En la copia hay un acceso a otra carpeta que no se deja quitar	The copy contains a link to another folder that can't be removed
+En la copia, la ruta de «{ruta}» sería demasiado larga para Windows.	In the copy, the path of “{ruta}” would be too long for Windows.
+En tu carpeta git se ha quedado a medias de juntar cambios: termina eso primero.	In your folder git is halfway through merging changes: finish that first.
+Esa carpeta no la ha hecho Lup: no se toca.	Lup didn't make that folder: it's left alone.
+esta carpeta no usa git	this folder doesn't use git
+Esta copia ya no está en el disco.	This copy is no longer on the disk.
+Git no encuentra {}	Git can't find {}
+git no ha contestado: {dicho}	git didn't answer: {dicho}
+Git no ha dicho cómo queda	Git didn't say how it ends up
+Git no ha podido con ello	Git couldn't do it
+git no sigue nada de lo que hay en esta	git tracks nothing of what's in this one
+Git ya no reconoce esta copia. Lo que tiene está en {}	Git no longer recognizes this copy. What it has is in {}
+Ha aparecido otro «{ruta}»	Another “{ruta}” has appeared
+Ha quedado una carpeta a medio hacer en {}.	A half-made folder was left in {}.
+Hay demasiados archivos nuevos sin guardar en git.	There are too many new files not saved in git.
+Hay un archivo que no se deja quitar	There's a file that can't be removed
+La carpeta «{ruta}» tiene su propio git, y así no se puede llevar.	The folder “{ruta}” has its own git, and it can't be taken like that.
+La carpeta y su git están en discos distintos.	The folder and its git are on different disks.
+La copia ha cambiado mientras tanto: vuelve a mirarla.	The copy has changed in the meantime: look at it again.
+La copia no ha quedado igual que la carpeta.	The copy didn't turn out the same as the folder.
+La copia no tiene dónde ir	The copy has nowhere to go
+La copia se ha quedado en {}	The copy was left in {}
+La lista de las copias del proyecto estaba estropeada. Las copias siguen en el disco, en	The list of the project's copies was damaged. The copies are still on the disk, in
+lleva dentro otro proyecto de git, «{otro}», que en la copia iría vacío	it has another git project inside, “{otro}”, which would be empty in the copy
+Lo que hay sin guardar en git ocupa demasiado.	What's not saved in git takes up too much space.
+Lup: cómo estaba la carpeta al escribirle a una IA	Lup: how the folder was when writing to an AI
+No caben en el disco: libera espacio o trabaja en la misma carpeta.	They don't fit on the disk: free up space or work in the same folder.
+No se entiende {}	{} can't be understood
+No se ha podido cambiar «{ruta}»	“{ruta}” couldn't be changed
+No se ha podido devolver a su sitio {cuales}: está en {donde}	{cuales} couldn't be put back in place: it's in {donde}
+No se ha podido escribir «{ruta}»	“{ruta}” couldn't be written
+No se ha podido hacer la copia para {}: {error}{y_ademas}	The copy for {} couldn't be made: {error}{y_ademas}
+No se ha podido leer «{}»	“{}” couldn't be read
+No se ha podido leer el índice de git	The git index couldn't be read
+No se ha podido preparar «{}»	“{}” couldn't be prepared
+No se puede leer {}: {error}	{} can't be read: {error}
+No se puede quitar {}	{} can't be removed
+No se puede, porque {porque}.	It can't be done, because {porque}.
+Para quitar la copia hace falta {}, y git no la encuentra	Removing the copy needs {}, and git can't find it
+Puede que lo tenga abierto otro programa: ciérralo y vuelve a probar.	Another program may have it open: close it and try again.
+se ha parado	it stopped
+Sus cambios no están en la carpeta	Its changes aren't in the folder
+Un archivo sin carpeta	A file with no folder
+Windows no deja leer la lista de las copias del proyecto. El motivo: {error}	Windows won't let the list of the project's copies be read. The reason: {error}
+Ya hay una carpeta con ese nombre: {}	There's already a folder with that name: {}

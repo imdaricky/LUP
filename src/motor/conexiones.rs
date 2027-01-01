@@ -6,6 +6,7 @@
 
 use serde_json::{Value, json};
 
+use crate::idioma::t;
 use super::texto;
 
 /// Cómo empieza el número de estas preguntas, para reconocer sus respuestas.
@@ -82,14 +83,14 @@ fn una(dicha: &Value) -> Option<EnVivo> {
 
 fn en_llano(dicho: &str) -> String {
     let conocido = [
-        ("Connection closed", "Se corta nada más conectar."),
-        ("ENOENT", "No encuentro ese programa en el ordenador."),
-        ("not found", "No encuentro ese programa o esa dirección."),
-        ("timed out", "Ha tardado demasiado en contestar."),
-        ("ECONNREFUSED", "En esa dirección no contesta nadie."),
-        ("ENOTFOUND", "Esa dirección no existe, o no hay internet."),
-        ("401", "Pide una clave, o la que tiene no vale."),
-        ("disabled", "Está apagada."),
+        ("Connection closed", t!("Se corta nada más conectar.")),
+        ("ENOENT", t!("No encuentro ese programa en el ordenador.")),
+        ("not found", t!("No encuentro ese programa o esa dirección.")),
+        ("timed out", t!("Ha tardado demasiado en contestar.")),
+        ("ECONNREFUSED", t!("En esa dirección no contesta nadie.")),
+        ("ENOTFOUND", t!("Esa dirección no existe, o no hay internet.")),
+        ("401", t!("Pide una clave, o la que tiene no vale.")),
+        ("disabled", t!("Está apagada.")),
     ];
     let sabido = conocido.iter().find(|(suyo, _)| dicho.to_lowercase().contains(&suyo.to_lowercase()));
     // Lo que no se conoce, sin lo que pueda llevar detrás: a veces repite la orden, con sus claves.

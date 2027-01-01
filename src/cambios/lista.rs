@@ -14,11 +14,12 @@ use gpui_kit::*;
 
 use super::filas::{self, Fila};
 use super::{AvisoCambios, Cambios, Hoja, Mira};
+use crate::idioma::t;
 use crate::marcar::{Resalte, Zona, funde};
 use crate::motor::herramienta::Signo;
 use crate::piezas::{Pulsable as _, boton, cuantas};
 use crate::repo::{Estado, Preparado, Tocado};
-use crate::tema::{ConTintes as _, FIJA, Tintes};
+use crate::tema::{ConTintes as _, FIJA, Tintes, alto_de_codigo, letra_de_codigo};
 
 /// La carpeta y el nombre de una ruta. La de una carpeta con su propio git llega acabada en «/».
 fn partida(ruta: &str) -> (Option<&str>, &str) {
@@ -49,7 +50,7 @@ impl Cambios {
             if piezas.contains(&Self::pieza_de(archivo)) {
                 self.marcado.pieza(Self::pieza_de(archivo));
                 self.marcado.trozo(tocado.ruta.trim_end_matches('/').to_string());
-                tocado.antes_en_corto().into_iter().for_each(|antes| drop(self.marcado.trozo(format!("antes {antes}"))));
+                tocado.antes_en_corto().into_iter().for_each(|antes| drop(self.marcado.trozo(t!("antes {antes}"))));
             }
             let pieza = Self::pieza_de(archivo) + 1;
             if let Some(parche) = self.parches.get(&tocado.ruta).filter(|_| self.abiertos.contains(&tocado.ruta))
@@ -90,7 +91,7 @@ impl Cambios {
         Some(
             div()
                 .id("el-de-arriba")
-                .pulsable(format!("Volver al principio de {ruta}"))
+                .pulsable(t!("Volver al principio de {ruta}"))
                 .absolute()
                 .top_0()
                 .left_0()
@@ -148,11 +149,11 @@ impl Cambios {
         let a_medias = self.a_medias(tocado);
         self.se_guarda().then(|| {
             Checkbox::new(SharedString::from(format!("elige-{ruta}")))
-                .accessibility_label(format!("Guardar {ruta}"))
+                .accessibility_label(t!("Guardar {ruta}"))
                 .checked(self.elegido(tocado))
                 .indeterminate(a_medias)
                 .when_some(tocado.pega(), |casilla, pega| casilla.disabled(true).tooltip(pega))
-                .when(a_medias, |casilla| casilla.tooltip("Va solo lo que has preparado. Púlsala para que vaya entero"))
+                .when(a_medias, |casilla| casilla.tooltip(t!("Va solo lo que has preparado. Púlsala para que vaya entero")))
                 .on_click(cx.listener(move |este, elegido: &bool, _, cx| {
                     cx.stop_propagation();
                     este.elige(&ruta, *elegido, cx);
@@ -178,7 +179,7 @@ impl Cambios {
             _ => t.lana_tenue(),
         };
         let dice = match tocado.estado {
-            _ if visto => Some("visto"),
+            _ if visto => Some(t!("visto")),
             // Es lo de casi todos: donde no cabe, se da por sabido.
             Estado::Cambiado if self.estrecha => None,
             estado => Some(estado.nombre()),
@@ -202,7 +203,7 @@ impl Cambios {
             .child(div().flex_1().min_w_0().truncate().text_sm().text_color(t.lana_tenue()).children(carpeta))
             // Si no cabe, se corta él y no el nombre de ahora.
             .children(tocado.antes_en_corto().map(|antes| {
-                let antes = self.marcado.llano(format!("antes {antes}"), cx).con_mano(true);
+                let antes = self.marcado.llano(t!("antes {antes}"), cx).con_mano(true);
                 div().min_w_0().truncate().text_xs().text_color(t.lana_tenue()).child(antes)
             }))
             .children((comentarios > 0).then(|| {
@@ -211,7 +212,7 @@ impl Cambios {
             }))
             .children(lineas)
             .child(
-                boton(SharedString::from(format!("abre-{ruta}")), IconName::SquarePen, "Abrir el archivo")
+                boton(SharedString::from(format!("abre-{ruta}")), IconName::SquarePen, t!("Abrir el archivo"))
                     .xsmall()
                     .disabled(es_carpeta || tocado.estado == Estado::Borrado)
                     .invisible()
@@ -248,12 +249,12 @@ impl Cambios {
         let preparado = self.foto.preparados.get(&ruta).copied();
         let en_git = self.de_git(&ruta).is_some() && tocado.pega().is_none();
         let titulo = match tocado.estado {
-            Estado::Nuevo => "Tirarlo a la papelera…",
-            Estado::Borrado => "Recuperarlo…",
-            _ if self.mira == Mira::Todo => "Quitar todo lo que cambia…",
-            _ => "Dejarlo como estaba antes…",
+            Estado::Nuevo => t!("Tirarlo a la papelera…"),
+            Estado::Borrado => t!("Recuperarlo…"),
+            _ if self.mira == Mira::Todo => t!("Quitar todo lo que cambia…"),
+            _ => t!("Dejarlo como estaba antes…"),
         };
-        boton(SharedString::from(format!("mas-{ruta}")), IconName::Ellipsis, "Más")
+        boton(SharedString::from(format!("mas-{ruta}")), IconName::Ellipsis, t!("Más"))
             .xsmall()
             .invisible()
             .group_hover("renglon", |b| b.visible())
@@ -265,14 +266,14 @@ impl Cambios {
                 };
                 let (vista, prepara, saca, quita) = (ruta.clone(), ruta.clone(), ruta.clone(), tocado.clone());
                 menu.item(opcion(
-                    if visto { "Ya no está visto" } else { "Marcar como visto  (V)" },
+                    if visto { t!("Ya no está visto") } else { t!("Marcar como visto  (V)") },
                     Box::new(move |este, _, cx| este.da_por_visto(&vista, !visto, cx)),
                 ))
                 .when(en_git && preparado != Some(Preparado::Todo), |menu| {
-                    menu.item(opcion("Preparar entero", Box::new(move |este, _, cx| este.prepara_el_archivo(&prepara, true, cx))))
+                    menu.item(opcion(t!("Preparar entero"), Box::new(move |este, _, cx| este.prepara_el_archivo(&prepara, true, cx))))
                 })
                 .when(en_git && preparado.is_some(), |menu| {
-                    menu.item(opcion("Sacar lo preparado", Box::new(move |este, _, cx| este.prepara_el_archivo(&saca, false, cx))))
+                    menu.item(opcion(t!("Sacar lo preparado"), Box::new(move |este, _, cx| este.prepara_el_archivo(&saca, false, cx))))
                 })
                 .when(tocado.pega().is_none(), |menu| {
                     menu.separator().item(opcion(
@@ -298,9 +299,9 @@ impl Cambios {
         let id = |que: &str| SharedString::from(format!("{que}-{trozo}-{}", tocado.ruta));
         // De un archivo nuevo o borrado solo hay un trozo, y lo que se puede hacer con él está en el archivo.
         let se_toca = self.copia.is_none() && !Self::va_entero(tocado);
-        let estado = preparado.map(|cuanto| if cuanto == Preparado::Todo { "preparado" } else { "preparado en parte" });
+        let estado = preparado.map(|cuanto| if cuanto == Preparado::Todo { t!("preparado") } else { t!("preparado en parte") });
         let botones = se_toca.then(|| {
-            let prepara = if preparado == Some(Preparado::Todo) { "Sacar" } else { "Preparar" };
+            let prepara = if preparado == Some(Preparado::Todo) { t!("Sacar") } else { t!("Preparar") };
             div()
                 .h_flex()
                 .flex_none()
@@ -310,10 +311,10 @@ impl Cambios {
                         .ghost()
                         .xsmall()
                         .label(prepara)
-                        .accessibility_label(format!("{prepara} este trozo"))
+                        .accessibility_label(t!("{prepara} este trozo"))
                         .tooltip(match preparado {
-                            Some(Preparado::Todo) => "Que no vaya en el próximo guardado (P)",
-                            _ => "Que vaya en el próximo guardado, sin el resto del archivo (P)",
+                            Some(Preparado::Todo) => t!("Que no vaya en el próximo guardado (P)"),
+                            _ => t!("Que vaya en el próximo guardado, sin el resto del archivo (P)"),
                         })
                         .on_click(cx.listener(move |este, _, _, cx| este.prepara_el_trozo(archivo, trozo, cx))),
                 )
@@ -321,9 +322,9 @@ impl Cambios {
                     Button::new(id("quita"))
                         .ghost()
                         .xsmall()
-                        .label("Quitar")
-                        .accessibility_label("Quitar este trozo")
-                        .tooltip("Deja estas líneas como estaban. Se puede deshacer (Supr)")
+                        .label(t!("Quitar"))
+                        .accessibility_label(t!("Quitar este trozo"))
+                        .tooltip(t!("Deja estas líneas como estaban. Se puede deshacer (Supr)"))
                         .on_click(cx.listener(move |este, _, window, cx| este.quita_el_trozo(archivo, trozo, window, cx))),
                 )
         });
@@ -338,7 +339,7 @@ impl Cambios {
             .bg(if aqui { t.pulsado() } else { t.roce() })
             .text_xs()
             .text_color(if aqui { t.lana() } else { t.lana_tenue() })
-            .child(div().flex_none().child(format!("Línea {numero}")))
+            .child(div().flex_none().child(t!("Línea {numero}")))
             .child(div().flex_1().min_w_0().truncate().font_family(FIJA).children(donde.map(String::from)))
             .children(estado.map(|estado| {
                 let dicho = div().h_flex().flex_none().gap_1().text_color(t.lana_media());
@@ -385,14 +386,14 @@ impl Cambios {
             .id(("numero", fila))
             .relative()
             .flex_none()
-            .w(NUMEROS)
+            .w(NUMEROS.max(letra_de_codigo(cx) * 3.))
             .pr_2()
             .text_right()
             .text_color(t.lana_tenue())
             .child(suya.numero().to_string())
             .when(comenta, |numeros| {
                 numeros
-                    .pulsable(format!("Comentar la línea {}", suya.numero()))
+                    .pulsable(t!("Comentar la línea {}", suya.numero()))
                     .cursor_pointer()
                     .child(
                         div()
@@ -425,7 +426,7 @@ impl Cambios {
             .min_w_0()
             .child(div().w(px(16.)).flex_none().text_color(color_del_signo).child(signo))
             // Una línea larga se parte: así se lee entera sin mover nada de lado.
-            .child(div().flex_1().min_w_0().min_h(rems(1.3)).child(texto))
+            .child(div().flex_1().min_w_0().min_h(alto_de_codigo(cx)).child(texto))
             .when(comenta, |dicho| {
                 dicho
                     .on_mouse_down(
@@ -447,8 +448,8 @@ impl Cambios {
             .w_full()
             .pr_3()
             .font_family(FIJA)
-            .text_size(rems(0.82))
-            .line_height(rems(1.3))
+            .text_size(letra_de_codigo(cx))
+            .line_height(alto_de_codigo(cx))
             .text_color(letra)
             .bg(fondo)
             .border_l_2()

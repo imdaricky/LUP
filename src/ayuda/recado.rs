@@ -10,6 +10,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::claves::{Claves, Contestado};
+use crate::idioma::t;
 use crate::motor::claude::ocupa;
 use crate::motor::{orden_sin_ventana, texto};
 use crate::sistema;
@@ -19,7 +20,7 @@ const PACIENCIA: Duration = Duration::from_secs(45);
 
 /// Lo manda y espera a que conteste. `programa` es el Claude de la persona, y `carpeta`, una vacía.
 pub fn manda(programa: &Path, carpeta: &Path, modelo: &str, encargo: &str, dice: &str) -> Result<Contestado, String> {
-    let no_va = |error: std::io::Error| format!("No ha podido abrirse Claude: {error}");
+    let no_va = |error: std::io::Error| t!("No ha podido abrirse Claude: {error}");
     std::fs::create_dir_all(carpeta).map_err(no_va)?;
     let mut orden = orden_sin_ventana(programa);
     // Con el plan de la persona, aunque tenga una clave en Windows.
@@ -39,7 +40,7 @@ pub fn manda(programa: &Path, carpeta: &Path, modelo: &str, encargo: &str, dice:
     let dicho = espera.recv_timeout(PACIENCIA);
     atadura.corta();
     hijo.wait().ok();
-    entiende(&dicho.map_err(|_| "Claude tarda demasiado en contestar.".to_string())?)
+    entiende(&dicho.map_err(|_| t!("Claude tarda demasiado en contestar.").to_string())?)
 }
 
 /// Lo que se le pide va en una sola línea: el Claude que viene con npm se abre con un archivo de órdenes, y a esos
@@ -54,13 +55,13 @@ fn argumentos(modelo: &str, encargo: &str) -> Vec<String> {
 }
 
 fn entiende(salida: &str) -> Result<Contestado, String> {
-    let fin: Value = serde_json::from_str(salida.trim()).map_err(|_| "Claude no ha contestado.".to_string())?;
+    let fin: Value = serde_json::from_str(salida.trim()).map_err(|_| t!("Claude no ha contestado.").to_string())?;
     let dicho = texto(&fin, "result").to_string();
     if dicho.starts_with("Not logged in") {
-        return Err("Falta entrar con tu cuenta de Claude, en «Tus IA».".into());
+        return Err(t!("Falta entrar con tu cuenta de Claude, en «Agentes».").into());
     }
     if fin["is_error"] != false {
-        return Err(if dicho.is_empty() { "Claude no ha podido contestar.".into() } else { dicho });
+        return Err(if dicho.is_empty() { t!("Claude no ha podido contestar.").into() } else { dicho });
     }
     // Va con el plan de la persona: lo que costaría por uso no lo paga nadie.
     Ok(Contestado { dicho, fichas: ocupa(&fin["usage"]).unwrap_or_default(), cuesta: None })
@@ -93,7 +94,7 @@ mod pruebas {
         assert_eq!(entiende(mal), Err("Invalid API key · Please run /login".into()));
         // Sin haber entrado, aunque haya una clave en Windows: con ella no paga nunca.
         let sin_entrar = r#"{"is_error":true,"subtype":"success","result":"Not logged in · Please run /login","type":"result"}"#;
-        assert_eq!(entiende(sin_entrar), Err("Falta entrar con tu cuenta de Claude, en «Tus IA».".into()));
+        assert_eq!(entiende(sin_entrar), Err("Falta entrar con tu cuenta de Claude, en «Agentes».".into()));
         assert!(entiende("").is_err() && entiende("no es json").is_err());
     }
 }

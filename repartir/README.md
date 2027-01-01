@@ -1,71 +1,92 @@
 <p align="center"><img src="lobo.png" width="96" alt=""></p>
 <h1 align="center">Lup</h1>
-<p align="center">Un sitio para trabajar con muchas IA a la vez.</p>
-<p align="center"><a href="https://github.com/imdaricky/lup/raw/main/Lup.zip"><b>Descargar para Windows</b></a></p>
+<p align="center">One place to work with many AIs at once.</p>
+<p align="center"><a href="https://github.com/imdaricky/lup/raw/main/Lup.zip"><b>Download Lup for Windows</b></a> · <a href="https://github.com/imdaricky/lup/raw/main/Mr-Lup.zip"><b>Download Mr. Lup</b></a> · <a href="README.es.md">En español</a></p>
 
-> **Se mira, no se toca.** El código está a la vista para que compruebes que es seguro. No se puede modificar, copiar ni publicar, con este nombre ni con otro. [Qué puedes hacer y qué no](PERMISSIONS.md)
->
 > **Look, don't take.** The code is public so that you can check it is safe. You may not modify it, copy it or publish it, under this name or any other. [What you can and cannot do](PERMISSIONS.md)
 
-![Lup en marcha: una duna de noche con viento, la arena que corre y las letras que se deshacen al mandar un encargo](noche-viento.webp)
+![Lup running: a night dune in the wind, sand drifting and letters turning to dust when a request is sent](noche-viento.webp)
 
-![Lup con varios chats a la vez, cada uno en su panel](noche-mosaico.png)
+![Lup with several chats at once, each in its own panel](noche-mosaico.png)
 
-- **Cada conversación es un hilo.** Abre varios y manda lo mismo a varias IA para comparar.
-- **Muchos chats a la vez, como en Arch.** Los paneles se colocan solos y se llevan con el teclado, en tres escritorios. De fondo, siempre, una duna de noche con viento: la arena corre, sale polvo de la cresta y el ratón la mueve al pasar. Sopla más cuanto más trabajan tus IA.
-- **Un chat que se lee como una conversación:** lo que hace la IA entre medias va en una línea, y la abres si quieres verlo.
-- **Claude, Codex, Copilot, Gemini, OpenCode, Grok y Antigravity,** con tu propia cuenta en cada una, o con tu clave de OpenRouter, Anthropic, OpenAI y muchos más.
-- **Cada IA en su copia del proyecto.** Trabajan a la vez, cada una en sus archivos; comparas lo que han hecho y te quedas con la que más te guste.
-- **Encuentra lo que se dijo** en cualquier conversación, y te lleva a ese mensaje.
-- **Dice cuánto lleva lleno cada chat** y cuándo conviene empezar de nuevo.
-- **Sigue en el móvil,** con cualquier IA y sin cuentas: enfocas un código y lees, contestas y das permiso desde el sofá, en la red de tu casa.
-- **Tus agentes, en vivo, al lado del chat:** qué hace cada uno ahora mismo, con qué modelo y cuál te necesita. Y un esquema de quién ha mandado a quién.
-- **Revisa lo que ha cambiado una IA:** comentas las líneas, se las mandas juntas, quitas lo que no quieras y lo subes.
-- **Vuelve atrás** a cualquier mensaje tuyo, con sus archivos, o sigue desde ahí en otro hilo.
-- **Dice si te llega lo que queda de tu plan** al ritmo que llevas, y cuándo se reinicia.
-- **Tu sistema en un sitio:** las instrucciones de cada IA, el `.env`, los permisos, las conexiones MCP y las habilidades, para todo o por proyecto.
-- **Te avisa** cuando una termina o necesita tu permiso, aunque estés en otro programa.
-- **Editor de código:** varios archivos en pestañas, con los atajos de VS Code. Al margen se ve lo que ha cambiado desde la última vez que lo guardaste en git.
-- **Busca y cambia en todos los archivos,** y si te arrepientes, lo deshaces de una vez.
-- **Pregunta por un trozo:** lo marcas, y la IA sabe de qué líneas hablas. Si ella nombra una, al pulsarla se abre ahí.
-- **Terminal y cambios de git,** en la misma ventana.
-- **Es rápido:** está hecho en Rust y no lleva un navegador dentro.
+**Many AIs, one window**
+- **Claude, Codex, Copilot, Gemini, OpenCode, Grok and Antigravity,** with your own account in each one, with your key for OpenRouter, Anthropic, OpenAI and many more, or with a model on your computer. All the models are in one list, and each says how it's paid for.
+- **Many chats at once, like on Arch.** Panels arrange themselves and you move between them with the keyboard, across three desktops. Always behind them, a night dune in the wind: it blows harder the more your AIs are working, and your mouse stirs the sand.
+- **A chat that reads like a conversation:** what the AI does in between goes in one line, and you open it if you want to see it. Images show in the chat, and fill the window when you press them.
+- **Your agents, live, next to the chat:** what each one is doing right now, with which model, and which one needs you. And a diagram of who sent whom.
+- **Each AI in its own copy of the project.** They work at the same time, each on its own files and its own port; you compare what they did and keep the one you like best.
 
-![El editor, con lo encontrado en los archivos a un lado y una pregunta sobre unas líneas](noche-editor.png)
+**When you're not there**
+- **Close the window and they carry on.** The wolf next to the clock says how many are working and who needs you.
+- **`/away`:** leave it a goal and go. It works on its own until it's done, within limits that Lup sets, and when you come back you can leave everything as it was.
+- **It picks up where it left off** when your plan resets or after an unexpected shutdown, if you want it to.
+- **Carry on from your phone,** with any AI and no accounts: point at a code and read, answer and give permission from the sofa, on your home network.
 
-![Lo que ha cambiado cada IA en su copia, una al lado de otra](noche-comparar.png)
+**Without losing anything**
+- **Go back** to any of your messages, files included and with any AI, or continue from there in another chat.
+- **Long chats carry on with a clean context:** the AI leaves itself a note and starts fresh with it, and you can go back.
+- **Each project has a memory:** short notes that every chat starts with, whichever the AI. You write them, or say yes to the ones it suggests.
+- **Find what was said** in any conversation, and go straight to that message.
+- **It says whether what's left of your plan will last** at the pace you're going, and when it resets.
 
-## Cómo se abre
-1. Descarga el zip y saca la carpeta donde quieras. No hay que instalar nada.
-2. Abre `Lup.exe`. La primera vez, Windows puede decir que no conoce el programa, porque no lleva una firma de pago: «Más información» y «Ejecutar de todas formas».
-3. Elige una carpeta y una IA. Las que no tengas se instalan desde el propio Lup.
+**You're in charge**
+- **Review what an AI changed:** comment on the lines, send the comments together, remove what you don't want and push it.
+- **Do you trust this folder?** It asks before opening one that brings things that start on their own. And a chat can be kept inside one folder.
+- **Your system in one place:** each AI's instructions, the `.env`, permissions, MCP connections and skills, for everything or per project.
 
-¿Lo usabas cuando se llamaba Llop? Ciérralo y abre este: tus hilos y tus gustos pasan solos.
+**And the rest, in the same window**
+- **Code editor** with VS Code's shortcuts, tabs, and what changed in the margin. Select a piece and ask about it.
+- **Search and replace in all files,** and if you change your mind, undo it all at once.
+- **Terminal and git changes.**
+- **In English and Spanish.** And fast: it's written in Rust and has no browser inside.
 
-Hace falta Windows 11.
+![The editor, with search results on one side and a question about some lines](noche-editor.png)
 
-## Lo que está volviendo
-Lup está rehecho desde su base, con otra cara. Aún no están todas las cosas de la 0.5, y van volviendo una a una: la lista única de modelos, volver atrás con los archivos en cualquier IA, seguir con la ventana cerrada, `/away`, continuar cuando se reinicia tu plan, la memoria de cada proyecto y el programa en inglés, entre otras. Si las usas a diario, quédate de momento con la que tienes.
+![What each AI changed in its copy, side by side](noche-comparar.png)
 
-*Lup has been rebuilt with a new look. Some of what 0.5 did is still on its way back, English included. If you rely on it, keep the version you have for now.*
+## How to open it
+Download the zip, take the folder out wherever you like and open `Lup.exe`. Or from PowerShell, which also updates it:
 
-## Mr. Lup
-Es la segunda edición: el mismo programa, con otra cara, para aprender ciberseguridad con una IA que te acompaña. Su código ya está aquí. Aún se está haciendo lo que tendrá de más, un laboratorio con su máquina virtual, y por eso todavía no hay descarga.
-
-![Mr. Lup al empezar: una duna color brasa y un eclipse](brasa-inicio.png)
-
-## Qué guarda
-Tus hilos y tus gustos, en tu ordenador. Si pones una clave, la guarda Windows, cifrada, y no Lup. Que en tu perfil de Discord salga que estás con Lup está apagado: si lo enciendes en Ajustes, dice con qué IA y cuántos hilos; nunca en qué carpeta ni de qué va.
-
-## El código, a la vista
-Se puede leer entero, para que cualquiera compruebe qué hace con sus cuentas y sus archivos. Está hecho en Rust, y cómo está hecho se cuenta en [LEEME.md](LEEME.md). Para compilarlo sin cambios y comprobarlo hace falta Windows 11, [Rust](https://rustup.rs) y las herramientas de C++ de Visual Studio:
-
-```sh
-./compilar.sh run     # abrirlo
-./compilar.sh test    # las pruebas
+```powershell
+irm https://raw.githubusercontent.com/imdaricky/lup/main/instalar.ps1 | iex
 ```
 
-Las ideas y los fallos, en Issues. No se acepta código de fuera.
+After that, `lup .` opens it in the folder you're in. [What that script does](instalar.ps1), line by line.
 
-## Licencia
-[PolyForm Strict 1.0.0](LICENSE), con los permisos de [PERMISSIONS.md](PERMISSIONS.md): el programa lo puede usar cualquiera, también en el trabajo. Los [efectos adaptados de React Bits](src/efectos/LICENCIA-REACT-BITS.md), las letras y demás piezas de otros siguen con la suya: ver [NOTICE](NOTICE).
+The first time, Windows may say it doesn't recognize the program, because it has no paid signature: “More info” and “Run anyway”. Then choose a folder and an AI; the ones you don't have can be installed from Lup itself.
+
+You need Windows 11. Everything it does, step by step, is in [the guide](GUIDE.md).
+
+## Mr. Lup
+The second edition: the same program, with another look, for learning cybersecurity with an AI that explains and leaves the doing to you.
+
+![Mr. Lup when it starts: an ember-colored dune and an eclipse](brasa-inicio.png)
+
+- **A chat that only explains:** it has no tools, so it can't touch anything on your computer.
+- **It knows where you are:** your own machine, TryHackMe, Hack The Box, a CTF or an exam. Each place has its rules, and Mr. Lup turns off what isn't allowed there. In an exam, no AI answers.
+- **A teacher that asks first,** gives you three hints, and the solution only if you ask for it.
+- **Explain a command or an error, piece by piece,** without AI and without running it. And a Linux cheat sheet.
+- **Your notes, taken by themselves:** what you run in the terminal, with the keys covered, ready for your class notes and to review after 1, 3, 7, 14 and 30 days.
+- **Your lab, one click away:** it goes into your virtual machine over SSH. It doesn't attack or scan anything by itself.
+
+It's for machines that are yours or that you have permission to use. To install it from PowerShell:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/imdaricky/lup/main/instalar.ps1))) -MrLup
+```
+
+## What it keeps
+Your chats and your preferences, on your computer. If you add a key, Windows keeps it, encrypted, and Lup doesn't. Showing on your Discord profile that you're using Lup is off: if you turn it on in Settings, it says which AI and how many chats; never which folder or what it's about.
+
+## The code, in plain sight
+You can read all of it, so that anyone can check what it does with their accounts and files. It's written in Rust. To build it unchanged and check it yourself you need Windows 11, [Rust](https://rustup.rs) and Visual Studio's C++ tools:
+
+```sh
+./compilar.sh run     # open it
+./compilar.sh test    # the tests
+```
+
+Ideas and bugs, in Issues. Code from outside isn't accepted.
+
+## License
+[PolyForm Strict 1.0.0](LICENSE), with the permissions in [PERMISSIONS.md](PERMISSIONS.md): anyone can use the program, at work too. The [effects adapted from React Bits](src/efectos/LICENCIA-REACT-BITS.md), the fonts and other people's pieces keep their own: see [NOTICE](NOTICE).

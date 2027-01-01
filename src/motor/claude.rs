@@ -9,13 +9,18 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{
-    Agente, Aparte, Capacidades, ClaseOpcion, ClasePermiso, DICHO_QUE_NO, DeQuien, DeSiempre, Encargo, Final, Imagen,
+    Agente, Aparte, Capacidades, ClaseOpcion, ClasePermiso, DICHO_POR_LUP, DICHO_QUE_NO, DeQuien, DeSiempre, Encargo, Final, Imagen,
     Lengua, Limite, Modelo, Movil, Opcion, OpcionPermiso, Orden, OrdenDeIa, Permiso, Pregunta, RESUME, Respuesta, Retoma,
-    Suceso, YA_NO_ESTA, conexiones, en_llano, permisos_claude, texto, textos,
+    Suceso, YA_NO_ESTA, avisos_claude, conexiones, en_llano, permisos_claude, texto, textos,
 };
 use super::conexiones::CONEXION;
+use super::habilidades::Habilidades;
+use super::imagenes::las_trae;
 use crate::agentes::donde_escribe;
+use crate::encierro::Encierro;
 use crate::historial::dicho_por_la_persona;
+use crate::idioma::{di, t};
+use crate::largos::cache::Cache;
 use crate::lleno::Lleno;
 
 /// Lo que apunta como dicho por la persona cuando se le para.
@@ -30,6 +35,8 @@ const MOVIL: &str = "lup-movil";
 const SIN_MOVIL: &str = "lup-sin-movil";
 /// Y los de cuando se retira algo que se le ha escrito.
 const RETIRA: &str = "lup-retira";
+/// Y los de cuando se le dice que deje de proponer el mensaje siguiente, o que siga.
+const PROPONE: &str = "lup-propone";
 
 #[derive(Default)]
 pub struct Claude {
@@ -41,6 +48,8 @@ pub struct Claude {
     interrumpido: bool,
     /// Lo que tiene en marcha por detrás: su número y su frase.
     de_fondo: Vec<DeFondo>,
+    /// Lo último que ha dejado de estar ahí: de ello puede faltar que diga cómo ha acabado.
+    idas: Vec<DeFondo>,
     elegido: bool,
     de_siempre: Option<DeSiempre>,
     /// Los cambios a los que aún no ha contestado, y cómo quedaría con cada uno.
@@ -58,6 +67,12 @@ pub struct Claude {
     ha_resumido: bool,
     /// Dónde se sigue desde el móvil, y cuál de las veces que se ha encendido es.
     enlace: Option<(String, u64)>,
+    /// La única carpeta en la que puede cambiar archivos.
+    encierro: Option<Encierro>,
+    /// Las que ha usado: si una va aparte, se ve como un ayudante.
+    habilidades: Habilidades,
+    /// Si al acabar cada turno tiene que proponer el mensaje siguiente.
+    propone: bool,
 }
 
 pub fn argumentos(
@@ -106,6 +121,17 @@ impl Claude {
     /// que se abra no es lo suyo de siempre.
     pub fn nueva(elegido: bool) -> Self {
         Self { elegido, ..Default::default() }
+    }
+
+    /// Hay que decírselo al nacer: es entonces cuando se le pide que avise antes de cada cosa que haga.
+    pub fn encerrado(self, encierro: Option<Encierro>) -> Self {
+        Self { encierro, ..self }
+    }
+
+    /// Que al acabar cada turno diga qué cree que se le va a pedir. Gasta un poco del plan. Se le dice al saludarla y no
+    /// con una opción del programa: las versiones que no lo conocen se lo saltan, y con una opción no se abrirían.
+    pub fn que_proponga(self, propone: bool) -> Self {
+        Self { propone, ..self }
     }
 
     fn control(&mut self, pedido: Value) -> Value {
@@ -173,7 +199,7 @@ impl Claude {
         }
         let enlace = texto(dicho, "session_url");
         if !enlace.starts_with("https://") {
-            return Movil::Falla("No ha dicho dónde se sigue.".into());
+            return Movil::Falla(t!("No ha dicho dónde se sigue.").into());
         }
         self.enlace = Some((enlace.into(), dicho["bridge_epoch"].as_u64().unwrap_or_default()));
         Movil::Puesto(enlace.into())
@@ -186,7 +212,7 @@ impl Claude {
             return None;
         }
         let queda = match texto(linea, "state") {
-            "policy_disabled" => Movil::Falla("Tu cuenta de Claude lo tiene desactivado.".into()),
+            "policy_disabled" => Movil::Falla(t!("Tu cuenta de Claude lo tiene desactivado.").into()),
             "failed" if texto(linea, "failure_kind") == "ended_elsewhere" => Movil::Apagado,
             "failed" => return Some(Movil::Cortado),
             "connected" if linea["recovered"] == true => return Some(Movil::Puesto(enlace)),
@@ -237,7 +263,7 @@ impl Claude {
         if texto(respuesta, "subtype") == "error" {
             // Una versión que no sabe decir cómo está no ha fallado en nada que se le haya pedido. Lo del móvil ya se
             // dio por apagado al pedirlo. Y lo que no sabe retirar, lo lee.
-            let calla = [COMO, CUANTO, SIN_MOVIL, RETIRA].iter().any(|que| texto(respuesta, "request_id").starts_with(que));
+            let calla = [COMO, CUANTO, SIN_MOVIL, RETIRA, PROPONE].iter().any(|que| texto(respuesta, "request_id").starts_with(que));
             return if calla { vec![] } else { vec![Suceso::Aviso(texto(respuesta, "error").into())] };
         }
         if dicho["models"].is_array() {
@@ -290,8 +316,10 @@ impl Claude {
             "message_start" => {
                 self.a_trozos.insert(texto(&evento["message"], "id").into());
                 // Al acabar algo de fondo sigue ella sola, sin que nadie le escriba.
-                let lleno = ocupa(&evento["message"]["usage"]).and_then(|lleva| self.lleno(lleva));
-                [Suceso::Empieza].into_iter().chain(lleno).collect()
+                let gasto = &evento["message"]["usage"];
+                let lleno = ocupa(gasto).and_then(|lleva| self.lleno(lleva));
+                let cache = Cache::de_claude(gasto).map(Suceso::Cache);
+                [Suceso::Empieza].into_iter().chain(lleno).chain(cache).collect()
             }
             "message_delta" => {
                 ocupa(&evento["usage"]).and_then(|lleva| self.lleno(lleva)).into_iter().collect()
@@ -321,7 +349,7 @@ impl Claude {
             "ExitPlanMode" => ClasePermiso::Plan(texto(&entrada, "plan").into()),
             _ => ClasePermiso::Accion,
         };
-        let mut opciones = vec![OpcionPermiso::nueva("si", "Permitir", ClaseOpcion::Permitir)];
+        let mut opciones = vec![OpcionPermiso::nueva("si", t!("Permitir"), ClaseOpcion::Permitir)];
         let delicado = clase == ClasePermiso::Accion && permisos_claude::es_delicado(pedido);
         // Lo delicado se decide cada vez.
         let vetado = delicado || pedido["suppress_always_allow_rule"] == true || pedido["managed_rules_only"] == true;
@@ -330,7 +358,7 @@ impl Claude {
         {
             opciones.push(OpcionPermiso { detalle, ..OpcionPermiso::nueva("siempre", &nombre, ClaseOpcion::PermitirSiempre) });
         }
-        opciones.push(OpcionPermiso::nueva("no", "No", ClaseOpcion::Negar));
+        opciones.push(OpcionPermiso::nueva("no", t!("No"), ClaseOpcion::Negar));
         Suceso::Permiso(Permiso {
             id: texto(linea, "request_id").into(),
             herramienta: nombre.into(),
@@ -349,14 +377,15 @@ impl Claude {
     /// acabado bien: eso ya se ve en su fila.
     fn acaba_de_fondo(&self, linea: &Value) -> Vec<Suceso> {
         let id = texto(linea, "task_id");
-        let Some(DeFondo { frase, es_agente, .. }) = self.de_fondo.iter().find(|una| una.id == id) else { return vec![] };
+        let suya = self.de_fondo.iter().chain(&self.idas).find(|una| una.id == id);
+        let Some(DeFondo { frase, es_agente, .. }) = suya else { return vec![] };
         let como = match texto(linea, "status") {
-            "failed" => "Ha fallado lo que hacía de fondo",
+            "failed" => super::HA_FALLADO_DE_FONDO,
             _ if *es_agente => return vec![],
             "completed" => super::ACABA_DE_FONDO,
-            _ => "Se ha parado lo que hacía de fondo",
+            _ => super::SE_HA_PARADO_DE_FONDO,
         };
-        vec![Suceso::Aviso(if frase.is_empty() { format!("{como}.") } else { format!("{como}: {frase}") })]
+        vec![Suceso::Aviso(super::dice_de_fondo(como, frase))]
     }
 }
 
@@ -464,7 +493,7 @@ fn en_claro(dicho: String, mas: &Value) -> String {
     if dicho.starts_with("Async agent launched") {
         String::new()
     } else if dicho.starts_with("Command running in background") {
-        "Sigue de fondo.".into()
+        t!("Sigue de fondo.").into()
     } else if mas["agentId"].is_string() && mas["content"].is_array() {
         texto_de_resultado(&mas["content"])
     } else {
@@ -479,7 +508,14 @@ impl Lengua for Claude {
 
     fn saludo(&mut self) -> Vec<Value> {
         // Contesta en orden: al decir lo que sabe hacer ya se sabe con qué modelo.
-        vec![self.como_esta(), self.control(json!({"subtype": "initialize"})), self.cuanto_lleva()]
+        let mut saludo = json!({"subtype": "initialize"});
+        if self.encierro.is_some() {
+            saludo["hooks"] = avisos_claude::lo_que_se_pide();
+        }
+        if self.propone {
+            saludo["promptSuggestions"] = json!(true);
+        }
+        vec![self.como_esta(), self.control(saludo), self.cuanto_lleva()]
     }
 
     fn oye(&mut self, linea: &Value) -> (Vec<Suceso>, Vec<Value>) {
@@ -498,6 +534,7 @@ impl Lengua for Claude {
             }
             ("control_request", _) => match texto(&linea["request"], "subtype") {
                 "can_use_tool" => vec![Self::permiso(linea)],
+                "hook_callback" => return (vec![], vec![avisos_claude::contesta(linea, self.encierro.as_ref())]),
                 // Algo que esta versión no sabe hacer: se le dice, para que no se quede esperando.
                 otro => {
                     let no = json!({"type": "control_response", "response": {
@@ -506,6 +543,7 @@ impl Lengua for Claude {
                     return (vec![], vec![no]);
                 }
             },
+            ("prompt_suggestion", _) => vec![Suceso::Propone(texto(linea, "suggestion").into())],
             ("control_cancel_request", _) => {
                 vec![Suceso::PermisoRetirado(texto(linea, "request_id").into())]
             }
@@ -526,9 +564,18 @@ impl Lengua for Claude {
                 vec![Suceso::Resumido(String::new())]
             }
             ("conversation_reset", _) => vec![Suceso::DeNuevo],
+            // Lo cuenta cada poco mientras espera; los demás reintentos son de segundos y no hay nada que decir.
+            ("system", "api_retry") => linea["usage_limit"]["resets_at"].as_u64().map(Suceso::EsperaAlPlan).into_iter().collect(),
             ("system", "background_tasks_changed") => {
-                self.de_fondo = tareas_de_fondo(linea);
-                vec![Suceso::DeFondo(self.de_fondo.iter().map(|una| una.frase.clone()).collect())]
+                const IDAS: usize = 20;
+                let siguen = tareas_de_fondo(linea);
+                let antes = std::mem::replace(&mut self.de_fondo, siguen).into_iter();
+                let idas: Vec<_> = antes.filter(|una| !self.de_fondo.iter().any(|otra| otra.id == una.id)).collect();
+                let hay = Suceso::DeFondo(self.de_fondo.iter().map(|una| una.frase.clone()).collect());
+                let sucesos = [hay].into_iter().chain(idas.iter().map(|una| Suceso::YaNoSigue(una.id.clone()))).collect();
+                self.idas.extend(idas);
+                self.idas.drain(..self.idas.len().saturating_sub(IDAS));
+                sucesos
             }
             ("system", "task_started") => empieza_aparte(linea).into_iter().collect(),
             ("system", "task_progress") => lo_gastado(linea).into_iter().collect(),
@@ -565,7 +612,7 @@ impl Lengua for Claude {
             }
             _ => vec![],
         };
-        (sucesos, vec![])
+        (self.habilidades.repasa(sucesos), vec![])
     }
 
     fn dice(&mut self, orden: Orden) -> Vec<Value> {
@@ -641,10 +688,13 @@ impl Claude {
                         entrada["answers"] = Value::Object(respuestas);
                         json!({"behavior": "allow", "updatedInput": entrada})
                     }
-                    (Respuesta::No(porque), _) if !porque.is_empty() => {
-                        json!({"behavior": "deny", "message": format!("{DICHO_QUE_NO} {porque}")})
+                    (Respuesta::No(porque), _) if porque.starts_with(DICHO_POR_LUP) => {
+                        json!({"behavior": "deny", "message": porque})
                     }
-                    _ => json!({"behavior": "deny", "message": DICHO_QUE_NO}),
+                    (Respuesta::No(porque), _) if !porque.is_empty() => {
+                        json!({"behavior": "deny", "message": format!("{} {porque}", di(DICHO_QUE_NO))})
+                    }
+                    _ => json!({"behavior": "deny", "message": di(DICHO_QUE_NO)}),
                 };
                 vec![json!({"type": "control_response", "response": {
                     "subtype": "success", "request_id": permiso.id, "response": respuesta}})]
@@ -677,6 +727,13 @@ impl Claude {
                 vec![self.pide(SIN_MOVIL, json!({"subtype": "remote_control", "enabled": false}))]
             }
             Orden::Conexiones(que) => vec![self.pide(CONEXION, que.en_su_lengua())],
+            Orden::Objetivo(objetivo) => {
+                let texto = format!("/goal {}", objetivo.as_deref().unwrap_or("clear"));
+                self.en_su_lengua(Orden::Mensaje { texto, imagenes: vec![] })
+            }
+            Orden::Propone(si) => {
+                vec![self.pide(PROPONE, json!({"subtype": "apply_flag_settings", "settings": {"promptSuggestionEnabled": si}}))]
+            }
         }
     }
 }
@@ -684,9 +741,9 @@ impl Claude {
 /// Por qué no se puede seguir en el móvil, si es de lo que se sabe decir en claro.
 fn sin_movil_porque(dicho: &str) -> String {
     if dicho.contains("subscription") {
-        "Hace falta un plan de pago de Claude, y haber entrado con esa cuenta.".into()
+        t!("Hace falta un plan de pago de Claude, y haber entrado con esa cuenta.").into()
     } else if dicho.contains("organization's policy") {
-        "Tu organización lo tiene desactivado.".into()
+        t!("Tu organización lo tiene desactivado.").into()
     } else {
         dicho.into()
     }
@@ -708,7 +765,7 @@ fn motivo(linea: &Value, subtipo: &str) -> String {
     if errores.iter().any(|error| YA_NO.iter().any(|ya_no| error.starts_with(ya_no))) {
         YA_NO_ESTA.into()
     } else if errores.is_empty() {
-        format!("Ha acabado con un error ({subtipo}).")
+        t!("Ha acabado con un error ({subtipo}).")
     } else {
         errores.join("\n")
     }
@@ -902,7 +959,7 @@ fn resultados(linea: &Value) -> Vec<Suceso> {
         .flat_map(|b| {
             let (id, dicho) = (texto(b, "tool_use_id"), texto_de_resultado(&b["content"]));
             let escribe = donde_escribe(&dicho).map(|donde| aparte(id, Aparte::Escribe(donde)));
-            escribe.into_iter().chain([Suceso::Resultado {
+            escribe.into_iter().chain(las_trae(id, &b["content"])).chain([Suceso::Resultado {
                 id: id.into(),
                 texto: en_claro(dicho, &linea["tool_use_result"]),
                 error: b["is_error"].as_bool().unwrap_or(false),
@@ -978,6 +1035,10 @@ mod pruebas {
 
         let no = c.dice(Orden::Responder { permiso: permiso.clone(), respuesta: Respuesta::No("Mejor en otra carpeta".into()) });
         assert_eq!(no[0]["response"]["response"], json!({"behavior":"deny","message":"La persona ha dicho que no. Mejor en otra carpeta"}));
+        // Si contesta Lup, no se le achaca a la persona.
+        let dicho = format!("{DICHO_POR_LUP} es para subir cosas.");
+        let no = c.dice(Orden::Responder { permiso: permiso.clone(), respuesta: Respuesta::No(dicho.clone()) });
+        assert_eq!(no[0]["response"]["response"], json!({"behavior":"deny","message":dicho}));
     }
 
     #[test]
@@ -1012,11 +1073,24 @@ mod pruebas {
         assert_eq!(oye(&mut c, json!({"type":"system","subtype":"task_notification","task_id":"otra","status":"completed","owned_by_subagent":true})), []);
         let s = oye(&mut c, json!({"type":"system","subtype":"task_notification","task_id":"b2my1yzs5","status":"completed","summary":"Background command completed (exit code 0)"}));
         assert_eq!(s, [Suceso::Aviso("Ha acabado lo que hacía de fondo: Sleep 12 seconds then print hecho".into())]);
-        assert_eq!(oye(&mut c, json!({"type":"system","subtype":"background_tasks_changed","tasks":[]})), [Suceso::DeFondo(vec![])]);
+        assert_eq!(oye(&mut c, json!({"type":"system","subtype":"background_tasks_changed","tasks":[]})), [Suceso::DeFondo(vec![]), Suceso::YaNoSigue("b2my1yzs5".into())]);
         // Y sigue ella sola, sin que nadie le escriba. Lo de sus ayudantes no cuenta como empezar.
         let empieza = |padre: Value| json!({"type":"stream_event","parent_tool_use_id":padre,"event":{"type":"message_start","message":{"id":"m9"}}});
         assert_eq!(oye(&mut c, empieza(json!("t1"))), []);
         assert_eq!(oye(&mut c, empieza(Value::Null)), [Suceso::Empieza]);
+    }
+
+    #[test]
+    fn si_deja_la_lista_antes_de_decir_como_ha_acabado_tambien_se_cuenta() {
+        let mut c = Claude::default();
+        let hay = |cuales: &[&str]| {
+            let tareas: Vec<Value> = cuales.iter().map(|id| json!({"task_id":id,"task_type":"local_bash","description":format!("Lo de {id}")})).collect();
+            json!({"type":"system","subtype":"background_tasks_changed","tasks":tareas})
+        };
+        oye(&mut c, hay(&["a", "b"]));
+        assert_eq!(oye(&mut c, hay(&["b"])), [Suceso::DeFondo(vec!["Lo de b".into()]), Suceso::YaNoSigue("a".into())]);
+        let s = oye(&mut c, json!({"type":"system","subtype":"task_notification","task_id":"a","status":"failed"}));
+        assert!(matches!(&s[..], [Suceso::Aviso(dicho)] if dicho.ends_with("Lo de a")), "{s:?}");
     }
 
     #[test]
@@ -1061,6 +1135,14 @@ mod pruebas {
         assert_eq!((l[0].nombre, l[1].nombre), ("5 horas", "Semana"));
         assert!((l[1].usado - 0.55).abs() < 1e-6);
         assert_eq!(oye(&mut Claude::default(), json!({"type":"rate_limit_event","rate_limit_info":{}})), []);
+    }
+
+    /// Con la forma que dice su documentación: aquí no se ha podido gastar un plan entero para verlo.
+    #[test]
+    fn dice_hasta_cuando_espera_sin_plan_y_de_los_demas_reintentos_nada() {
+        let espera = json!({"type":"system","subtype":"api_retry","attempt":3,"usage_limit":{"resets_at":1_798_311_000}});
+        assert_eq!(oye(&mut Claude::default(), espera), [Suceso::EsperaAlPlan(1_798_311_000)]);
+        assert_eq!(oye(&mut Claude::default(), json!({"type":"system","subtype":"api_retry","attempt":1,"error_status":529})), []);
     }
 
     #[test]
@@ -1534,14 +1616,15 @@ mod pruebas {
         let mut c = Claude::default();
         let empieza = |gasto: Value, padre: Value| json!({"type":"stream_event","parent_tool_use_id":padre,"event":{"type":"message_start","message":{"id":"m1","usage":gasto}}});
         let gasto = json!({"input_tokens":2,"cache_creation_input_tokens":566,"cache_read_input_tokens":35441,"output_tokens":1});
+        let cache = || Suceso::Cache(Cache::de_claude(&gasto).unwrap());
         // Sin saber cuánto le cabe, no se inventa.
-        assert_eq!(oye(&mut c, empieza(gasto.clone(), Value::Null)), [Suceso::Empieza]);
+        assert_eq!(oye(&mut c, empieza(gasto.clone(), Value::Null)), [Suceso::Empieza, cache()]);
         // Vacío ya lleva algo: sus instrucciones y sus herramientas.
         let vacio = lleva(json!({"totalTokens":30574,"maxTokens":1000000,"autoWindowAhead":400000,"isAutoCompactEnabled":true,"apiUsage":null}));
         assert_eq!(oye(&mut c, vacio), [lleno(30_574, 400_000)]);
-        assert_eq!(oye(&mut c, empieza(gasto.clone(), Value::Null)), [Suceso::Empieza, lleno(36_010, 400_000)]);
+        assert_eq!(oye(&mut c, empieza(gasto.clone(), Value::Null)), [Suceso::Empieza, lleno(36_010, 400_000), cache()]);
         // Lo de sus ayudantes va aparte: tienen su propio sitio.
-        assert_eq!(oye(&mut c, empieza(gasto, json!("t1"))), []);
+        assert_eq!(oye(&mut c, empieza(gasto.clone(), json!("t1"))), []);
         let acaba = json!({"input_tokens":2,"cache_creation_input_tokens":566,"cache_read_input_tokens":35441,"output_tokens":25});
         let s = oye(&mut c, json!({"type":"stream_event","parent_tool_use_id":null,"event":{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":acaba}}));
         assert_eq!(s, [lleno(36_034, 400_000)]);
@@ -1601,6 +1684,24 @@ mod pruebas {
         let suyo = DeSiempre { modelo: "claude-opus-5-6".into(), esfuerzo: Some("xhigh".into()) };
         assert_eq!(sabe(Claude::nueva(false)), Some(suyo));
         assert_eq!(sabe(Claude::nueva(true)), None);
+    }
+
+    #[test]
+    fn propone_el_mensaje_siguiente_solo_si_se_le_pide() {
+        let saluda = |c: Claude| {
+            let mut c = c;
+            c.saludo().into_iter().find(|linea| linea["request"]["subtype"] == "initialize").unwrap()["request"].clone()
+        };
+        assert_eq!(saluda(Claude::nueva(false)), json!({"subtype": "initialize"}));
+        assert_eq!(saluda(Claude::nueva(false).que_proponga(true))["promptSuggestions"], true);
+        let mut c = Claude::default();
+        let dicha = json!({"type":"prompt_suggestion","suggestion":"pasa las pruebas","uuid":"u","session_id":"s"});
+        assert_eq!(oye(&mut c, dicha), [Suceso::Propone("pasa las pruebas".into())]);
+        // Al apagarlo, una versión que no lo conoce se queja, y eso a la persona no le dice nada.
+        let sale = c.dice(Orden::Propone(false)).remove(0);
+        assert_eq!(sale["request"]["settings"], json!({"promptSuggestionEnabled": false}));
+        let error = json!({"subtype":"error","request_id":sale["request_id"],"error":"Unknown request"});
+        assert_eq!(oye(&mut c, json!({"type":"control_response","response":error})), []);
     }
 
     #[test]

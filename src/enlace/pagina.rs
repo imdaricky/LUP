@@ -1,6 +1,8 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! La página que ve el móvil, entera dentro del programa: ni se lee del disco ni se pide a internet.
 
+use crate::idioma::en_ingles;
+
 macro_rules! texto {
     ($tipo:literal, $ruta:literal) => {
         (concat!($tipo, "; charset=utf-8"), include_str!(concat!("../../recursos/", $ruta)).as_bytes())
@@ -26,6 +28,8 @@ pub fn de(ruta: &str) -> Option<(&'static str, &'static [u8])> {
         "/cifrado.js" => js!("cifrado.js"),
         "/escrito.js" => js!("escrito.js"),
         "/pinta.js" => js!("pinta.js"),
+        "/idioma.js" if en_ingles() => js!("idioma-en.js"),
+        "/idioma.js" => js!("idioma-es.js"),
         "/noble-ciphers/aes.js" => js!("noble-ciphers/aes.js"),
         "/noble-ciphers/_polyval.js" => js!("noble-ciphers/_polyval.js"),
         "/noble-ciphers/_assert.js" => js!("noble-ciphers/_assert.js"),
@@ -74,6 +78,25 @@ mod pruebas {
             i += 1;
         }
         vistas
+    }
+
+    #[test]
+    fn todo_lo_que_dice_esta_tambien_en_ingles() {
+        let ingles = include_str!("../../recursos/movil/idioma-en.js");
+        // Las que llevan un espacio o un signo van entre comillas; las de una palabra, no.
+        let esta = |frase: &str| ingles.contains(&format!("  '{frase}': '")) || ingles.contains(&format!("  {frase}: '"));
+        for codigo in [include_str!("../../recursos/movil/lup.js"), include_str!("../../recursos/movil/pinta.js"), include_str!("../../recursos/movil/canal.js")] {
+            for trozo in codigo.split(concat!("t", "('")).skip(1).filter(|trozo| trozo.contains("')")) {
+                let frase = trozo.split('\'').next().unwrap();
+                let es_otra_cosa = !frase.contains(|letra: char| letra.is_uppercase() || letra == ' ') && !esta(frase);
+                assert!(es_otra_cosa || esta(frase), "falta en inglés: {frase}");
+            }
+        }
+        let pagina = include_str!("../../recursos/movil/lup.html");
+        for trozo in pagina.split("aria-label=\"").skip(1) {
+            let frase = trozo.split('"').next().unwrap();
+            assert!(esta(frase), "falta en inglés: {frase}");
+        }
     }
 
     #[test]

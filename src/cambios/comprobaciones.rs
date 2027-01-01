@@ -8,6 +8,7 @@ use std::process::{Command, Output, Stdio};
 use serde_json::Value;
 
 use super::subir::{Destino, Rama};
+use crate::idioma::t;
 use crate::motor::orden_sin_ventana;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -27,8 +28,12 @@ pub struct Una {
     pub pagina: String,
 }
 
-fn gh(raiz: &Path, argumentos: &[&str]) -> std::io::Result<Output> {
-    let mut orden: Command = orden_sin_ventana(Path::new("gh"));
+pub(super) fn gh(raiz: &Path, argumentos: &[&str]) -> std::io::Result<Output> {
+    // Por dentro llama a git.
+    crate::confianza::comprueba_git(raiz, false)?;
+    // En las pruebas contesta uno de mentira: el de verdad lleva la cuenta de la persona.
+    let de_mentira = std::env::var_os("LUP_GH").filter(|_| cfg!(feature = "manejo")).map(std::path::absolute);
+    let mut orden: Command = orden_sin_ventana(&de_mentira.transpose()?.unwrap_or("gh".into()));
     orden.args(argumentos).current_dir(raiz).stdin(Stdio::null());
     // Que no pregunte, no pinte y no mire si hay otra versión suya.
     orden.env("GH_PROMPT_DISABLED", "1").env("NO_COLOR", "1").env("GH_NO_UPDATE_NOTIFIER", "1").output()
@@ -69,7 +74,7 @@ fn lee(dicho: &[u8]) -> Option<Vec<Una>> {
             };
             let nombre = [dice("name"), dice("workflowName")].into_iter().find(|nombre| !nombre.is_empty());
             let pagina = [dice("link"), dice("url")].into_iter().find(|pagina| pagina.starts_with("https://"));
-            Una { nombre: nombre.unwrap_or("Sin nombre").into(), como, pagina: pagina.unwrap_or_default().into() }
+            Una { nombre: nombre.unwrap_or(t!("Sin nombre")).into(), como, pagina: pagina.unwrap_or_default().into() }
         })
         .collect();
     todas.sort_by(|una, otra| (una.como, &una.nombre).cmp(&(otra.como, &otra.nombre)));
@@ -83,20 +88,20 @@ pub fn en_corto(todas: &[Una]) -> String {
     let falla = match cuantas(Como::Falla) {
         0 => None,
         1 => Some("1 falla".to_string()),
-        varias => Some(format!("{varias} fallan")),
+        varias => Some(t!("{varias} fallan")),
     };
     let partes: Vec<String> = [
         falla,
-        Some(cuantas(Como::EnMarcha)).filter(|cuantas| *cuantas > 0).map(|cuantas| format!("{cuantas} en marcha")),
-        Some(cuantas(Como::Bien)).filter(|cuantas| *cuantas > 0).map(|cuantas| format!("{cuantas} bien")),
+        Some(cuantas(Como::EnMarcha)).filter(|cuantas| *cuantas > 0).map(|cuantas| t!("{cuantas} en marcha")),
+        Some(cuantas(Como::Bien)).filter(|cuantas| *cuantas > 0).map(|cuantas| t!("{cuantas} bien")),
     ]
     .into_iter()
     .flatten()
     .collect();
     match partes.as_slice() {
-        [] => "Se han saltado".into(),
+        [] => t!("Se han saltado").into(),
         [una] => una.clone(),
-        [varias @ .., ultima] => format!("{} y {ultima}", varias.join(", ")),
+        [varias @ .., ultima] => t!("{} y {ultima}", varias.join(", ")),
     }
 }
 

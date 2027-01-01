@@ -1,5 +1,5 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! «El lobo te ayuda»: qué puede hacer solo, con qué modelo, lo que gasta y lo que se le dice. Todo viene apagado.
+//! «El lobo te ayuda»: qué puede hacer, con qué modelo, lo que gasta y lo que se le dice.
 
 use std::sync::Arc;
 
@@ -17,6 +17,7 @@ use super::{Ayuda, Cosa, Titulos};
 use crate::claves::Claves;
 use crate::cuentas::{Cuentas, Situacion};
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::marca::{self, Cara};
 use crate::motor::Capacidades;
 use crate::piezas::{Pulsable as _, boton, con_puntos};
@@ -25,12 +26,12 @@ use crate::tema::ConTintes as _;
 /// Lo que suele gastar cada cosa, para decirlo antes de encenderla.
 const DE_UNO: u64 = 2_000;
 const DE_AL_DIA: u64 = 3_000;
-const DE_UNA_PETICION: u64 = 2_500;
+pub(super) const DE_UNA_PETICION: u64 = 2_500;
 
 /// «2.000 fichas» y, si va por uso y se sabe, lo que es eso en dinero.
-fn lo_que_gasta(ayuda: &Ayuda, fichas: u64) -> String {
+pub(super) fn lo_que_gasta(ayuda: &Ayuda, fichas: u64) -> String {
     let en_dinero = ayuda.costaria(fichas).map(|dinero| format!(" ({dinero})")).unwrap_or_default();
-    format!("{} fichas{en_dinero}", con_puntos(fichas))
+    t!("{} fichas{en_dinero}", con_puntos(fichas))
 }
 
 pub enum AvisoAyuda {
@@ -38,7 +39,7 @@ pub enum AvisoAyuda {
     PonATodos,
     Para,
     ConectaClaude,
-    /// Abrir «Claves y proveedores».
+    /// Abrir «Agentes» por las claves.
     Claves,
     Cierra,
 }
@@ -144,7 +145,7 @@ impl PanelAyuda {
                     .on_click(move |_, _, cx| Ayuda::cambia(cx, |ayuda| ayuda.titulos = uno))
             }),
         );
-        let explica = format!(
+        let explica = t!(
             "Lee cada chat y le pone un nombre que se reconozca entre ochenta. Son unas {} cada vez, y como mucho cinco \
              veces por chat, según crece. El que pongas tú no se toca.",
             lo_que_gasta(ayuda, DE_UNO),
@@ -152,10 +153,10 @@ impl PanelAyuda {
         // Quien lee esos chats no es la IA con la que se hablaron.
         let pasan = match (&ayuda.con, ayuda.titulos) {
             (_, Titulos::No) | (None, Titulos::DeClaude) => None,
-            (None, Titulos::Todos) => Some("Lo que hables con las demás IA también pasa por Claude para esto.".to_string()),
-            (Some(otro), _) => Some(format!("Lo que hables en esos chats también pasa por {} para esto.", otro.proveedor.nombre)),
+            (None, Titulos::Todos) => Some(t!("Lo que hables con las demás IA también pasa por Claude para esto.").to_string()),
+            (Some(otro), _) => Some(t!("Lo que hables en esos chats también pasa por {} para esto.", otro.proveedor.nombre)),
         };
-        self.una("Títulos claros", elige, explica, cx)
+        self.una(t!("Títulos claros"), elige, explica, cx)
             .children(pasan.map(|dicho| div().text_sm().text_color(t.lana_media()).child(dicho)))
             .children(self.los_que_ya_hay(ayuda, cx))
             .when(ayuda.titulos != Titulos::No, |fila| fila.child(self.lo_que_se_le_dice(Cosa::Titulo, ayuda, cx)))
@@ -166,9 +167,9 @@ impl PanelAyuda {
         let t = cx.t();
         let fila = div().h_flex().flex_wrap().gap(px(10.)).pt(px(4.)).text_sm();
         if let Some((van, todos)) = ayuda.tanda {
-            let para = Button::new("deja-de-titular").small().ghost().label("Parar");
+            let para = Button::new("deja-de-titular").small().ghost().label(t!("Parar"));
             return Some(
-                fila.child(div().text_color(t.lana()).child(format!("Van {van} de {todos}")))
+                fila.child(div().text_color(t.lana()).child(t!("Van {van} de {todos}")))
                     .child(para.on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoAyuda::Para)))),
             );
         }
@@ -176,8 +177,8 @@ impl PanelAyuda {
         if cuantos == 0 {
             return None;
         }
-        let nombre = if cuantos == 1 { "Ponérselo al que ya hay".into() } else { format!("Ponérselo a los {cuantos} que ya hay") };
-        let gasta = format!("Unas {} en total", lo_que_gasta(ayuda, DE_UNO * cuantos as u64));
+        let nombre = if cuantos == 1 { t!("Ponérselo al que ya hay").into() } else { t!("Ponérselo a los {cuantos} que ya hay") };
+        let gasta = t!("Unas {} en total", lo_que_gasta(ayuda, DE_UNO * cuantos as u64));
         Some(
             fila.child(
                 Button::new("titula-los-que-hay")
@@ -196,7 +197,7 @@ impl PanelAyuda {
         let (abierto, cambiado) = (suyo.is_some(), ayuda.cambiado(cosa).is_some());
         let abre = div()
             .id(("lo-que-se-le-dice", cosa as usize))
-            .pulsable("Lo que se le dice al modelo")
+            .pulsable(t!("Lo que se le dice al modelo"))
             .h_flex()
             .gap(px(4.))
             .py(px(4.))
@@ -204,8 +205,8 @@ impl PanelAyuda {
             .cursor_pointer()
             .text_color(t.lana_tenue())
             .hover(|fila| fila.text_color(t.lana()))
-            .child("Lo que se le dice")
-            .when(cambiado, |fila| fila.child("(cambiado por ti)"))
+            .child(t!("Lo que se le dice"))
+            .when(cambiado, |fila| fila.child(t!("(cambiado por ti)")))
             .child(Icon::new(if abierto { IconName::ChevronDown } else { IconName::ChevronRight }).xsmall())
             .on_click(cx.listener(move |este, _, window, cx| este.abre_el_encargo(cosa, window, cx)));
         div().v_flex().child(div().h_flex().child(abre)).children(suyo.map(|(_, cuadro, _)| {
@@ -214,7 +215,7 @@ impl PanelAyuda {
                 .gap(px(6.))
                 .child(Textarea::new(cuadro).text_sm())
                 .when(cambiado, |caja| {
-                    let vuelve = Button::new("el-de-siempre").small().ghost().label("Volver al de siempre");
+                    let vuelve = Button::new("el-de-siempre").small().ghost().label(t!("Volver al de siempre"));
                     caja.child(div().h_flex().child(
                         vuelve.on_click(cx.listener(|este, _, window, cx| este.el_de_siempre(window, cx))),
                     ))
@@ -228,9 +229,9 @@ impl PanelAyuda {
             Cosa::Titulo => return None,
             Cosa::AlDia => (
                 "con-al-dia",
-                "Ponerte al día",
+                t!("Ponerte al día"),
                 ayuda.al_dia,
-                format!(
+                t!(
                     "Si vuelves a un chat que ha hecho mucho, o que dejaste hace horas, sale un botón. Al pulsarlo, el lobo lo \
                      lee y te cuenta en cuatro líneas qué está hecho y qué te toca. Unas {} cada vez.",
                     lo_que_gasta(ayuda, DE_AL_DIA)
@@ -238,17 +239,17 @@ impl PanelAyuda {
             ),
             Cosa::Peticion => (
                 "con-peticion",
-                "Ordenar lo que pides",
-                ayuda.peticion,
-                format!(
-                    "Un lobo junto al botón de mandar. Al pulsarlo te propone la misma petición, más clara, y con qué modelo \
-                     hacerla. No se manda nada hasta que tú quieras. Unas {} cada vez.",
+                t!("Ordenar lo que escribes"),
+                ayuda.ordena,
+                t!(
+                    "Con veinte palabras escritas sale «Ordenar» debajo del cuadro, y también vale Ctrl E. Lo deja más claro ahí \
+                     mismo, sin añadir nada, y puedes volver a lo tuyo. Solo gasta si lo pulsas: unas {} cada vez.",
                     lo_que_gasta(ayuda, DE_UNA_PETICION)
                 ),
             ),
         };
         let elige = Switch::new(id).small().checked(puesto).on_click(move |si: &bool, _, cx| {
-            Ayuda::cambia(cx, |ayuda| if cosa == Cosa::AlDia { ayuda.al_dia = *si } else { ayuda.peticion = *si });
+            Ayuda::cambia(cx, |ayuda| if cosa == Cosa::AlDia { ayuda.al_dia = *si } else { ayuda.ordena = *si });
         });
         let fila = self.una(nombre, elige, explica, cx);
         Some(fila.when(puesto, |fila| fila.child(self.lo_que_se_le_dice(cosa, ayuda, cx))))
@@ -259,17 +260,17 @@ impl PanelAyuda {
             .small()
             .checked(ayuda.pasos)
             .on_click(|si: &bool, _, cx| Ayuda::cambia(cx, |ayuda| ayuda.pasos = *si));
-        let explica = "Claude se apunta lo que le queda y lo ves como «3 de 7», encima del cuadro. Suma unas 1.700 fichas a cada chat, y \
-                       vale para los que abras desde ahora.";
-        self.una("Lista de pasos de Claude", elige, explica.into(), cx)
+        let explica = t!("Claude se apunta lo que le queda y lo ves como «3 de 7», encima del cuadro. Suma unas 1.700 fichas a cada chat, y \
+                       vale para los que abras desde ahora.");
+        self.una(t!("Lista de pasos de Claude"), elige, explica.into(), cx)
     }
 
     fn lo_gastado(&self, ayuda: &Ayuda, cx: &App) -> Option<Div> {
         let t = cx.t();
-        let fallo = ayuda.fallo.as_ref().map(|porque| div().text_color(t.grana()).child(format!("Lo último no ha salido. {porque}")));
-        let veces = if ayuda.veces == 1 { "una vez".into() } else { format!("{} veces", con_puntos(ayuda.veces)) };
-        let por_uso = if ayuda.dolares > 0. { format!(". Con tus claves, {}", dinero(ayuda.dolares)) } else { String::new() };
-        let lleva = format!("Te ha ayudado {veces} y ha gastado {} fichas{por_uso}.", con_puntos(ayuda.fichas));
+        let fallo = ayuda.fallo.as_ref().map(|porque| div().text_color(t.grana()).child(t!("Lo último no ha salido. {porque}")));
+        let veces = if ayuda.veces == 1 { t!("una vez").into() } else { t!("{} veces", con_puntos(ayuda.veces)) };
+        let por_uso = if ayuda.dolares > 0. { t!(". Con tus claves, {}", dinero(ayuda.dolares)) } else { String::new() };
+        let lleva = t!("Te ha ayudado {veces} y ha gastado {} fichas{por_uso}.", con_puntos(ayuda.fichas));
         let lleva = (ayuda.veces > 0).then(|| div().child(lleva));
         (fallo.is_some() || lleva.is_some()).then(|| {
             div()
@@ -293,7 +294,7 @@ impl PanelAyuda {
         if con_otro || !matches!(Cuentas::como_esta(Ia::Claude, cx), Situacion::NoEsta | Situacion::FaltaEntrar) {
             return None;
         }
-        let conecta = Button::new("conecta-claude").small().primary().label("Conectar Claude");
+        let conecta = Button::new("conecta-claude").small().primary().label(t!("Conectar Claude"));
         Some(
             div()
                 .h_flex()
@@ -301,7 +302,7 @@ impl PanelAyuda {
                 .justify_between()
                 .gap(px(10.))
                 .text_sm()
-                .child(div().child("Va con tu cuenta de Claude, que aún no está conectada, o con una clave de otra IA."))
+                .child(div().child(t!("Va con tu cuenta de Claude, que aún no está conectada, o con una clave de otra IA.")))
                 .child(conecta.on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoAyuda::ConectaClaude)))),
         )
     }
@@ -325,17 +326,17 @@ impl PanelAyuda {
                     .min_w_0()
                     .gap(px(2.))
                     .child(
-                        div().text_size(rems(1.25)).line_height(rems(1.6)).font_weight(FontWeight::SEMIBOLD).child("El lobo te ayuda"),
+                        div().text_size(rems(1.25)).line_height(rems(1.6)).font_weight(FontWeight::SEMIBOLD).child(t!("El lobo te ayuda")),
                     )
                     .child(
                         div()
                             .text_sm()
                             .line_height(rems(1.3))
                             .text_color(t.lana_tenue())
-                            .child("Todo viene apagado. Hace solo lo que enciendas aquí, y te dice lo que gasta."),
+                            .child(t!("Hace solo lo que esté encendido aquí, y te dice lo que gasta.")),
                     ),
             )
-            .child(boton("cierra-ayuda", IconName::X, "Cerrar (Esc)").on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoAyuda::Cierra))))
+            .child(boton("cierra-ayuda", IconName::X, t!("Cerrar (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoAyuda::Cierra))))
     }
 }
 
@@ -360,6 +361,8 @@ impl Render for PanelAyuda {
                 let suya = self.con_su_boton(cosa, &ayuda, cx)?;
                 Some(div().v_flex().gap(px(16.)).child(raya()).child(suya))
             }))
+            .child(raya())
+            .child(self.lo_siguiente(&ayuda, cx))
             .child(raya())
             .child(self.los_pasos(&ayuda, cx));
         div()

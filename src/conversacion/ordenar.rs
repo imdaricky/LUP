@@ -5,21 +5,21 @@ use gpui_kit::*;
 
 use super::elegir::lo_elegido;
 use super::piezas::ANCHO;
-use super::{Conversacion, recupera};
+use super::Conversacion;
 use crate::ayuda::{self, AvisoPreparador, Borrador, Preparador};
 
 impl Conversacion {
-    pub(super) fn boton_de_ordenar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        Some(Preparador::boton(cx)?.on_click(cx.listener(|este, _, _, cx| este.que_lo_ordene(cx))))
+    pub(super) fn botones_de_ordenar(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let escrito = self.entrada.read(cx).value();
+        let pide = cx.listener(|este, _: &ClickEvent, _, cx| este.que_lo_ordene(cx));
+        Preparador::botones(&self.preparador, &escrito, pide, cx)
     }
 
-    pub(super) fn tarjeta_de_ordenar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let letras = self.entrada.read(cx).value().chars().count();
-        let tarjeta = Preparador::tarjeta(&self.preparador, letras, cx)?;
-        Some(div().w_full().max_w(ANCHO).pt_1().pb_2().child(tarjeta).into_any_element())
+    pub(super) fn no_se_ha_ordenado(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        Some(div().w_full().max_w(ANCHO).child(Preparador::no_ha_podido(&self.preparador, cx)?))
     }
 
-    fn que_lo_ordene(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn que_lo_ordene(&mut self, cx: &mut Context<Self>) {
         let sabe = self.sabe(cx);
         let borrador = Borrador {
             escrito: self.entrada.read(cx).value().to_string(),
@@ -38,17 +38,17 @@ impl Conversacion {
         cx: &mut Context<Self>,
     ) {
         match aviso {
-            AvisoPreparador::Pide => self.que_lo_ordene(cx),
-            AvisoPreparador::Usa { texto, modelo } => {
-                let suyo = self.entrada.read(cx).value().to_string();
-                let gusto = modelo.as_ref().map(|(modelo, piensa)| {
-                    let antes = lo_elegido(&self.hilo);
-                    let nuevo = self.uso().con_los_dos(modelo, piensa.as_deref(), &self.sabe(cx));
-                    self.pon_modelo(&nuevo, cx);
-                    antes
-                });
+            AvisoPreparador::Usa { leido, texto } => {
+                if self.entrada.read(cx).value() != *leido {
+                    return self.preparador.update(cx, |preparador, cx| preparador.ha_cambiado(cx));
+                }
                 self.pon_en_el_cuadro(texto, window, cx);
-                self.preparador.update(cx, |preparador, cx| preparador.ha_puesto(suyo, gusto, cx));
+            }
+            AvisoPreparador::Con((modelo, piensa)) => {
+                let antes = lo_elegido(&self.hilo);
+                let nuevo = self.uso().con_los_dos(modelo, piensa.as_deref(), &self.sabe(cx));
+                self.pon_modelo(&nuevo, cx);
+                self.preparador.update(cx, |preparador, cx| preparador.ha_pasado_de(antes, cx));
             }
             AvisoPreparador::Vuelve { texto, gusto } => {
                 if let Some(gusto) = gusto {
@@ -60,8 +60,8 @@ impl Conversacion {
     }
 
     fn pon_en_el_cuadro(&mut self, texto: &str, window: &mut Window, cx: &mut Context<Self>) {
-        recupera(texto, &self.entrada, window, cx);
-        self.entrada.update(cx, |entrada, cx| entrada.focus(window, cx));
+        self.pluma.update(cx, |pluma, cx| pluma.cambia_todo(texto, window, cx));
+        self.sugerencias.update(cx, |lista, cx| lista.da_por_visto(cx));
     }
 
     /// Lo que enseñe el lobo, sea lo que ha contado o lo que propone. Devuelve si había algo que quitar.

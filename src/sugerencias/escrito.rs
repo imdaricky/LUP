@@ -7,6 +7,7 @@ use std::path::Path;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::{Context, Window};
 
+use crate::idioma::t;
 use crate::piezas::ruta_corta;
 
 /// Lo que se está escribiendo justo antes del cursor, si es de lo que tiene lista.
@@ -40,6 +41,11 @@ pub fn a_medias(texto: &str, cursor: usize) -> Option<AMedias> {
     Some(AMedias { que, trozo: 0..cursor })
 }
 
+/// Si acaba en algo que se está nombrando con «@».
+pub fn nombra_algo(texto: &str) -> bool {
+    matches!(a_medias(texto, texto.len()), Some(AMedias { que: Que::Nombre(_), .. }))
+}
+
 /// Lo que se nombra con la «@» que hay en `arroba`, si sigue sin acabar. Entre comillas caben espacios.
 fn nombre_en(antes: &str, arroba: usize) -> Option<&str> {
     let pegada = antes[..arroba].chars().next_back().is_some_and(|letra| !letra.is_whitespace());
@@ -63,8 +69,8 @@ fn nombrado_en(ruta: &str, (desde, hasta): (usize, usize), a_claude: bool) -> St
     match (a_claude, desde == hasta) {
         (true, true) => nombrado(&format!("{ruta}#L{desde}")),
         (true, false) => nombrado(&format!("{ruta}#L{desde}-{hasta}")),
-        (false, true) => format!("{} (línea {desde})", nombrado(ruta)),
-        (false, false) => format!("{} (líneas {desde} a {hasta})", nombrado(ruta)),
+        (false, true) => t!("{} (línea {desde})", nombrado(ruta)),
+        (false, false) => t!("{} (líneas {desde} a {hasta})", nombrado(ruta)),
     }
 }
 

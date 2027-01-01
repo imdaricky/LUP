@@ -7,7 +7,7 @@ use gpui_kit::*;
 
 use crate::ias::Ia;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Casa {
     Anthropic,
     OpenAi,
@@ -16,12 +16,23 @@ pub enum Casa {
     Xai,
     OpenCode,
     Alibaba,
+    DeepSeek,
+    Zai,
+    Moonshot,
+    Mistral,
+    Meta,
+    MiniMax,
+    Nvidia,
+    Amazon,
+    Microsoft,
+    Cohere,
+    Xiaomi,
     /// No se sabe de quién es: un dibujo propio, y sin nombre.
     Otra,
 }
 
 /// Por cómo se llaman sus modelos. Se mira entero o el principio de cada palabra: «o3» no puede salir de «demo3».
-const MODELOS: [(&str, Casa); 14] = [
+const MODELOS: [(&str, Casa); 31] = [
     ("claude", Casa::Anthropic),
     ("opus", Casa::Anthropic),
     ("sonnet", Casa::Anthropic),
@@ -36,6 +47,47 @@ const MODELOS: [(&str, Casa); 14] = [
     ("grok", Casa::Xai),
     ("qwen", Casa::Alibaba),
     ("gemma", Casa::Google),
+    ("deepseek", Casa::DeepSeek),
+    ("glm", Casa::Zai),
+    ("kimi", Casa::Moonshot),
+    ("mistral", Casa::Mistral),
+    ("ministral", Casa::Mistral),
+    ("mixtral", Casa::Mistral),
+    ("magistral", Casa::Mistral),
+    ("devstral", Casa::Mistral),
+    ("codestral", Casa::Mistral),
+    ("minimax", Casa::MiniMax),
+    ("nemotron", Casa::Nvidia),
+    ("command", Casa::Cohere),
+    ("mimo", Casa::Xiaomi),
+    ("nova", Casa::Amazon),
+    ("phi", Casa::Microsoft),
+    // Detrás de los demás: hay muchos hechos a partir de los de Meta que llevan los dos nombres.
+    ("llama", Casa::Meta),
+    ("muse", Casa::Meta),
+];
+
+/// Como firman donde se juntan los de muchos: «z-ai/glm-5». A veces llevan algo detrás: «mistralai», «deepseek-ai».
+const FIRMAS: [(&str, Casa); 19] = [
+    ("anthropic", Casa::Anthropic),
+    ("openai", Casa::OpenAi),
+    ("google", Casa::Google),
+    ("x-ai", Casa::Xai),
+    ("xai", Casa::Xai),
+    ("qwen", Casa::Alibaba),
+    ("alibaba", Casa::Alibaba),
+    ("deepseek", Casa::DeepSeek),
+    ("z-ai", Casa::Zai),
+    ("zai", Casa::Zai),
+    ("moonshot", Casa::Moonshot),
+    ("mistral", Casa::Mistral),
+    ("meta", Casa::Meta),
+    ("minimax", Casa::MiniMax),
+    ("nvidia", Casa::Nvidia),
+    ("amazon", Casa::Amazon),
+    ("microsoft", Casa::Microsoft),
+    ("cohere", Casa::Cohere),
+    ("xiaomi", Casa::Xiaomi),
 ];
 
 impl Casa {
@@ -63,6 +115,16 @@ impl Casa {
             .map(|(_, casa)| *casa)
     }
 
+    /// De quién es uno de los que sirve un proveedor, como lo llama él. Si va firmado manda la firma, y si no, su nombre.
+    pub fn del_servido(modelo: &str) -> Self {
+        // «~openai/gpt-latest» es el último que haya.
+        let modelo = modelo.trim_start_matches('~').to_lowercase();
+        let firmado = modelo.split_once('/').map(|(quien, _)| {
+            FIRMAS.iter().find(|(firma, _)| quien.starts_with(firma)).map_or(Self::Otra, |(_, casa)| *casa)
+        });
+        firmado.unwrap_or_else(|| Self::del_modelo(&modelo).unwrap_or(Self::Otra))
+    }
+
     /// Cómo se llama la empresa, si se sabe.
     pub fn nombre(self) -> Option<&'static str> {
         Some(match self {
@@ -73,6 +135,17 @@ impl Casa {
             Self::Xai => "xAI",
             Self::OpenCode => "OpenCode",
             Self::Alibaba => "Alibaba",
+            Self::DeepSeek => "DeepSeek",
+            Self::Zai => "Z.ai",
+            Self::Moonshot => "Moonshot",
+            Self::Mistral => "Mistral",
+            Self::Meta => "Meta",
+            Self::MiniMax => "MiniMax",
+            Self::Nvidia => "NVIDIA",
+            Self::Amazon => "Amazon",
+            Self::Microsoft => "Microsoft",
+            Self::Cohere => "Cohere",
+            Self::Xiaomi => "Xiaomi",
             Self::Otra => return None,
         })
     }
@@ -86,8 +159,14 @@ impl Casa {
             Self::Xai => include_bytes!("../recursos/logos/grok.svg"),
             Self::OpenCode => include_bytes!("../recursos/logos/opencode.svg"),
             Self::Alibaba => include_bytes!("../recursos/logos/qwen.svg"),
-            Self::Otra => include_bytes!("../recursos/logos/otra.svg"),
+            // De estas aún no hay dibujo: se dice su nombre.
+            _ => include_bytes!("../recursos/logos/otra.svg"),
         }
+    }
+
+    pub fn con_dibujo(self) -> bool {
+        use Casa::{Alibaba, Anthropic, GitHub, Google, OpenAi, OpenCode, Xai};
+        matches!(self, Anthropic | OpenAi | Google | GitHub | Xai | OpenCode | Alibaba)
     }
 
     pub fn logo(self, lado: f32, color: Hsla) -> Svg {
@@ -111,11 +190,31 @@ mod pruebas {
             ("gemini-3-pro", Casa::Google),
             ("xai/grok-5", Casa::Xai),
             ("qwen3-coder", Casa::Alibaba),
+            ("glm-5.3", Casa::Zai),
+            ("deepseek-r1-distill-llama-70b", Casa::DeepSeek),
+            ("llama-3.3-70b-versatile", Casa::Meta),
         ] {
             assert_eq!(Casa::del_modelo(modelo), Some(casa), "{modelo}");
         }
-        for otro in ["demo3", "big-pickle", "llama-5", ""] {
+        for otro in ["demo3", "big-pickle", ""] {
             assert_eq!(Casa::del_modelo(otro), None, "{otro}");
+        }
+    }
+
+    #[test]
+    fn en_los_que_van_firmados_manda_la_firma() {
+        for (modelo, casa) in [
+            ("z-ai/glm-5", Casa::Zai),
+            ("deepseek-ai/DeepSeek-V3.2", Casa::DeepSeek),
+            ("meta-llama/llama-4-scout", Casa::Meta),
+            ("nvidia/llama-3.1-nemotron-ultra", Casa::Nvidia),
+            ("~openai/gpt-latest", Casa::OpenAi),
+            // Hecho por otros con uno de Meta: de Meta no es.
+            ("nousresearch/hermes-4-llama", Casa::Otra),
+            ("gpt-oss-120b", Casa::OpenAi),
+            ("big-pickle", Casa::Otra),
+        ] {
+            assert_eq!(Casa::del_servido(modelo), casa, "{modelo}");
         }
     }
 

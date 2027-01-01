@@ -14,9 +14,10 @@ use super::volver::grupo_de;
 use super::{AvisoHilo, Conversacion};
 use crate::charla::{Hecho, Pieza};
 use crate::cuentas::Paso as Gestion;
+use crate::idioma::{al_ensenar, di, t};
 use crate::marcar::Texto;
 use crate::red;
-use crate::tema::{ConTintes as _, FIJA, LETRA, titular};
+use crate::tema::{ConTintes as _, LETRA, de_codigo, titular};
 
 const DE_NUEVO: &str = "Desde aquí empieza de nuevo: de lo de arriba ya no se acuerda";
 
@@ -48,7 +49,7 @@ fn aire(antes: Option<&Pieza>, esta: &Pieza) -> Pixels {
     use Pieza::*;
     match (antes, esta) {
         (None, _) => px(12.),
-        (_, Persona { .. } | DeNuevo | Resumido(_)) => px(28.),
+        (_, Persona { .. } | DeNuevo | Resumido(_) | Limpio(_)) => px(28.),
         (Some(Persona { .. }), _) => px(14.),
         (Some(Paso(_) | Pensado { .. }), Paso(_) | Pensado { .. }) => px(4.),
         _ => px(12.),
@@ -65,22 +66,33 @@ impl Conversacion {
         // Lo que se ha juntado con otros pasos solo ocupa si es él quien lleva la línea o si se ha abierto.
         let (tanda, se_ve) = self.en_su_tanda(ix);
         let se_ve = se_ve && pieza.se_ve();
-        if tanda.is_none() && !se_ve {
+        let recibo = self.el_recibo(ix);
+        if tanda.is_none() && !se_ve && recibo.is_none() {
             return if es_ultima { div().pb_5().into_any_element() } else { Empty.into_any_element() };
+        }
+        // De las dos rayas seguidas se ve la que tiene la nota.
+        if pieza == Pieza::DeNuevo && matches!(self.la_charla().piezas.get(ix + 1), Some(Pieza::Limpio(_))) {
+            return Empty.into_any_element();
         }
         let encima = aire(self.la_charla().piezas[..ix].iter().rfind(|antes| antes.se_ve()), &pieza);
         let linea = tanda.map(|tanda| self.linea_de_la_tanda(tanda, cx));
+        // El de una respuesta va en la línea de copiarla.
+        let recibo = recibo.filter(|_| !matches!(pieza, Pieza::Respuesta { .. })).map(|recibo| {
+            let linea = self.linea_del_recibo(ix, &recibo, cx).ml(px(-8.));
+            div().v_flex().child(linea).children(self.dentro_del_recibo(ix, &recibo, cx))
+        });
         let dibujada = match pieza {
             _ if !se_ve => Empty.into_any_element(),
-            Pieza::Persona { texto, imagenes, .. } => self.persona(ix, texto, imagenes, cx),
-            Pieza::Respuesta { texto, acabada } => self.respuesta(ix, texto, acabada, cx),
+            Pieza::Persona { texto, imagenes, .. } => self.persona(ix, self.sin_marcas(texto), imagenes, cx),
+            Pieza::Respuesta { texto, acabada, .. } => self.respuesta(ix, texto, acabada, cx),
             Pieza::Pensado { texto, acabado } => self.pensado(ix, texto, acabado, cx),
             Pieza::Paso(paso) => self.paso(ix, &paso, cx),
             Pieza::Lista(cosas) => self.lista_de_cosas(&cosas, cx),
             Pieza::Aviso(aviso) => self.aviso(aviso, cx),
             Pieza::Error(error) => self.error(ix, error, es_ultima, cx),
-            Pieza::DeNuevo => raya(DE_NUEVO, cx).into_any_element(),
+            Pieza::DeNuevo => raya(di(DE_NUEVO), cx).into_any_element(),
             Pieza::Resumido(resumen) => self.resumido(ix, resumen, cx),
+            Pieza::Limpio(como) => self.contexto_limpio(ix, como, cx),
         };
         let dentro = con_su_tono(div().relative().w_full().max_w(ANCHO), self.ya_no_lo_recuerda(ix));
         div()
@@ -89,7 +101,15 @@ impl Conversacion {
             .when(es_ultima, |fila| fila.pb_5())
             .group(grupo_de(ix))
             .children(self.mas_arriba(ix, cx))
-            .child(dentro.children(linea).child(dibujada).children(self.luz_de(ix, window, cx)).children(self.que_hacer_con(ix, window, cx)))
+            .child(
+                dentro
+                    .children(linea)
+                    .child(dibujada)
+                    .children(recibo)
+                    .children(self.luz_de(ix, window, cx))
+                    .children(self.la_hora_encima(ix, cx))
+                    .children(self.que_hacer_con(ix, window, cx)),
+            )
             .into_any_element()
     }
 
@@ -104,10 +124,10 @@ impl Conversacion {
     }
 
     /// Lo que pide la persona es el titular de lo que viene debajo: cuanto más corto, más grande.
-    fn persona(&self, ix: usize, texto: String, imagenes: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn persona(&mut self, ix: usize, texto: String, imagenes: usize, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.t();
-        let mandadas = self.las_mandadas(ix);
-        let a_la_vista = mandadas.is_some();
+        let mandadas = self.imagenes_del_mensaje(ix, cx);
+        let mandadas = mandadas.or_else(|| Some(self.imagenes_dichas(imagenes, cx)?.into_any_element()));
         let (largo, letras) = (texto.lines().count(), texto.chars().count());
         let plegado = largo > LINEAS_PERSONA && !self.las_abiertas().contains(&ix);
         // Aunque esté plegado, se marca y se copia entero.
@@ -134,7 +154,7 @@ impl Conversacion {
             .gap_2()
             .when(!visible.is_empty(), |caja| caja.child(escrito.text_color(t.lana()).child(trozo.pinta(0, visible, cx))))
             .when(largo > LINEAS_PERSONA, |caja| {
-                let texto = if plegado { format!("Ver las {largo} líneas") } else { "Plegar".into() };
+                let texto = if plegado { t!("Ver las {largo} líneas") } else { t!("Plegar").into() };
                 caja.child(
                     div()
                         .id(("plegar", ix))
@@ -147,10 +167,6 @@ impl Conversacion {
                 )
             })
             .children(mandadas)
-            .when(imagenes > 0 && !a_la_vista, |caja| {
-                let texto = if imagenes == 1 { "Una imagen".into() } else { format!("{imagenes} imágenes") };
-                caja.child(div().text_sm().text_color(t.lana_tenue()).child(texto))
-            })
             .into_any_element()
     }
 
@@ -176,7 +192,7 @@ impl Conversacion {
             .stream_fade(!acabada && !cx.reduce_motion())
             .code_block_actions(move |bloque, _, cx| {
                 let id = format!("copia-codigo-{ix}-{}", bloque.span.map_or(0, |s| s.start));
-                let boton = de_aqui.read_with(cx, |este, _| este.marcado.boton(id, "Copiar", bloque.code()));
+                let boton = de_aqui.read_with(cx, |este, _| este.marcado.boton(id, t!("Copiar"), bloque.code()));
                 div().children(boton.ok())
             })
             .on_link_click(move |enlace, _, _, cx| match abre_enlace(enlace, &proyecto) {
@@ -190,24 +206,33 @@ impl Conversacion {
     }
 
     fn respuesta(&mut self, ix: usize, texto: String, acabada: bool, cx: &mut Context<Self>) -> AnyElement {
-        let cierra_el_turno = acabada
-            && matches!(self.la_charla().piezas.get(ix + 1), None | Some(Pieza::Persona { .. } | Pieza::DeNuevo | Pieza::Resumido(_)))
-            && !(self.sigue_lo_que_se_ve() && ix + 1 == self.la_charla().piezas.len());
+        let para_la_nota = self.guarda_para_la_nota(ix, &texto, cx);
+        let cierra_el_turno = acabada && self.cierra_el_turno(ix);
+        let recibo = self.el_recibo(ix);
         div()
             .v_flex()
             .gap_1()
             .line_height(relative(1.6))
             // Lo que se lee seguido va en letra de leer, también en Mr. Lup.
             .child(div().font_family(LETRA).child(self.texto_con_formato(ix, &texto, acabada, cx)))
+            .children(self.imagenes_del_mensaje(ix, cx).map(|suyas| div().py_2().child(suyas)))
             .when(cierra_el_turno, |caja| {
                 caja.child(
-                    div().h_flex().ml(px(-6.)).child(
-                        self.marcado
-                            .boton(format!("copia-{ix}"), "Copiar la respuesta", texto)
-                            .xsmall()
-                            .text_color(cx.t().lana_tenue()),
-                    ),
+                    div()
+                        .h_flex()
+                        .ml(px(-6.))
+                        .gap_1()
+                        .child(
+                            self.marcado
+                                .boton(format!("copia-{ix}"), t!("Copiar la respuesta"), texto)
+                                .xsmall()
+                                .text_color(cx.t().lana_tenue()),
+                        )
+                        .children(recibo.as_ref().map(|recibo| self.linea_del_recibo(ix, recibo, cx)))
+                        .children(para_la_nota)
+                        .children(self.la_hora(ix, cx)),
                 )
+                .children(recibo.as_ref().and_then(|recibo| self.dentro_del_recibo(ix, recibo, cx)))
             })
             .into_any_element()
     }
@@ -250,7 +275,7 @@ impl Conversacion {
         let t = cx.t();
         let hay = !texto.trim().is_empty();
         let abierto = hay && self.las_abiertas().contains(&ix);
-        let dicho = if acabado { "Lo ha pensado" } else { "Pensando" };
+        let dicho = if acabado { t!("Lo ha pensado") } else { t!("Pensando") };
         // En su sitio, como el dibujo de los demás pasos.
         let icono = div().h_flex().justify_center().w(px(22.)).flex_none().child(Icon::new(IconName::Brain).small());
         let renglon = self
@@ -303,7 +328,7 @@ impl Conversacion {
             .text_sm()
             .text_color(t.lana_tenue())
             .child(div().pt(px(3.)).child(Icon::new(IconName::Info).small()))
-            .child(div().min_w_0().child(self.marcado.llano(aviso, cx)))
+            .child(div().min_w_0().child(self.marcado.llano(al_ensenar(&aviso), cx)))
             .into_any_element()
     }
 
@@ -312,7 +337,7 @@ impl Conversacion {
             return tarjeta;
         }
         let t = cx.t();
-        let que = self.dicho_ya(error);
+        let que = al_ensenar(&self.dicho_ya(error));
         let arregla = (es_ultimo && self.puede_ser_vieja()).then_some(self.hilo.ia);
         let se_repite = es_ultimo && !self.enviado.vacio();
         div()
@@ -332,7 +357,7 @@ impl Conversacion {
                         .h_flex()
                         .gap_2()
                         .children(arregla.map(|ia| {
-                            Button::new(("al-dia", ix)).primary().small().label("Ponerla al día").on_click(
+                            Button::new(("al-dia", ix)).primary().small().label(t!("Ponerla al día")).on_click(
                                 cx.listener(move |este, _, _, cx| este.pide_y_manda(ia, Gestion::PonAlDia, cx)),
                             )
                         }))
@@ -341,7 +366,7 @@ impl Conversacion {
                                 Button::new(("repite", ix))
                                     .small()
                                     .outline()
-                                    .label("Volver a mandarlo")
+                                    .label(t!("Volver a mandarlo"))
                                     .on_click(cx.listener(|este, _, _, cx| este.repite(cx))),
                             )
                         }),
@@ -352,13 +377,6 @@ impl Conversacion {
 }
 
 /// Texto de máquina: órdenes y lo que contestan.
-pub(super) fn fijo(texto: Texto, color: Hsla) -> Div {
-    div()
-        .px_3()
-        .py_2()
-        .font_family(FIJA)
-        .text_size(rems(0.8))
-        .line_height(rems(1.25))
-        .text_color(color)
-        .child(texto)
+pub(super) fn fijo(texto: Texto, color: Hsla, cx: &App) -> Div {
+    de_codigo(div(), cx).px_3().py_2().text_color(color).child(texto)
 }

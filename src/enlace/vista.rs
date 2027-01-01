@@ -8,6 +8,7 @@ use super::habla::{Chat, Como, Cosa, Detalle, Linea, Parte, Pieza};
 use super::secretos::{tapa, toca_un_env};
 use super::habla::Cabecera;
 use crate::charla::{self, Hecho, Paso};
+use crate::idioma::{al_ensenar, di, t};
 use crate::motor::herramienta::{self, Signo, a_la_vista, describe, recorta};
 
 /// Las piezas del final que van de entrada, y las que se añaden al pedir más.
@@ -23,16 +24,17 @@ fn pieza(de: &charla::Pieza) -> Pieza {
         charla::Pieza::Persona { texto, imagenes, cuando, .. } => {
             Pieza::Persona { texto: tapa(texto), imagenes: *imagenes, cuando: *cuando }
         }
-        charla::Pieza::Respuesta { texto, acabada } => Pieza::Respuesta { texto: tapa(texto), acabada: *acabada },
+        charla::Pieza::Respuesta { texto, acabada, .. } => Pieza::Respuesta { texto: tapa(texto), acabada: *acabada },
         charla::Pieza::Pensado { texto, acabado } => Pieza::Pensado { texto: tapa(texto), acabado: *acabado },
         charla::Pieza::Paso(paso) => Pieza::Paso { frase: frase(paso), como: como(paso), dentro: tiene_algo_dentro(paso) },
         charla::Pieza::Lista(cosas) => Pieza::Lista {
             cosas: cosas.iter().map(|(texto, hecho)| Cosa { texto: tapa(texto), hecho: dicho(*hecho) }).collect(),
         },
-        charla::Pieza::Aviso(texto) => Pieza::Aviso { texto: tapa(texto) },
-        charla::Pieza::Error(texto) => Pieza::Error { texto: tapa(texto) },
+        charla::Pieza::Aviso(texto) => Pieza::Aviso { texto: tapa(&al_ensenar(texto)) },
+        charla::Pieza::Error(texto) => Pieza::Error { texto: tapa(&al_ensenar(texto)) },
         charla::Pieza::DeNuevo => Pieza::DeNuevo,
         charla::Pieza::Resumido(_) => Pieza::Resumido,
+        charla::Pieza::Limpio(_) => Pieza::Aviso { texto: t!("Contexto limpio: sigue con una nota de lo de arriba.").into() },
     }
 }
 
@@ -76,7 +78,7 @@ fn huella(de: &charla::Pieza) -> u64 {
             un_texto(texto);
             imagenes.hash(&mut sale);
         }
-        charla::Pieza::Respuesta { texto, acabada: ya } | charla::Pieza::Pensado { texto, acabado: ya } => {
+        charla::Pieza::Respuesta { texto, acabada: ya, .. } | charla::Pieza::Pensado { texto, acabado: ya } => {
             un_texto(texto);
             ya.hash(&mut sale);
         }
@@ -87,7 +89,7 @@ fn huella(de: &charla::Pieza) -> u64 {
         }
         charla::Pieza::Lista(cosas) => cosas.iter().for_each(|(texto, hecho)| (texto, dicho(*hecho)).hash(&mut sale)),
         charla::Pieza::Aviso(texto) | charla::Pieza::Error(texto) => un_texto(texto),
-        charla::Pieza::DeNuevo | charla::Pieza::Resumido(_) => {}
+        charla::Pieza::DeNuevo | charla::Pieza::Resumido(_) | charla::Pieza::Limpio(_) => {}
     }
     sale.finish()
 }
@@ -149,24 +151,24 @@ pub fn detalle(hilo: u64, numero: usize, de: Option<&charla::Pieza>) -> Detalle 
     };
     if let Some(charla::Pieza::Paso(paso)) = de {
         if toca_un_env(&paso.entrada) {
-            pon("", DE_UN_ENV.into(), vec![]);
+            pon("", di(DE_UN_ENV).into(), vec![]);
             return Detalle { hilo: hilo.to_string(), pieza: numero, partes };
         }
         let cambios = herramienta::cambios(&paso.nombre, &paso.entrada);
         match herramienta::orden_entera(&paso.nombre, &paso.entrada) {
-            Some(orden) => pon("Orden", corta(&orden), vec![]),
-            None if cambios.is_empty() => pon("Qué pide", corta(&herramienta::entera(&paso.entrada, &[])), vec![]),
+            Some(orden) => pon(t!("Orden"), corta(&orden), vec![]),
+            None if cambios.is_empty() => pon(t!("Qué pide"), corta(&herramienta::entera(&paso.entrada, &[])), vec![]),
             None => {}
         }
         for cambio in cambios {
             let mut lineas: Vec<Linea> = cambio.lineas.iter().take(LINEAS_DE_UN_DETALLE).map(|(s, texto)| linea(*s, texto)).collect();
             if cambio.lineas.len() > LINEAS_DE_UN_DETALLE {
-                lineas.push(linea(Signo::Salto, "Sigue en el ordenador"));
+                lineas.push(linea(Signo::Salto, t!("Sigue en el ordenador")));
             }
             pon(&a_la_vista(&cambio.ruta), String::new(), lineas);
         }
         if let Some(fin) = &paso.resultado {
-            pon(if fin.error { "Ha fallado" } else { "Resultado" }, corta(&fin.texto), vec![]);
+            pon(if fin.error { t!("Ha fallado") } else { t!("Resultado") }, corta(&fin.texto), vec![]);
         }
     }
     Detalle { hilo: hilo.to_string(), pieza: numero, partes }
@@ -223,7 +225,7 @@ mod pruebas {
         let mut preparado = Preparado::default();
         let antes = preparado.al_dia(Cabecera::default(), &piezas, None);
         assert_eq!((antes.desde, antes.piezas.len()), (40, UN_RATO));
-        piezas.push(charla::Pieza::Respuesta { texto: "Ya".into(), acabada: false });
+        piezas.push(charla::Pieza::Respuesta { texto: "Ya".into(), acabada: false, cuando: None });
         let ahora = preparado.al_dia(Cabecera::default(), &piezas, None);
         // No se corre: lo que ya se está leyendo no cambia de sitio.
         assert_eq!((ahora.desde, ahora.piezas.len()), (40, UN_RATO + 1));

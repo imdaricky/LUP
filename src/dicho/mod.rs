@@ -19,6 +19,7 @@ use crate::guardado::{self, HiloGuardado};
 use crate::hilo::Estado;
 use crate::historial::{self, Vieja};
 use crate::ias::Ia;
+use crate::idioma::t;
 use libro::{Frase, Libro, Mapa};
 pub use trozo::{Trozo, limpio, palabras};
 
@@ -313,7 +314,7 @@ fn lee(fuente: &Fuente, libro: &mut Libro, trozo: u64) -> io::Result<u64> {
 fn hallazgo(fuente: &Fuente, libro: &mut Libro, cual: usize, palabras: &[String]) -> Hallazgo {
     let mut fuente = fuente.clone();
     if let De::Suelta { vieja, .. } = &mut fuente.de {
-        let mira = || historial::titulo_de(&fuente.ruta).unwrap_or_else(|| "Una conversación sin nombre".into());
+        let mira = || historial::titulo_de(&fuente.ruta).unwrap_or_else(|| t!("Una conversación sin nombre").into());
         fuente.titulo = libro.titulo.get_or_insert_with(mira).clone();
         vieja.titulo = fuente.titulo.clone();
     }

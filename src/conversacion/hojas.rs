@@ -10,6 +10,7 @@ use gpui_kit::*;
 
 use super::{AvisoHilo, Conversacion};
 use crate::esquema::{AvisoEsquema, Esquema};
+use crate::idioma::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Hoja {
@@ -22,8 +23,8 @@ impl Hoja {
     /// Lo que pone en el botón para volver de lo de un agente.
     pub(super) fn vuelve(self) -> &'static str {
         match self {
-            Hoja::Chat => "Volver al chat",
-            Hoja::Esquema => "Volver al esquema",
+            Hoja::Chat => t!("Volver al chat"),
+            Hoja::Esquema => t!("Volver al esquema"),
         }
     }
 }

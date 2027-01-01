@@ -10,6 +10,7 @@ use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
+use crate::idioma::t;
 use super::{Git, NUEVOS, dentro, instantanea_sin};
 
 /// De aquí para arriba, un archivo no se guarda cada vez.
@@ -49,14 +50,14 @@ pub struct Retrato {
 pub fn retrata(raiz: &Path) -> anyhow::Result<Retrato> {
     let git = Git::en(raiz);
     let mut sin_guardar = git.trozos(&NUEVOS)?;
-    anyhow::ensure!(sin_guardar.len() <= CUANTOS, "Hay demasiados archivos nuevos sin guardar en git.");
+    anyhow::ensure!(sin_guardar.len() <= CUANTOS, t!("Hay demasiados archivos nuevos sin guardar en git."));
     sin_guardar.extend(git.trozos(&["diff-files", "--name-only", "-z"])?);
     let medidos: Vec<Grande> = sin_guardar.iter().filter_map(|ruta| Grande::de(raiz, ruta)).collect();
     let (grandes, los_demas): (Vec<Grande>, Vec<Grande>) = medidos.into_iter().partition(|uno| uno.ocupa > GRANDE);
     let ocupan: u64 = los_demas.iter().map(|uno| uno.ocupa).sum();
-    anyhow::ensure!(ocupan <= ENTRE_TODOS, "Lo que hay sin guardar en git ocupa demasiado.");
+    anyhow::ensure!(ocupan <= ENTRE_TODOS, t!("Lo que hay sin guardar en git ocupa demasiado."));
     let fuera: Vec<String> = grandes.iter().map(|uno| uno.ruta.clone()).collect();
-    let foto = instantanea_sin(&fuera, raiz, &[], "Lup: cómo estaba la carpeta al escribirle a una IA")?;
+    let foto = instantanea_sin(&fuera, raiz, &[], t!("Lup: cómo estaba la carpeta al escribirle a una IA"))?;
     let sin_leer = foto.sin_leer.iter().filter_map(|ruta| Grande::de(raiz, ruta));
     Ok(Retrato { guardado: foto.guardado, grandes: grandes.into_iter().chain(sin_leer).collect() })
 }

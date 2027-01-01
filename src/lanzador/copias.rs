@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::{AvisoLanzador, Lanzador};
 use crate::copias::{self, Cabida};
+use crate::idioma::{di, t};
 use crate::piezas::peso;
 use crate::taller::enumera;
 use crate::tema::ConTintes as _;
@@ -64,7 +65,7 @@ impl AlEmpezar {
 
     /// Lo que se está haciendo antes de empezar, para el botón.
     pub fn en_ello(&self) -> Option<&str> {
-        self.va_por.as_deref().or(self.espera.then_some("Mirando la carpeta"))
+        self.va_por.as_deref().or(self.espera.then_some(t!("Mirando la carpeta")))
     }
 }
 
@@ -72,7 +73,7 @@ impl Lanzador {
     /// Tarda lo que tarde git: con miles de archivos, un par de segundos.
     pub(super) fn mira_si_hay_copias(&mut self, cx: &mut Context<Self>) {
         let Some(carpeta) = self.proyecto.clone() else { return };
-        if self.copias.mirando {
+        if self.copias.mirando || self.dudas.hay() {
             return;
         }
         self.copias.mirando = true;
@@ -90,7 +91,7 @@ impl Lanzador {
                 let no_hay = cabida.is_err();
                 este.copias.mirada = Some((carpeta, cabida));
                 // Si al final no van en copias aunque se pudiera, se para para que lo vea antes.
-                let sigue = no_hay || este.copias.van(este.quienes(cx).len(), este.proyecto.as_deref());
+                let sigue = no_hay || este.copias.van(este.cuantos(cx), este.proyecto.as_deref());
                 if std::mem::take(&mut este.copias.espera) && sigue {
                     let este = cx.entity();
                     cx.defer(move |cx| {
@@ -128,6 +129,7 @@ impl Lanzador {
     pub(super) fn vacia(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (self.copias.va_por, self.copias.fallo, self.copias.con_una) = (None, None, false);
         self.adjuntos.clear();
+        self.ademas.clear();
         self.entrada.update(cx, |entrada, cx| entrada.set_value("", window, cx));
         self.preparador.update(cx, |preparador, cx| preparador.olvida(cx));
         self.vuelve_del_lobo(cx);
@@ -143,7 +145,7 @@ impl Lanzador {
 
     fn elige_copias(&mut self, si: bool, cx: &mut Context<Self>) {
         self.copias.fallo = None;
-        if self.quienes(cx).len() > 1 {
+        if self.cuantos(cx) > 1 {
             self.copias.con_varias = Some(si);
             self.copias.sin_ellas = !si;
             cx.emit(AvisoLanzador::Gustos);
@@ -165,8 +167,9 @@ impl Lanzador {
 
     pub(super) fn las_copias(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let t = cx.t();
-        let cuantas = self.quienes(cx).len();
-        if cuantas == 0 || self.proyecto.is_none() {
+        let cuantas = self.cuantos(cx);
+        // La que solo explica no toca la carpeta: no hace falta una copia.
+        if cuantas == 0 || self.proyecto.is_none() || self.solo_explica() {
             return None;
         }
         // Mientras se mira si se puede ya sale, sin dejarse pulsar: así no aparece luego empujando lo de abajo.
@@ -176,7 +179,7 @@ impl Lanzador {
             None => self.copias.se_quiere(cuantas, true),
         };
         let se_ofrece = cabida.is_none_or(|cabida| cabida.as_ref().is_ok_and(|cabida| cabida.caben(cuantas)));
-        let nombre = if cuantas > 1 { "Cada una en su copia del proyecto" } else { "En una copia del proyecto" };
+        let nombre = if cuantas > 1 { t!("Cada una en su copia del proyecto") } else { t!("En una copia del proyecto") };
         let interruptor = se_ofrece.then(|| {
             Switch::new("en-copias")
                 .small()
@@ -191,12 +194,12 @@ impl Lanzador {
             Switch::new("con-claves")
                 .small()
                 .checked(las_llevan)
-                .label(format!("Con tus claves: {}", enumera(claves)))
+                .label(t!("Con tus claves: {}", enumera(claves)))
                 .disabled(self.copias.en_ello().is_some())
                 .on_click(cx.listener(|este, si: &bool, _, cx| este.elige_claves(*si, cx)))
         });
         let fallo = self.copias.fallo.as_ref().map(|porque| {
-            div().text_color(t.grana()).child(format!("No se ha empezado, y lo que has escrito sigue aquí. {porque}"))
+            div().text_color(t.grana()).child(t!("No se ha empezado, y lo que has escrito sigue aquí. {porque}"))
         });
         Some(
             div()
@@ -217,38 +220,38 @@ fn explica(cuantas: usize, van: bool, con_claves: bool, cabida: &Result<Cabida, 
     const A_LA_VEZ: &str = "Trabajan todas en ella a la vez: mejor que solo una cambie archivos.";
     let varias = cuantas > 1;
     let no_se_puede = |porque: &str| match varias {
-        true => format!("No se le puede dar una copia a cada una, porque {porque}. {A_LA_VEZ}"),
-        false => format!("Aquí no se puede trabajar en una copia, porque {porque}."),
+        true => t!("No se le puede dar una copia a cada una, porque {porque}. {A_LA_VEZ}", A_LA_VEZ = di(A_LA_VEZ)),
+        false => t!("Aquí no se puede trabajar en una copia, porque {porque}."),
     };
     let cabida = match cabida {
         Ok(cabida) => cabida,
         Err(porque) => return Some(no_se_puede(porque)),
     };
-    let sitio = format!("ocupa {} y en el disco quedan {}", peso(cabida.ocupa), peso(cabida.libre));
+    let sitio = t!("ocupa {} y en el disco quedan {}", peso(cabida.ocupa), peso(cabida.libre));
     if !cabida.caben(cuantas) {
-        return Some(no_se_puede(&if varias { format!("cada una {sitio}") } else { sitio }));
+        return Some(no_se_puede(&if varias { t!("cada una {sitio}") } else { sitio }));
     }
     let mut dicho = match (varias, van) {
         (true, true) => {
-            "Trabajan a la vez, cada una en sus archivos. Tu carpeta no se toca hasta que te quedes con una."
+            t!("Trabajan a la vez, cada una en sus archivos. Tu carpeta no se toca hasta que te quedes con una.")
         }
-        (false, true) => "Tu carpeta no se toca hasta que te quedes con sus cambios.",
-        (true, false) => "Trabajan todas en tu carpeta a la vez: si dos cambian el mismo archivo, se pisan.",
+        (false, true) => t!("Tu carpeta no se toca hasta que te quedes con sus cambios."),
+        (true, false) => t!("Trabajan todas en tu carpeta a la vez: si dos cambian el mismo archivo, se pisan."),
         (false, false) => return None,
     }
     .to_string();
     let es_clave = |nombre: &&String| cabida.claves.iter().any(|ruta| ruta.rsplit('/').next() == Some(nombre));
     let sin: Vec<String> = cabida.sin.iter().filter(|nombre| !(con_claves && es_clave(nombre))).cloned().collect();
     if van && !sin.is_empty() {
-        let esta = if sin.len() == 1 { "no está" } else { "no están" };
-        dicho.push_str(&format!(" En la copia {esta} {}: git no sigue eso.", enumera(&sin)));
+        let esta = if sin.len() == 1 { t!("no está") } else { t!("no están") };
+        dicho.push_str(&t!(" En la copia {esta} {}: git no sigue eso.", enumera(&sin)));
     }
     if van && !cabida.vienen.is_empty() {
-        let (va, esta) = if cabida.vienen.len() == 1 { ("Sí va", "está") } else { ("Sí van", "están") };
-        dicho.push_str(&format!(" {va} {}, que {esta} en «.worktreeinclude».", enumera(&cabida.vienen)));
+        let (va, esta) = if cabida.vienen.len() == 1 { (t!("Sí va"), t!("está")) } else { (t!("Sí van"), t!("están")) };
+        dicho.push_str(&t!(" {va} {}, que {esta} en «.worktreeinclude».", enumera(&cabida.vienen)));
     }
     if !cabida.holgadas(cuantas) {
-        dicho.push_str(&format!(" Cada copia {sitio}."));
+        dicho.push_str(&t!(" Cada copia {sitio}."));
     }
     Some(dicho)
 }

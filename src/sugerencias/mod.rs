@@ -5,6 +5,7 @@
 
 mod archivos;
 mod busca;
+mod encierro;
 mod escrito;
 mod gris;
 
@@ -17,18 +18,21 @@ use gpui_kit::*;
 
 use crate::flotante::{CABECERA, Junto, RENGLON, cabecera, hoja};
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::listas::Listas;
 use crate::motor::Capacidades;
 use crate::piezas::Pulsable as _;
 use crate::repo;
-use crate::taller::{HiloNuevo, TerminalNuevo, VeCambios};
+use crate::taller::{Foco, HiloNuevo, TerminalNuevo, VeCambios, VeMemoria};
 
 use archivos::Indice;
+pub use archivos::icono;
 pub use busca::{Contexto, Elegido};
+pub use encierro::{DeEncierro, de_encierro};
 use busca::{Clase, Cosa, Grupo, Hace, Hay, Mando};
-pub use escrito::{nombra, nombrado, pon_aparte};
+pub use escrito::{nombra, nombra_algo, nombrado, pon_aparte};
 use escrito::{AMedias, Que};
-use gris::Gris;
+pub use gris::Gris;
 
 pub struct Sugerencias {
     entrada: Entity<TextareaState>,
@@ -105,7 +109,9 @@ impl Sugerencias {
         if !sigue {
             return;
         }
-        self.escrito = escrito::a_medias(&self.visto.0, self.visto.1);
+        // Un archivo que ya es una sola pieza no se está escribiendo, aunque el cursor le toque detrás.
+        let es_una_pieza = |cursor| self.entrada.read(cx).tokens().iter().any(|una| una.range().end == cursor);
+        self.escrito = escrito::a_medias(&self.visto.0, self.visto.1).filter(|_| !es_una_pieza(self.visto.1));
         (self.elegida, self.tocada, self.abierto, self.raton) = (0, false, None, None);
         self.corre.set_offset(Point::default());
         if let Some(AMedias { que: Que::Nombre(pide), .. }) = &self.escrito {
@@ -113,11 +119,16 @@ impl Sugerencias {
             let empieza = pide.is_empty();
             self.lee_archivos(empieza, cx);
         }
+        if let Some(empieza) = encierro::pide_carpetas(self.escrito.as_ref()) {
+            self.lee_archivos(empieza, cx);
+        }
         self.busca(cx);
     }
 
     fn lee_archivos(&mut self, de_nuevo: bool, cx: &mut Context<Self>) {
-        let carpeta = (self.contexto)(cx).carpeta;
+        let contexto = (self.contexto)(cx);
+        // A la que solo explica no se le nombran archivos: no los puede leer.
+        let carpeta = contexto.carpeta.filter(|_| contexto.modo != crate::clase::MODO);
         if self.archivos.0 != carpeta {
             (self.archivos, self.lee) = ((carpeta.clone(), Indice::default()), None);
         }
@@ -142,14 +153,15 @@ impl Sugerencias {
         let contexto = (self.contexto)(cx);
         let sabe = |ia: &Ia| Some((*ia, Listas::de(*ia, contexto.carpeta.as_deref()?, cx)?));
         let saben: Vec<(Ia, Arc<Capacidades>)> = contexto.con.iter().filter_map(sabe).collect();
+        let solo_explica = contexto.modo == crate::clase::MODO;
         // Con varias elegidas, las órdenes son las de la primera que las tenga.
-        let con_ordenes = saben.iter().find(|(_, sabe)| !sabe.ordenes.is_empty());
+        let con_ordenes = saben.iter().find(|(_, sabe)| !sabe.ordenes.is_empty()).filter(|_| !solo_explica);
         let de = |cual: Ia| saben.iter().find(|(ia, _)| *ia == cual).map(|(_, sabe)| sabe);
         let hay = Hay {
             contexto: &contexto,
             ordenes: con_ordenes.map(|(ia, sabe)| (*ia, sabe.ordenes.as_slice())),
             modelos: contexto.modelo.as_ref().and_then(|(ia, _)| de(*ia)).map_or(&[], |sabe| &sabe.modelos),
-            agentes: de(Ia::Claude).map_or(&[], |sabe| &sabe.agentes),
+            agentes: de(Ia::Claude).filter(|_| !solo_explica).map_or(&[], |sabe| &sabe.agentes),
             indice: &self.archivos.1,
         };
         let estaba = self.cosa(self.elegida).filter(|_| self.tocada).map(|cosa| cosa.hace.clone());
@@ -214,6 +226,13 @@ impl Sugerencias {
         let se_veia = self.se_ve(window, cx);
         self.cierra(cx);
         se_veia
+    }
+
+    /// Lo que hay escrito lo ha puesto Lup de una vez, y no abre la lista aunque empiece por «/» o acabe en un «@».
+    pub fn da_por_visto(&mut self, cx: &mut Context<Self>) {
+        let entrada = self.entrada.read(cx);
+        self.visto = (entrada.value(), entrada.cursor());
+        self.cierra(cx);
     }
 
     pub fn cierra(&mut self, cx: &mut Context<Self>) {
@@ -309,7 +328,7 @@ impl Sugerencias {
                 ix += 1;
             }
             if grupo.sobran > 0 {
-                hijos.push(cabecera(format!("Y {} más, escribiendo su nombre", grupo.sobran), cx).into_any_element());
+                hijos.push(cabecera(t!("Y {} más, escribiendo su nombre", grupo.sobran), cx).into_any_element());
             }
         }
         let renglones = div()
@@ -356,6 +375,9 @@ fn accion(mando: Mando) -> Box<dyn Action> {
         Mando::Hilo => Box::new(HiloNuevo),
         Mando::Terminal => Box::new(TerminalNuevo),
         Mando::Cambios => Box::new(VeCambios),
+        Mando::Memoria => Box::new(VeMemoria),
+        Mando::Foco => Box::new(Foco),
+        Mando::Clase => Box::new(crate::taller::VeClase),
     }
 }
 

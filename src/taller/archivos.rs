@@ -15,10 +15,11 @@ use gpui_kit::*;
 use super::{Taller, pregunta, que_se_corta};
 use crate::arbol::{self, Arbol, Flecha, Paso, Que, Renglon, carpeta_de, hasta};
 use crate::disco::{self, Clase, Cuenta, entera};
+use crate::idioma::t;
 use crate::marcar::al_portapapeles;
 use crate::piezas::{Pulsable as _, nombre_de};
 use crate::tema::ConTintes as _;
-use crate::{papelera, repo, sistema};
+use crate::{otro_lado, papelera, repo, sistema};
 
 actions!(archivos, [Abre, CambiaNombre, Borra]);
 
@@ -254,7 +255,7 @@ impl Taller {
             Nombrado::Nuevo(_) => String::new(),
             Nombrado::Otro(ruta) => ruta.rsplit('/').next().unwrap_or(ruta).to_string(),
         };
-        let pista = if clase == Clase::Carpeta { "Nombre de la carpeta" } else { "Nombre del archivo" };
+        let pista = if clase == Clase::Carpeta { t!("Nombre de la carpeta") } else { t!("Nombre del archivo") };
         let marcado = 0..lo_que_se_cambia(&antes, clase);
         let entrada = cx.new(|cx| InputState::new(window, cx).placeholder(pista).default_value(antes));
         entrada.update(cx, |entrada, cx| {
@@ -302,7 +303,7 @@ impl Taller {
         let vacio = self.lista.nombra.as_ref().is_some_and(|nombra| nombra.entrada.read(cx).value().trim().is_empty());
         let pega = match escrito {
             Ok(ruta) => self.pon_el_nombre(&ruta, con_intro, window, cx).err(),
-            Err(pega) if con_intro && !vacio => Some(pega.unwrap_or("Falta el nombre, detrás de la barra.".into())),
+            Err(pega) if con_intro && !vacio => Some(pega.unwrap_or(t!("Falta el nombre, detrás de la barra.").into())),
             Err(_) => {
                 self.lista.nombra = None;
                 self.pinta_el_arbol();
@@ -384,14 +385,14 @@ impl Taller {
     fn no_se_puede_tocar(&self, ruta: &Path, cx: &App) -> Option<String> {
         if let Some(suya) = self.memoria.proyectos.iter().find(|proyecto| disco::dentro(proyecto, ruta).is_some()) {
             let nombre = nombre_de(suya);
-            return Some(format!("«{nombre}» es una de tus carpetas de Lup, con sus hilos. Antes, quítala de esa lista."));
+            return Some(t!("«{nombre}» es una de tus carpetas de Lup, con sus hilos. Antes, quítala de esa lista."));
         }
         let a_medias = |archivo: &Entity<_>| {
             let archivo: &crate::archivo::Archivo = archivo.read(cx);
             archivo.se_esta_guardando() && disco::dentro(&archivo.ruta, ruta).is_some()
         };
         let en_todos = self.rastreo.as_ref().is_some_and(|(rastreo, _)| rastreo.read(cx).esta_escribiendo());
-        (en_todos || self.todos_los_archivos().iter().any(a_medias)).then(|| "Se está guardando. Prueba otra vez.".into())
+        (en_todos || self.todos_los_archivos().iter().any(a_medias)).then(|| t!("Se está guardando. Prueba otra vez.").into())
     }
 
     /// Esc: lo que se estaba nombrando se queda como estaba.
@@ -411,7 +412,9 @@ impl Taller {
     /// Antes de preguntar se cuenta lo que hay dentro, que puede ser mucho.
     fn pide_borrar(&mut self, ruta: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(suya) = self.donde_se_mira().map(|raiz| entera(&raiz, ruta)) else { return };
-        if let Some(pega) = self.no_se_puede_tocar(&suya, cx) {
+        let raiz = self.donde_se_mira().unwrap_or_default();
+        let en_otro_sitio = otro_lado::enlace_de_paso(&raiz, ruta).map(|carpeta| otro_lado::pega(ruta, &carpeta));
+        if let Some(pega) = en_otro_sitio.or_else(|| self.no_se_puede_tocar(&suya, cx)) {
             return self.avisa(Notification::warning(pega), cx);
         }
         let cuenta = cx.background_spawn({
@@ -434,28 +437,29 @@ impl Taller {
     ) {
         let sin_guardar = self.sin_guardar_donde(|abierto| disco::dentro(abierto, ruta).is_some(), cx);
         let detalle = match que_se_corta(&[], &sin_guardar, 0, &[]) {
-            Some(se_pierde) => format!("{se_pierde}\nLo guardado va a la papelera de Windows, y de ahí se puede recuperar."),
-            None => "Va a la papelera de Windows, y de ahí se puede recuperar.".to_string(),
+            Some(se_pierde) => t!("{se_pierde}\nLo guardado va a la papelera de Windows, y de ahí se puede recuperar."),
+            None => t!("Va a la papelera de Windows, y de ahí se puede recuperar.").to_string(),
         };
-        let titulo = format!("Borrar {}", disco::que_es(&nombre_de(ruta), clase, cuenta));
+        let titulo = t!("Borrar {}", disco::que_es(&nombre_de(ruta), clase, cuenta));
         let (este, ruta) = (cx.entity().downgrade(), ruta.to_path_buf());
-        pregunta(titulo, detalle, "Mover a la papelera", window, cx, move |window, cx| {
+        pregunta(titulo, detalle, t!("Mover a la papelera"), window, cx, move |window, cx| {
             este.update(cx, |este, cx| este.borra(&ruta, cuenta.ocupa, window, cx)).ok();
         });
     }
 
     fn borra(&mut self, ruta: &Path, ocupa: u64, window: &mut Window, cx: &mut Context<Self>) {
         let (ruta, ventana) = (ruta.to_path_buf(), sistema::asa(window));
+        let raiz = self.donde_se_mira().unwrap_or_default();
         let manda = cx.background_spawn({
             let ruta = ruta.clone();
-            async move { papelera::manda(&ruta, ocupa, ventana) }
+            async move { papelera::manda(&raiz, &ruta, ocupa, ventana) }
         });
         cx.spawn_in(window, async move |este, cx| {
             let hecho = manda.await;
             este.update_in(cx, |este, window, cx| match hecho {
                 Ok(()) => este.ya_borrado(&ruta, window, cx),
                 Err(porque) => {
-                    let aviso = format!("No se ha borrado «{}», y sigue en su sitio. {porque}", nombre_de(&ruta));
+                    let aviso = t!("No se ha borrado «{}», y sigue en su sitio. {porque}", nombre_de(&ruta));
                     este.avisa(Notification::error(aviso), cx);
                     este.ha_tocado_la_carpeta(window, cx);
                 }
@@ -522,9 +526,9 @@ impl Taller {
             .children(self.de_que_copia(cx))
             .when(cuantos == 0 && (self.arbol.leido() || self.memoria.proyecto.is_none()), |caja| {
                 caja.child(div().px_4().pt_2().text_sm().text_color(t.lana_tenue()).child(if self.memoria.proyecto.is_some() {
-                    "En esta carpeta no hay nada."
+                    t!("En esta carpeta no hay nada.")
                 } else {
-                    "Elige una carpeta para ver lo que tiene."
+                    t!("Elige una carpeta para ver lo que tiene.")
                 }))
             })
             .child(
@@ -557,28 +561,28 @@ impl Taller {
                 este.update(cx, |este, cx| que(este, &ruta, window, cx)).ok();
             })
         };
-        menu.item(haz("Archivo nuevo", IconName::FilePlus, |este, ruta, window, cx| {
+        menu.item(haz(t!("Archivo nuevo"), IconName::FilePlus, |este, ruta, window, cx| {
             este.empieza_a_crear(Clase::Archivo, ruta, window, cx);
         }))
-        .item(haz("Carpeta nueva", IconName::FolderPlus, |este, ruta, window, cx| {
+        .item(haz(t!("Carpeta nueva"), IconName::FolderPlus, |este, ruta, window, cx| {
             este.empieza_a_crear(Clase::Carpeta, ruta, window, cx);
         }))
         .separator()
         .when(hay_algo, |menu| {
-            menu.item(haz("Cambiar el nombre", IconName::PencilLine, Self::empieza_a_cambiar_el_nombre))
+            menu.item(haz(t!("Cambiar el nombre"), IconName::PencilLine, Self::empieza_a_cambiar_el_nombre))
         })
-        .item(haz("Copiar la ruta", IconName::Copy, |este, ruta, _, cx| {
+        .item(haz(t!("Copiar la ruta"), IconName::Copy, |este, ruta, _, cx| {
             if let Some(raiz) = este.donde_se_mira() {
                 al_portapapeles(entera(&raiz, ruta).display().to_string(), cx);
             }
         }))
-        .item(haz("Enseñar en el Explorador", IconName::FolderOpen, |este, ruta, _, cx| {
+        .item(haz(t!("Enseñar en el Explorador"), IconName::FolderOpen, |este, ruta, _, cx| {
             // En las pruebas saldría en la pantalla de quien esté trabajando.
             if let Some(raiz) = este.donde_se_mira().filter(|_| !cfg!(feature = "manejo")) {
                 cx.reveal_path(&entera(&raiz, ruta));
             }
         }))
-        .when(hay_algo, |menu| menu.separator().item(haz("Borrar", IconName::Trash, Self::pide_borrar).danger()))
+        .when(hay_algo, |menu| menu.separator().item(haz(t!("Borrar"), IconName::Trash, Self::pide_borrar).danger()))
     }
 
     fn renglon_de_archivo(&self, renglon: &Renglon, window: &Window, cx: &mut Context<Self>) -> AnyElement {

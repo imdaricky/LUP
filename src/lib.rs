@@ -9,6 +9,9 @@ mod ayuda;
 mod cambios;
 mod capas;
 mod charla;
+mod choques;
+mod clase;
+mod confianza;
 mod claves;
 mod conversacion;
 mod dicho;
@@ -19,6 +22,7 @@ mod cuentas;
 mod duna;
 mod edicion;
 mod efectos;
+mod encierro;
 mod enlace;
 mod escribir;
 mod esfuerzo;
@@ -29,7 +33,11 @@ mod guardado;
 mod hilo;
 mod historial;
 mod ias;
+mod idioma;
+mod imagenes;
 mod lanzador;
+mod largos;
+mod letra;
 mod listas;
 mod lleno;
 mod logos;
@@ -38,23 +46,27 @@ mod marcar;
 mod mesa;
 mod modelos;
 mod motor;
+mod otro_lado;
 mod paleta;
 mod papelera;
 mod pestanas;
 mod piezas;
-#[allow(dead_code, unused_imports)] // Se engancha al chat con «volver atrás» en todas las IA.
 mod puntos;
 mod rastreo;
+mod recuerdos;
 mod red;
 mod repo;
+mod resguardo;
 mod selector;
 mod sistema;
+mod solo;
 mod sugerencias;
 mod taller;
 mod tema;
 mod terminal;
 mod tu_sistema;
 mod ventana;
+mod visor;
 mod volver;
 
 use std::path::PathBuf;
@@ -66,8 +78,10 @@ pub use crate::edicion::Edicion;
 
 use crate::cambios::{Revision, Turnos};
 use crate::capas::Capas;
+use crate::clase::Clase;
 use crate::copias::Copias;
 use crate::guardado::{Cuaderno, DeAntes};
+use crate::idioma::t;
 use crate::puntos::Puntos;
 use crate::taller::Taller;
 use crate::tema::Tintes;
@@ -93,6 +107,8 @@ pub fn arranca(edicion: Edicion) {
         .filter(|ruta| ruta.is_dir())
         .collect();
 
+    // Lo que haya elegido la persona aún no se ha leído.
+    idioma::Idioma::DeWindows.pon();
     // Mr. Lup nunca se llamó de otra manera: no hay nada suyo que traer.
     if edicion == Edicion::Lup && !trae_lo_de_antes(&sitio) {
         return;
@@ -101,13 +117,13 @@ pub fn arranca(edicion: Edicion) {
     std::fs::create_dir_all(&sitio).ok();
     let cerrojo = std::fs::File::create(sitio.join(guardado::ABIERTO)).ok();
     if cerrojo.as_ref().is_some_and(|cerrojo| cerrojo.try_lock().is_err()) {
+        guardado::pide_abrir(&sitio, &abre);
         sistema::trae_el_abierto(nombre);
         return;
     }
 
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx| {
         gpui_kit::init(cx);
-        gpui_kit::component::set_locale("es");
         cx.set_app_identity(edicion.carpeta(), nombre);
         cx.set_reduce_motion(sistema::sin_animaciones());
         cx.bind_keys(taller::teclas());
@@ -117,20 +133,27 @@ pub fn arranca(edicion: Edicion) {
         cx.bind_keys(archivo::teclas());
         cx.bind_keys(tu_sistema::teclas());
         cx.bind_keys(esquema::teclas());
+        cx.bind_keys(visor::teclas());
         cx.bind_keys([
             KeyBinding::new("ctrl-enter", conversacion::Permitir, Some("Conversacion")),
             KeyBinding::new("escape", conversacion::Dejar, Some("Conversacion")),
+            KeyBinding::new("ctrl-e", escribir::Ordena, Some("Conversacion")),
+            KeyBinding::new("ctrl-e", escribir::Ordena, Some("Lanzador")),
             KeyBinding::new("alt-up", conversacion::AgenteAnterior, Some("Conversacion")),
             KeyBinding::new("alt-down", conversacion::AgenteSiguiente, Some("Conversacion")),
         ]);
         tema::letras(cx);
         // Una sola vez: si estaba rota, la segunda ya no lo sabría y no se avisaría a nadie.
+        confianza::empieza(&sitio, cx);
         cx.set_global(Copias::abre(&sitio));
         cx.set_global(Revision::abre(&sitio));
         cx.set_global(Turnos::abre(&sitio));
         cx.set_global(Puntos::abre(&sitio));
+        cx.set_global(solo::a_medias::AMedias::abre(&sitio));
+        Clase::abre(&sitio, cx);
         let (cuaderno, memoria) = Cuaderno::abre(sitio);
-        tema::pon(Tintes::de(memoria.tema, true), memoria.letra, cx);
+        memoria.idioma.pon();
+        tema::pon(Tintes::de(memoria.tema, true), letra::Letras::guardadas(memoria.letra, memoria.letra_codigo), cx);
 
         let de_prueba = de_prueba();
         let delante = de_prueba.is_none();
@@ -175,10 +198,10 @@ fn trae_lo_de_antes(sitio: &std::path::Path) -> bool {
     loop {
         let dice = match guardado::trae_lo_de_antes(&antes, sitio) {
             Ok(DeAntes::Traido | DeAntes::NoHaceFalta) => return true,
-            Ok(DeAntes::SigueAbierto) => "Llop ahora se llama Lup, y el de antes sigue abierto.\n\n\
-                 Ciérralo y pulsa «Reintentar»: tus hilos, tus carpetas y tus gustos pasan solos."
+            Ok(DeAntes::SigueAbierto) => t!("Llop ahora se llama Lup, y el de antes sigue abierto.\n\n\
+                 Ciérralo y pulsa «Reintentar»: tus hilos, tus carpetas y tus gustos pasan solos.")
                 .to_string(),
-            Err(error) => format!(
+            Err(error) => t!(
                 "Llop ahora se llama Lup, y no se ha podido traer lo que recordaba. No se ha perdido nada: sigue en \
                  {}\n\nEl motivo: {error}",
                 antes.display()

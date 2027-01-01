@@ -72,7 +72,7 @@ impl Element for Gris {
         texto.layout_as_root(size(queda.into(), alto.into()), window, cx);
         // Si el cuadro corre por dentro, lo que se sale de él no se ve.
         let mascara = ContentMask { bounds: cuadro };
-        window.with_content_mask(Some(mascara.clone()), |window| texto.prepaint_at(desde, window, cx));
+        window.with_content_mask(Some(mascara), |window| texto.prepaint_at(desde, window, cx));
         self.dentro = Some((texto, mascara));
     }
 
@@ -87,7 +87,7 @@ impl Element for Gris {
         cx: &mut App,
     ) {
         if let Some((texto, mascara)) = &mut self.dentro {
-            window.with_content_mask(Some(mascara.clone()), |window| texto.paint(window, cx));
+            window.with_content_mask(Some(*mascara), |window| texto.paint(window, cx));
         }
     }
 }

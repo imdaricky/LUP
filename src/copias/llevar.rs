@@ -20,7 +20,8 @@ use super::{
     lo_que_falta, sitios,
 };
 use crate::guardado::{Lectura, escribe_json, insiste, lee_json};
-use crate::repo;
+use crate::idioma::t;
+use crate::{otro_lado, repo};
 
 /// Lo que hay que recordar de una copia con la que la persona se ha quedado, para poder deshacerlo. Lo guarda git,
 /// aparte de las ramas.
@@ -88,12 +89,12 @@ pub fn lleva(copia: &Copia, otra: Option<&Copia>) -> Result<Hecho, NoSePuede> {
     mudanza.recupera()?;
     comprueba(copia)?;
     let conocido = std::slice::from_ref(&copia.base);
-    let suya = instantanea(&copia.raiz, conocido, "Como estaba la copia")?;
+    let suya = instantanea(&copia.raiz, conocido, t!("Como estaba la copia"))?;
     let suyas = hojas(mudanza.git(), &suya.arbol)?;
     let con_su_git = suyas.iter().find(|(_, hoja)| hoja.es_otro_git()).map(|(ruta, _)| ruta);
     if let Some(ruta) = suya.aparte.first().or(con_su_git) {
         let ruta = ruta.trim_end_matches('/');
-        return Err(NoSePuede::Porque(format!("La carpeta «{ruta}» tiene su propio git, y así no se puede llevar.")));
+        return Err(NoSePuede::Porque(t!("La carpeta «{ruta}» tiene su propio git, y así no se puede llevar.")));
     }
 
     let mut ahora = mudanza.ahora()?;
@@ -108,7 +109,7 @@ pub fn lleva(copia: &Copia, otra: Option<&Copia>) -> Result<Hecho, NoSePuede> {
     }
     // Con un nombre, git no los tira al hacer limpieza: hacen falta para volver atrás.
     mudanza.git().texto(&["update-ref", &referencia(copia), &despues])?;
-    let sigue_igual = || Ok(instantanea(&copia.raiz, conocido, "Como estaba la copia")?.arbol == suya.arbol);
+    let sigue_igual = || Ok(instantanea(&copia.raiz, conocido, t!("Como estaba la copia"))?.arbol == suya.arbol);
     // De los que no se han podido leer allí tampoco se sabe cómo tienen que quedar aquí.
     ahora.sin_leer.extend(suya.sin_leer.iter().cloned());
     let fuera_de_git = Git::en(&copia.raiz).trozos(&IGNORADOS).unwrap_or_default();
@@ -142,7 +143,7 @@ pub fn devuelve(copia: &Copia) -> Result<Hecho, NoSePuede> {
     let mudanza = Mudanza::de(copia, None)?;
     mudanza.recupera()?;
     let ahora = mudanza.ahora()?;
-    let llevada = copia.llevada.as_ref().context("Sus cambios no están en la carpeta")?;
+    let llevada = copia.llevada.as_ref().context(t!("Sus cambios no están en la carpeta"))?;
     let (sin_ella, se_queda) = mudanza.saca(llevada, &ahora)?;
     let origenes: Vec<Origen> = mudanza.apartados(copia)?.into_iter().collect();
     let habia = ahora.guardado.clone();
@@ -246,7 +247,7 @@ fn recupera_en(sitios: &Sitios) -> anyhow::Result<Repaso> {
 /// Solo se usa con lo que hay dentro de `.git/lup` (o `.git/llop`, de antes), que es de Lup.
 fn quita_lo_apartado(cosa: &Path) -> anyhow::Result<()> {
     if cosa.exists() {
-        let no_se_va = || format!("No se puede quitar {}", cosa.display());
+        let no_se_va = || t!("No se puede quitar {}", cosa.display());
         let quita = || if cosa.is_dir() { fs::remove_dir_all(cosa) } else { fs::remove_file(cosa) };
         insiste(5, quita).with_context(no_se_va)?;
     }
@@ -292,10 +293,10 @@ struct Mudanza {
 
 impl Mudanza {
     fn de(copia: &Copia, otra: Option<&Copia>) -> anyhow::Result<Self> {
-        let sitios = sitios(&copia.proyecto).with_context(|| format!("Git no encuentra {}", copia.proyecto.display()))?;
+        let sitios = sitios(&copia.proyecto).with_context(|| t!("Git no encuentra {}", copia.proyecto.display()))?;
         let disco = |ruta: &Path| ruta.components().next().map(|trozo| trozo.as_os_str().to_ascii_lowercase());
         let mismo = disco(&sitios.raiz) == disco(&sitios.carpeta_git);
-        anyhow::ensure!(mismo, "La carpeta y su git están en discos distintos.");
+        anyhow::ensure!(mismo, t!("La carpeta y su git están en discos distintos."));
         let llevadas = [Some(copia), otra].into_iter().flatten().filter_map(|una| una.llevada.as_ref());
         let conocidos = llevadas.map(|una| una.despues.clone()).chain([copia.base.clone()]).collect();
         Ok(Self { sitio: lo_de(&sitios, copia), raiz: sitios.raiz, conocidos })
@@ -329,10 +330,10 @@ impl Mudanza {
 
     fn ahora(&self) -> Result<Instantanea, NoSePuede> {
         if repo::mira(&self.raiz)?.traba.is_some() {
-            let dicho = "En tu carpeta git se ha quedado a medias de juntar cambios: termina eso primero.";
+            let dicho = t!("En tu carpeta git se ha quedado a medias de juntar cambios: termina eso primero.");
             return Err(NoSePuede::Porque(dicho.into()));
         }
-        Ok(instantanea(&self.raiz, &self.conocidos, "Como estaba la carpeta")?)
+        Ok(instantanea(&self.raiz, &self.conocidos, t!("Como estaba la carpeta"))?)
     }
 
     fn recupera(&self) -> Result<(), NoSePuede> {
@@ -357,13 +358,13 @@ impl Mudanza {
         let salida = repo::lanza(&mut self.git().orden(&orden), b"").map_err(anyhow::Error::from)?;
         match salida.status.code() {
             Some(0) => {
-                let arbol = en_trozos(&salida.stdout).into_iter().next().context("Git no ha dicho cómo queda")?;
+                let arbol = en_trozos(&salida.stdout).into_iter().next().context(t!("Git no ha dicho cómo queda"))?;
                 let padres: Vec<String> = detras_de.iter().map(ToString::to_string).collect();
-                Ok(guarda(self.git(), &arbol, &padres, "Como queda la carpeta")?)
+                Ok(guarda(self.git(), &arbol, &padres, t!("Como queda la carpeta"))?)
             }
             Some(1) => Err(NoSePuede::Chocan(en_trozos(&salida.stdout).into_iter().skip(1).collect())),
-            Some(129) => Err(NoSePuede::Porque("El git de este ordenador es demasiado antiguo para esto.".into())),
-            _ => Err(repo::bien(salida).err().context("Git no ha contestado")?.into()),
+            Some(129) => Err(NoSePuede::Porque(t!("El git de este ordenador es demasiado antiguo para esto.").into())),
+            _ => Err(repo::bien(salida).err().context(t!("Git no ha contestado"))?.into()),
         }
     }
 
@@ -385,9 +386,10 @@ impl Mudanza {
     ) -> Result<Hecho, NoSePuede> {
         let pasos = self.pasos(&ahora.arbol, quiere)?;
         if let Some(paso) = pasos.iter().find(|paso| ahora.sin_leer.contains(&paso.ruta)) {
-            let que_hacer = "Puede que lo tenga abierto otro programa: ciérralo y vuelve a probar.";
-            return Err(NoSePuede::Porque(format!("«{}» no se deja leer. {que_hacer}", paso.ruta)));
+            let que_hacer = t!("Puede que lo tenga abierto otro programa: ciérralo y vuelve a probar.");
+            return Err(NoSePuede::Porque(t!("«{}» no se deja leer. {que_hacer}", paso.ruta)));
         }
+        self.sin_enlaces(pasos.iter().map(|paso| &paso.ruta))?;
         let estorban = self.lo_que_estorba(&pasos);
         if !estorban.is_empty() {
             return Err(NoSePuede::Chocan(estorban));
@@ -402,9 +404,9 @@ impl Mudanza {
             let sello = |ruta: &String| Sello::de(&dentro(&self.raiz, ruta));
             let sellos = plan.salen.iter().filter_map(|ruta| Some((ruta, sello(ruta)?)));
             let sellos: HashMap<&String, Sello> = sellos.collect();
-            let otra_vez = || instantanea(&self.raiz, &self.conocidos, "Como estaba la carpeta");
+            let otra_vez = || instantanea(&self.raiz, &self.conocidos, t!("Como estaba la carpeta"));
             let igual = sigue_igual()? && otra_vez()?.arbol == ahora.arbol;
-            anyhow::ensure!(igual, "Algo ha cambiado mientras se preparaba. Vuelve a intentarlo.");
+            anyhow::ensure!(igual, t!("Algo ha cambiado mientras se preparaba. Vuelve a intentarlo."));
             escribe_json(&self.plan(), &plan)?;
             self.ejecuta(&plan, &sellos)?;
             // Sin el plan en su sitio ya no se vuelve atrás: está hecho.
@@ -428,7 +430,7 @@ impl Mudanza {
             let datos: Vec<&str> = ficha.trim_start_matches(':').split(' ').collect();
             let [de, a, hay, habra, _] = datos[..] else { continue };
             if [de, a].iter().any(|modo| !modo.starts_with("100") && *modo != "000000") {
-                return Err(NoSePuede::Porque(format!("«{ruta}» es un enlace a otro sitio, y así no se puede llevar.")));
+                return Err(NoSePuede::Porque(t!("«{ruta}» es un enlace a otro sitio, y así no se puede llevar.")));
             }
             let si_esta = |modo: &str, lleva: &str| (modo != "000000").then(|| lleva.to_string());
             pasos.push(Paso { ruta: ruta.clone(), hay: si_esta(de, hay), habra: si_esta(a, habra) });
@@ -481,13 +483,13 @@ impl Mudanza {
                 .map(|origen| dentro(&origen.carpeta, &paso.ruta))
                 .find(|ruta| ruta.is_file());
             let datos = match igual {
-                Some(igual) => fs::read(igual).with_context(|| format!("No se ha podido leer «{}»", paso.ruta))?,
+                Some(igual) => fs::read(igual).with_context(|| t!("No se ha podido leer «{}»", paso.ruta))?,
                 None => self.como_estaba_escrito(paso, habra)?,
             };
             // Escrito de nuevo, y no copiado, tiene la hora de ahora: los programas que vigilan los archivos lo notan.
             let destino = dentro(&nuevos, &paso.ruta);
-            fs::create_dir_all(destino.parent().context("Un archivo sin carpeta")?)?;
-            fs::write(&destino, datos).with_context(|| format!("No se ha podido preparar «{}»", paso.ruta))?;
+            fs::create_dir_all(destino.parent().context(t!("Un archivo sin carpeta"))?)?;
+            fs::write(&destino, datos).with_context(|| t!("No se ha podido preparar «{}»", paso.ruta))?;
         }
         Ok(())
     }
@@ -504,12 +506,22 @@ impl Mudanza {
         }
     }
 
+    /// Lo que en la carpeta se ve por un enlace está en otro sitio, aunque en la copia fuera un archivo corriente.
+    fn sin_enlaces<'a>(&self, mut rutas: impl Iterator<Item = &'a String>) -> Result<(), NoSePuede> {
+        let pasa = rutas.find_map(|ruta| Some(otro_lado::pega(ruta, &otro_lado::enlace_de_paso(&self.raiz, ruta)?)));
+        pasa.map_or(Ok(()), |pega| Err(NoSePuede::Porque(pega)))
+    }
+
     fn ejecuta(&self, plan: &Plan, sellos: &HashMap<&String, Sello>) -> anyhow::Result<()> {
+        // Otra vez, justo antes de mover nada.
+        for ruta in plan.salen.iter().chain(&plan.entran) {
+            otro_lado::comprueba(&self.raiz, ruta)?;
+        }
         let (aparte, nuevos) = (self.en_marcha().join("apartado"), self.en_marcha().join("nuevo"));
         let aparta = |ruta: &String| {
             let (hay, apartado) = (dentro(&self.raiz, ruta), dentro(&aparte, ruta));
-            mueve(&hay, &apartado).with_context(|| format!("No se ha podido cambiar «{ruta}»"))?;
-            anyhow::ensure!(Sello::de(&apartado).as_ref() == sellos.get(ruta), "«{ruta}» acaba de cambiar");
+            mueve(&hay, &apartado).with_context(|| t!("No se ha podido cambiar «{ruta}»"))?;
+            anyhow::ensure!(Sello::de(&apartado).as_ref() == sellos.get(ruta), t!("«{ruta}» acaba de cambiar"));
             anyhow::Ok(())
         };
         let entran: HashSet<&String> = plan.entran.iter().collect();
@@ -524,8 +536,8 @@ impl Mudanza {
             }
             let destino = dentro(&self.raiz, ruta);
             // Cambiar el nombre a un archivo borra al que ya se llame así.
-            anyhow::ensure!(destino.symlink_metadata().is_err(), "Ha aparecido otro «{ruta}»");
-            mueve(&dentro(&nuevos, ruta), &destino).with_context(|| format!("No se ha podido escribir «{ruta}»"))?;
+            anyhow::ensure!(destino.symlink_metadata().is_err(), t!("Ha aparecido otro «{ruta}»"));
+            mueve(&dentro(&nuevos, ruta), &destino).with_context(|| t!("No se ha podido escribir «{ruta}»"))?;
         }
         Ok(())
     }
@@ -535,8 +547,8 @@ impl Mudanza {
         let plan = match lee_json::<Plan>(&self.plan()) {
             Lectura::Bien(plan) => plan,
             Lectura::NoHay => return Ok(false),
-            Lectura::Rota(ruta) => anyhow::bail!("No se entiende {}", ruta.display()),
-            Lectura::Cogida(error) => anyhow::bail!("No se puede leer {}: {error}", self.plan().display()),
+            Lectura::Rota(ruta) => anyhow::bail!(t!("No se entiende {}", ruta.display())),
+            Lectura::Cogida(error) => anyhow::bail!(t!("No se puede leer {}: {error}", self.plan().display())),
         };
         let (aparte, nuevos) = (self.en_marcha().join("apartado"), self.en_marcha().join("nuevo"));
         let mut faltan = vec![];
@@ -561,7 +573,7 @@ impl Mudanza {
         }
         faltan.dedup();
         let (donde, cuales) = (aparte.display(), faltan.join(", "));
-        anyhow::ensure!(faltan.is_empty(), "No se ha podido devolver a su sitio {cuales}: está en {donde}");
+        anyhow::ensure!(faltan.is_empty(), t!("No se ha podido devolver a su sitio {cuales}: está en {donde}"));
         insiste(5, || fs::remove_file(self.plan()))?;
         Ok(true)
     }
@@ -585,7 +597,7 @@ impl Sello {
 
 /// Dentro del mismo disco es cambiarle el nombre: o está en un sitio o en el otro.
 fn mueve(de: &Path, a: &Path) -> anyhow::Result<()> {
-    fs::create_dir_all(a.parent().context("Un archivo sin carpeta")?)?;
+    fs::create_dir_all(a.parent().context(t!("Un archivo sin carpeta"))?)?;
     Ok(insiste(8, || fs::rename(de, a))?)
 }
 

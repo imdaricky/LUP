@@ -11,7 +11,8 @@ use super::piezas::ANCHO;
 use crate::ayuda::al_dia::{self, Contada};
 use crate::ayuda::{self, Ayuda, tarjeta};
 use crate::hilo::Estado;
-use crate::piezas::{ahora, duracion, hace};
+use crate::idioma::{di, t};
+use crate::piezas::{ahora, con_mayuscula, duracion, es_ayer, hace};
 use crate::tema::ConTintes as _;
 
 #[derive(Default)]
@@ -28,16 +29,16 @@ pub(super) enum AlDia {
 /// «Ha terminado en 12 min 30 s».
 fn como_ha_acabado(estado: Estado, segundos: Option<u64>) -> String {
     match (estado, segundos) {
-        (Estado::Fallo, _) => "Se ha parado sin terminar.".into(),
-        (_, Some(segundos)) => format!("Ha terminado en {}.", duracion(segundos)),
-        _ => "Ha terminado.".into(),
+        (Estado::Fallo, _) => t!("Se ha parado sin terminar.").into(),
+        (_, Some(segundos)) => t!("Ha terminado en {}.", duracion(segundos)),
+        _ => t!("Ha terminado.").into(),
     }
 }
 
 fn cuanto_hace(cuando: u64) -> String {
-    match hace(cuando).as_str() {
-        "ayer" => "Lo dejaste ayer.".into(),
-        dicho => format!("Lo dejaste hace {dicho}."),
+    match hace(cuando) {
+        ayer if es_ayer(&ayer) => t!("Lo dejaste ayer.").into(),
+        dicho => t!("Lo dejaste hace {dicho}."),
     }
 }
 
@@ -90,7 +91,7 @@ impl Conversacion {
                 // Si se ha cerrado mientras tanto, ya no interesa.
                 if matches!(este.al_dia, AlDia::Leyendo) {
                     este.al_dia = match traido {
-                        Ok(traido) => traido.que.map_or_else(|| AlDia::NoPuede("No hay nada que contar.".into()), AlDia::Contado),
+                        Ok(traido) => traido.que.map_or_else(|| AlDia::NoPuede(t!("No hay nada que contar.").into()), AlDia::Contado),
                         Err(porque) => AlDia::NoPuede(porque),
                     };
                     cx.notify();
@@ -115,31 +116,26 @@ impl Conversacion {
                 let pon = Button::new("ponme-al-dia")
                     .xsmall()
                     .outline()
-                    .label("Ponme al día")
+                    .label(t!("Ponme al día"))
                     .on_click(cx.listener(|este, _, _, cx| este.que_lo_cuente(cx)))
                     .into_any_element();
                 if ayuda.al_dia {
-                    tarjeta::linea(dicho.clone(), vec![pon], cierra("Ahora no (Esc)"), cx)
+                    tarjeta::linea(dicho.clone(), vec![pon], cierra(t!("Ahora no (Esc)")), cx)
                 } else {
-                    let dicho = format!("{dicho} ¿Te cuento cómo ha quedado? Lo lee {}.", ayuda.de_quien());
+                    let dicho = t!("{dicho} ¿Te cuento cómo ha quedado? Lo lee {}.", ayuda.de_quien());
                     let no = cx.listener(|este, _: &ClickEvent, _, cx| {
                         Ayuda::cambia(cx, |ayuda| ayuda.al_dia_ofrecido = true);
                         este.olvida_lo_contado(cx);
                     });
-                    tarjeta::linea(dicho, vec![pon], ("No, gracias", Box::new(no)), cx)
+                    tarjeta::linea(dicho, vec![pon], (t!("No, gracias"), Box::new(no)), cx)
                 }
             }
-            AlDia::Leyendo => tarjeta::linea("El lobo lo está leyendo…", vec![], cierra("Dejarlo (Esc)"), cx),
-            AlDia::NoPuede(porque) => tarjeta::linea(porque.clone(), vec![], cierra("Cerrar (Esc)"), cx),
-            AlDia::Contado(lineas) => tarjeta::hoja("Cómo ha quedado", contado(lineas, cx), None, cierra("").1, cx),
+            AlDia::Leyendo => tarjeta::linea(t!("El lobo lo está leyendo…"), vec![], cierra(t!("Dejarlo (Esc)")), cx),
+            AlDia::NoPuede(porque) => tarjeta::linea(porque.clone(), vec![], cierra(t!("Cerrar (Esc)")), cx),
+            AlDia::Contado(lineas) => tarjeta::hoja(t!("Cómo ha quedado"), contado(lineas, cx), None, cierra("").1, cx),
         };
         Some(div().w_full().max_w(ANCHO).pt_1().pb_2().child(tarjeta).into_any_element())
     }
-}
-
-fn con_mayuscula(dicho: &str) -> String {
-    let mut letras = dicho.chars();
-    letras.next().map_or_else(String::new, |primera| primera.to_uppercase().chain(letras).collect())
 }
 
 fn contado(lineas: &[Contada], cx: &App) -> Div {
@@ -151,7 +147,7 @@ fn contado(lineas: &[Contada], cx: &App) -> Div {
         div()
             .flex()
             .gap_2()
-            .children(palabra.map(|palabra| div().w(px(62.)).flex_none().text_color(t.lana_tenue()).child(palabra)))
+            .children(palabra.map(|palabra| div().w(px(72.)).flex_none().text_color(t.lana_tenue()).child(di(palabra))))
             .child(div().flex_1().min_w_0().font_weight(peso).child(con_mayuscula(dicho)))
     }))
 }

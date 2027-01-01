@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
+use crate::idioma::t;
 
 /// Un mensaje largo de verdad cabe de sobra; más, es otra cosa.
 const LETRAS: usize = 20_000;
@@ -94,7 +95,7 @@ pub fn nombre_limpio(dicho: &str) -> String {
     let limpio: String = dicho.chars().filter(|c| c.is_alphanumeric() || " .,-_'’()+".contains(*c)).collect();
     let junto = limpio.split_whitespace().collect::<Vec<_>>().join(" ");
     let corto: String = junto.chars().take(LETRAS_DE_UN_NOMBRE).collect();
-    if corto.trim().is_empty() { "Móvil".into() } else { corto.trim().into() }
+    if corto.trim().is_empty() { t!("Móvil").into() } else { corto.trim().into() }
 }
 
 /// Lo que dice Lup.

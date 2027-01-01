@@ -6,10 +6,12 @@ use std::path::PathBuf;
 use gpui_kit::App;
 
 use super::{Ayuda, LOS_DE_SIEMPRE, recado};
+use crate::clase;
 use crate::claves::{self, Claves, Contestado, Elegido, con_coma};
 use crate::cuentas::{Cuentas, Situacion};
 use crate::guardado;
 use crate::ias::{Ia, Instaladas};
+use crate::idioma::t;
 use crate::modelos;
 
 /// Lo que hace falta para preguntarle, sin la clave: esa se lee de Windows justo al usarla.
@@ -22,6 +24,10 @@ pub enum Quien {
 impl Quien {
     /// Tarda: nunca en el hilo de la ventana.
     pub(super) fn manda(&self, encargo: &str, dice: &str) -> Result<Contestado, String> {
+        // El lobo también es una IA: en un examen se calla.
+        if let Some(porque) = clase::no_deja(clase::puerta::Pide::Explica) {
+            return Err(porque);
+        }
         match self {
             Self::Claude { programa, modelo } => {
                 recado::manda(programa, &guardado::sitio().join("recados"), modelo, encargo, dice)
@@ -37,12 +43,12 @@ impl Ayuda {
     pub fn quien(cx: &App) -> Result<Quien, String> {
         let ayuda = Self::puesta(cx);
         let Some(elegido) = ayuda.con else {
-            let claude = Instaladas::de(Ia::Claude, cx).ok_or("Hace falta Claude para esto, y no está instalado.")?;
+            let claude = Instaladas::de(Ia::Claude, cx).ok_or(t!("Hace falta Claude para esto, y no está instalado."))?;
             return Ok(Quien::Claude { programa: claude.programa, modelo: ayuda.modelo });
         };
         let nombre = &elegido.proveedor.nombre;
         let puesto = Claves::de(&elegido.proveedor.id, cx).filter(|puesto| puesto.listo());
-        let puesto = puesto.ok_or_else(|| format!("Tu clave de {nombre} ya no está. Ponla otra vez, o elige otro modelo en «El lobo te ayuda»."))?;
+        let puesto = puesto.ok_or_else(|| t!("Tu clave de {nombre} ya no está. Ponla otra vez, o elige otro modelo en «El lobo te ayuda»."))?;
         // Si ha cambiado de precio desde que se eligió, vale el de ahora.
         let modelo = puesto.modelos.iter().find(|uno| uno.id == elegido.modelo.id).cloned().unwrap_or(elegido.modelo);
         Ok(Quien::Otro(Box::new(Elegido { proveedor: puesto.proveedor.clone(), modelo })))
@@ -74,8 +80,8 @@ impl Ayuda {
     /// Quién va a leer lo que se le mande: «Haiku, de tu Claude».
     pub fn de_quien(&self) -> String {
         match &self.con {
-            None => format!("{}, de tu Claude", self.su_modelo()),
-            Some(elegido) => format!("{}, de {}", self.su_modelo(), elegido.proveedor.nombre),
+            None => t!("{}, de tu Claude", self.su_modelo()),
+            Some(elegido) => t!("{}, de {}", self.su_modelo(), elegido.proveedor.nombre),
         }
     }
 
@@ -90,7 +96,7 @@ impl Ayuda {
 
 /// «0,02 $». Nunca parece gratis si no lo es.
 pub(super) fn dinero(dolares: f64) -> String {
-    if dolares == 0. { "gratis".into() } else { format!("{} $", con_coma(dolares)) }
+    if dolares == 0. { t!("gratis").into() } else { format!("{} $", con_coma(dolares)) }
 }
 
 #[cfg(test)]

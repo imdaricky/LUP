@@ -24,6 +24,7 @@ use gpui_kit::component::text::{RangeHighlight, TextView, TextViewState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _};
 use gpui_kit::*;
 
+use crate::idioma::t;
 use crate::piezas::boton;
 use crate::tema::ConTintes as _;
 pub use pintado::{Resalte, Texto, funde};
@@ -339,7 +340,7 @@ impl Marcado {
     pub fn con_menu(&self, zona: Div) -> ContextMenu<Div> {
         let este = self.clone();
         zona.context_menu(move |menu, window, cx| match este.marcado(window, cx) {
-            Some(texto) => menu.item(este.opcion("Copiar", texto)),
+            Some(texto) => menu.item(este.opcion(t!("Copiar"), texto)),
             None => menu,
         })
     }
@@ -368,7 +369,7 @@ impl Marcado {
             .text_sm()
             .text_color(t.lana())
             .child(Icon::new(IconName::Check).xsmall())
-            .child("Copiado");
+            .child(t!("Copiado"));
         let encima = anchored().position(donde + point(px(12.), px(12.))).snap_to_window_with_margin(px(8.));
         Some(deferred(encima.child(ficha)).into_any_element())
     }
@@ -622,7 +623,7 @@ impl Marcado {
     pub fn boton(&self, id: impl Into<SharedString>, nombre: &'static str, texto: impl Into<SharedString>) -> Button {
         let (id, texto, este) = (id.into(), texto.into(), self.clone());
         let hecho = self.0.borrow().copiado == Some(Copiado::Boton(id.clone()));
-        let (icono, nombre) = if hecho { (IconName::Check, "Copiado") } else { (IconName::Copy, nombre) };
+        let (icono, nombre) = if hecho { (IconName::Check, t!("Copiado")) } else { (IconName::Copy, nombre) };
         boton(id.clone(), icono, nombre).on_click(move |_, window, cx| {
             al_portapapeles(texto.to_string(), cx);
             este.avisa(Copiado::Boton(id.clone()), window, cx);

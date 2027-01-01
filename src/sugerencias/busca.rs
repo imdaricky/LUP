@@ -8,10 +8,12 @@ use std::path::PathBuf;
 use gpui_kit::assets::IconName;
 
 use super::archivos::{self, Indice};
+use super::encierro;
 use super::escrito::{AMedias, Que, nombrado, por_dentro};
 use crate::conversacion::{Modo, modo_con};
 use crate::flotante::{Encaje, Renglon, encaja, llano};
 use crate::ias::Ia;
+use crate::idioma::{di, en_ingles, t};
 use crate::motor::claude::AGENTE;
 use crate::motor::herramienta::{nombre_de_archivo, recorta};
 use crate::motor::{Agente, DeQuien, Modelo, OrdenDeIa};
@@ -37,6 +39,8 @@ pub struct Contexto {
     pub modos: &'static [Modo],
     /// A cuál se le cambia aquí el modelo, y con cuál va, como se lee.
     pub modelo: Option<(Ia, String)>,
+    /// La carpeta en la que está encerrado el chat: «» si en ninguna. `None` donde no se puede encerrar nada.
+    pub encierro: Option<String>,
 }
 
 /// Todo lo que hay para elegir.
@@ -92,6 +96,8 @@ pub enum Elegido {
     /// Se va a elegir en su propia lista, la misma de su botón, con esto ya buscado.
     Ias(String),
     Modelos(String),
+    /// Que solo cambie archivos de esa carpeta, o de todas.
+    Encierra(Option<String>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -118,27 +124,27 @@ pub enum Clase {
 impl Clase {
     fn nombre(self) -> String {
         match self {
-            Self::Ias => "Con quién".into(),
-            Self::DelProyecto => "De este proyecto".into(),
-            Self::Tuyas => "Tuyas".into(),
-            Self::De(ia) => format!("De {}", ia.nombre()),
-            Self::DeLup => "De Lup".into(),
-            Self::Agentes => "Agentes".into(),
-            Self::Carpetas => "Carpetas".into(),
-            Self::Archivos => "Archivos".into(),
+            Self::Ias => t!("Con quién").into(),
+            Self::DelProyecto => t!("De este proyecto").into(),
+            Self::Tuyas => t!("Tuyas").into(),
+            Self::De(ia) => t!("De {}", ia.nombre()),
+            Self::DeLup => t!("De Lup").into(),
+            Self::Agentes => t!("Agentes").into(),
+            Self::Carpetas => t!("Carpetas").into(),
+            Self::Archivos => t!("Archivos").into(),
         }
     }
 
     fn ver(self, cuantas: usize) -> String {
         match self {
-            _ if cuantas > TODAS => "Ver más".into(),
-            Self::DelProyecto => format!("Ver las {cuantas} de este proyecto"),
-            Self::Tuyas => format!("Ver las {cuantas} tuyas"),
-            Self::De(ia) => format!("Ver las {cuantas} de {}", ia.nombre()),
-            Self::Agentes => format!("Ver los {cuantas} agentes"),
-            Self::Carpetas => format!("Ver las {cuantas} carpetas"),
-            Self::Archivos => format!("Ver los {cuantas} archivos sueltos"),
-            Self::Ias | Self::DeLup => format!("Ver las {cuantas}"),
+            _ if cuantas > TODAS => t!("Ver más").into(),
+            Self::DelProyecto => t!("Ver las {cuantas} de este proyecto"),
+            Self::Tuyas => t!("Ver las {cuantas} tuyas"),
+            Self::De(ia) => t!("Ver las {cuantas} de {}", ia.nombre()),
+            Self::Agentes => t!("Ver los {cuantas} agentes"),
+            Self::Carpetas => t!("Ver las {cuantas} carpetas"),
+            Self::Archivos => t!("Ver los {cuantas} archivos sueltos"),
+            Self::Ias | Self::DeLup => t!("Ver las {cuantas}"),
         }
     }
 }
@@ -149,6 +155,10 @@ enum DeLup {
     Ia,
     Modelo,
     Modo,
+    Encierra,
+    Suelta,
+    /// Dejarle un encargo e irse: se escribe detrás.
+    MeVoy,
     Manda(Mando),
 }
 
@@ -157,6 +167,10 @@ pub enum Mando {
     Hilo,
     Terminal,
     Cambios,
+    Memoria,
+    Foco,
+    /// Explicar, apuntes, chuleta y repaso, en Mr. Lup.
+    Clase,
 }
 
 struct Ficha {
@@ -167,36 +181,90 @@ struct Ficha {
     tecla: &'static str,
 }
 
+/// Cómo se llaman en inglés, y cómo en español. Valen las dos.
+const EN_LOS_DOS: [(&str, &str); 10] = [
+    ("ai", "ia"),
+    ("model", "modelo"),
+    ("mode", "modo"),
+    ("freeze", encierro::ENCIERRA.0),
+    ("unfreeze", encierro::SUELTA.0),
+    ("new", "hilo"),
+    ("changes", "cambios"),
+    ("memory", "memoria"),
+    ("focus", "foco"),
+    ("class", "clase"),
+];
+
 impl DeLup {
-    const TODAS: [Self; 6] = [
+    const TODAS: [Self; 12] = [
         Self::Ia,
         Self::Modelo,
         Self::Modo,
+        Self::Encierra,
+        Self::Suelta,
+        Self::MeVoy,
         Self::Manda(Mando::Hilo),
         Self::Manda(Mando::Terminal),
         Self::Manda(Mando::Cambios),
+        Self::Manda(Mando::Memoria),
+        Self::Manda(Mando::Foco),
+        Self::Manda(Mando::Clase),
     ];
 
     fn ficha(self) -> Ficha {
         let (icono, nombre, otros, detalle, tecla): (_, _, &[&str], _, _) = match self {
-            Self::Ia => (IconName::MessageCircle, "ia", &["agente", "agentes"], "Con quién hablas", ""),
+            Self::Ia => (IconName::MessageCircle, "ia", &["agente", "agentes"], t!("Con quién hablas"), ""),
             Self::Modelo => {
-                (IconName::Cpu, "modelo", &["effort", "esfuerzo"], "Con qué modelo contesta y cuánto piensa", "")
+                (IconName::Cpu, "modelo", &["effort", "esfuerzo"], t!("Con qué modelo contesta y cuánto piensa"), "")
             }
-            Self::Modo => (IconName::Hand, "modo", &["mode", "permisos"], "Cuánta mano le das", ""),
+            Self::Modo => (IconName::Hand, "modo", &["mode", "permisos"], t!("Cuánta mano le das"), ""),
+            Self::Encierra => {
+                let (nombre, otros) = encierro::ENCIERRA;
+                (IconName::FolderOpen, nombre, otros, t!("Que solo cambie archivos de una carpeta"), "")
+            }
+            Self::Suelta => {
+                let (nombre, otros) = encierro::SUELTA;
+                (IconName::Folder, nombre, otros, t!("Que pueda cambiar todo el proyecto"), "")
+            }
+            Self::MeVoy => {
+                let otros = &["irse", "objetivo", "goal", "encargo"];
+                (IconName::Footprints, "away", otros, t!("Te vas y sigue sola hasta cumplir lo que escribas"), "")
+            }
             Self::Manda(Mando::Hilo) => {
-                (IconName::SquarePen, "hilo", &["nuevo", "new"], "Empieza otra conversación", "Ctrl N")
+                (IconName::SquarePen, "hilo", &["nuevo", "new"], t!("Empieza otra conversación"), t!("Ctrl N"))
             }
             Self::Manda(Mando::Terminal) => {
                 let otros = &["consola", "powershell"];
-                (IconName::SquareTerminal, "terminal", otros, "Abre un terminal en esta carpeta", "Ctrl Mayús T")
+                (IconName::SquareTerminal, "terminal", otros, t!("Abre un terminal en esta carpeta"), t!("Ctrl Mayús T"))
             }
             Self::Manda(Mando::Cambios) => {
                 let otros = &["diff", "git"];
-                (IconName::GitCompareArrows, "cambios", otros, "Lo que ha cambiado en la carpeta", "Ctrl Mayús G")
+                (IconName::GitCompareArrows, "cambios", otros, t!("Lo que ha cambiado en la carpeta"), t!("Ctrl Mayús G"))
+            }
+            Self::Manda(Mando::Memoria) => {
+                (IconName::Brain, "memoria", &["recordar", "notas"], t!("Lo que saben todos los chats de este proyecto"), "")
+            }
+            Self::Manda(Mando::Foco) => {
+                let otros = &["focus", "zen", "solo"];
+                (IconName::Minimize2, "foco", otros, t!("Solo este chat, sin nada alrededor"), "Alt C")
+            }
+            Self::Manda(Mando::Clase) => {
+                let otros = &["explicar", "chuleta", "apuntes", "repaso"];
+                (IconName::GraduationCap, "clase", otros, t!("Explicar una orden, apuntes, chuleta y repaso"), t!("Ctrl Mayús A"))
             }
         };
         Ficha { icono, nombre, otros, detalle, tecla }
+    }
+}
+
+impl Ficha {
+    /// Su nombre en el otro idioma.
+    fn el_otro(&self) -> Option<&'static str> {
+        EN_LOS_DOS.iter().find_map(|(ingles, suyo)| match self.nombre {
+            uno if uno == *suyo => Some(*ingles),
+            uno if uno == *ingles => Some(*suyo),
+            _ => None,
+        })
     }
 }
 
@@ -266,7 +334,7 @@ impl<'a> Hay<'a> {
 
     /// Las de Lup que aquí sirven de algo. Si la IA tiene una que se llama igual, manda la suya.
     fn de_lup(&self) -> impl Iterator<Item = DeLup> {
-        let Contexto { modelo, modos, otras, .. } = self.contexto;
+        let Contexto { modelo, modos, otras, encierro, .. } = self.contexto;
         DeLup::TODAS
             .into_iter()
             .filter(move |una| match una {
@@ -274,11 +342,24 @@ impl<'a> Hay<'a> {
                 DeLup::Ia => otras.as_ref().is_none_or(|otras| !otras.is_empty()),
                 DeLup::Modelo => modelo.is_some(),
                 DeLup::Modo => !modos.is_empty(),
-                // Al empezar ya se está en un hilo nuevo.
-                DeLup::Manda(Mando::Hilo) => otras.is_some(),
-                DeLup::Manda(_) => true,
+                DeLup::Encierra => encierro.is_some(),
+                DeLup::Suelta => encierro.as_ref().is_some_and(|carpeta| !carpeta.is_empty()),
+                // Al empezar ya se está en un hilo nuevo, y no hay chat que ver a solas.
+                DeLup::Manda(Mando::Hilo | Mando::Foco) => otras.is_some(),
+                DeLup::Manda(Mando::Clase) => crate::edicion::es_mr(),
+                DeLup::Manda(_) | DeLup::MeVoy => true,
             })
             .filter(|una| !self.ordenes().iter().any(|suya| suya.nombre == una.ficha().nombre))
+    }
+
+    /// Con el nombre que le toca: en inglés, el suyo, si no lo tiene ya una orden de la IA o de la persona.
+    fn ficha(&self, una: DeLup) -> Ficha {
+        let ficha = una.ficha();
+        let libre = |nombre: &&str| !self.ordenes().iter().any(|suya| suya.nombre == *nombre);
+        match ficha.el_otro().filter(libre) {
+            Some(ingles) if en_ingles() => Ficha { nombre: ingles, ..ficha },
+            _ => ficha,
+        }
     }
 
     /// Delante, las de Lup: son las que hacen falta en cualquier proyecto. Las de cada persona suelen ser muchas y
@@ -300,10 +381,10 @@ impl<'a> Hay<'a> {
     fn de_la_barra(&self) -> Vec<(Candidata<'a>, &'a str, Vec<&'a str>)> {
         let Contexto { ias, otras, modos, modelo, .. } = self.contexto;
         let de_lup = self.de_lup().map(|una| {
-            let ficha = una.ficha();
-            (Candidata::DeLup(una), ficha.nombre, ficha.otros.to_vec())
+            let ficha = self.ficha(una);
+            (Candidata::DeLup(una), ficha.nombre, ficha.otros.iter().copied().chain(ficha.el_otro()).collect())
         });
-        let modos = modos.iter().map(|modo| (Candidata::Modo(modo), modo.1, vec![]));
+        let modos = modos.iter().map(|modo| (Candidata::Modo(modo), di(modo.1), vec![]));
         // Los de antes están en su lista, y «default» es el de siempre con otro nombre.
         let va_con = |cual: &Modelo| modelo.as_ref().is_some_and(|(_, nombre)| *nombre == cual.nombre);
         let modelos = self.modelos.iter().filter(|uno| uno.valor != "default" && (!uno.antiguo || va_con(uno)));
@@ -379,8 +460,8 @@ impl<'a> Hay<'a> {
         let mut cosa = self.cosa(una, encaje);
         match una {
             Candidata::Ia(..) | Candidata::Otra(_) => cosa.ve.valor = "IA".into(),
-            Candidata::Modelo(_) => cosa.ve.valor = "Modelo".into(),
-            Candidata::Modo(_) => cosa.ve.valor = "Modo".into(),
+            Candidata::Modelo(_) => cosa.ve.valor = t!("Modelo").into(),
+            Candidata::Modo(_) => cosa.ve.valor = t!("Modo").into(),
             Candidata::Orden(_) if !mote.is_empty() => cosa.ve.valor = format!("/{mote}").into(),
             _ => {}
         }
@@ -390,32 +471,48 @@ impl<'a> Hay<'a> {
     /// Lo que dan a elegir las de Lup que dan a elegir.
     fn detras_de(&self, orden: &str, pide: &str) -> Vec<Grupo> {
         let pide = pide.trim();
-        let Some(suya) = self.de_lup().find(|una| una.ficha().nombre == orden) else { return vec![] };
+        if encierro::es(orden) && self.contexto.encierro.is_some() {
+            return self.carpetas(pide);
+        }
+        let se_llama = |una: &DeLup| {
+            let ficha = self.ficha(*una);
+            ficha.nombre == orden || una.ficha().nombre == orden
+        };
+        let Some(suya) = self.de_lup().find(se_llama) else { return vec![] };
         let (entre, abre): (_, fn(String) -> Elegido) = match suya {
-            DeLup::Ia => ("las IA", Elegido::Ias),
-            DeLup::Modelo => ("los modelos", Elegido::Modelos),
+            DeLup::Ia => (t!("las IA"), Elegido::Ias),
+            DeLup::Modelo => (t!("los modelos"), Elegido::Modelos),
             DeLup::Modo => return self.modos(pide),
-            DeLup::Manda(_) => return vec![],
+            DeLup::Encierra | DeLup::Suelta | DeLup::MeVoy | DeLup::Manda(_) => return vec![],
         };
         let mut cosa = self.cosa(&Candidata::DeLup(suya), Encaje::default());
         if !pide.is_empty() {
-            cosa.ve.detalle = format!("Busca «{pide}» entre {entre}").into();
+            cosa.ve.detalle = t!("Busca «{pide}» entre {entre}").into();
             cosa.hace = Hace::Elige(abre(pide.into()));
         }
         junto("", vec![(0, cosa)])
+    }
+
+    /// Las carpetas en las que se le puede encerrar.
+    fn carpetas(&self, pide: &str) -> Vec<Grupo> {
+        let salen = encierro::carpetas(self.indice, pide).into_iter().map(|ruta| {
+            let encaje = if pide.is_empty() { Encaje::default() } else { encaja_ruta(pide, ruta) };
+            (0, encierro::elige(self.cosa(&Candidata::Ruta(ruta, 0), encaje), ruta))
+        });
+        junto(t!("En qué carpeta"), salen.collect())
     }
 
     fn modos(&self, pide: &str) -> Vec<Grupo> {
         const NOMBRE: &str = "Cuánta mano le das";
         let con = |modo, encaje: Encaje| (encaje.puntos, self.cosa(&Candidata::Modo(modo), encaje));
         let modos = self.contexto.modos.iter();
-        let casan = modos.clone().filter(|_| !pide.is_empty()).filter_map(|modo| Some(con(modo, encaja(pide, modo.1)?)));
-        let casan = junto(NOMBRE, casan.collect());
+        let casan = modos.clone().filter(|_| !pide.is_empty()).filter_map(|modo| Some(con(modo, encaja(pide, di(modo.1))?)));
+        let casan = junto(di(NOMBRE), casan.collect());
         if !casan.is_empty() {
             return casan;
         }
         // Sin escribir nada, o si no hay ninguno que se llame así, se ven todos: esto no es para mandarlo.
-        junto(NOMBRE, modos.map(|modo| con(modo, Encaje::default())).collect())
+        junto(di(NOMBRE), modos.map(|modo| con(modo, Encaje::default())).collect())
     }
 
     fn busca_nombres(&self, pide: &str) -> Vec<Grupo> {
@@ -452,13 +549,13 @@ impl<'a> Hay<'a> {
     }
 
     fn dentro_de(&self, carpeta: &str, pide: &str) -> Vec<Grupo> {
-        let nombre = format!("En {}", carpeta.trim_end_matches('/'));
+        let nombre = t!("En {}", carpeta.trim_end_matches('/'));
         if !pide.is_empty() {
             return junto(&nombre, self.busca_rutas(pide, carpeta).collect());
         }
         // Va delante para que un Intro, después de elegirla, mande el mensaje y no ponga su primer archivo.
         let entera = Cosa {
-            ve: renglon(IconName::FolderOpen, "Toda la carpeta", ""),
+            ve: renglon(IconName::FolderOpen, t!("Toda la carpeta"), ""),
             hace: Hace::Escribe { texto: nombrado(carpeta), acabado: true },
         };
         let todas: Vec<&str> = self.indice.dentro(carpeta).collect();
@@ -472,11 +569,11 @@ impl<'a> Hay<'a> {
     fn cosa(&self, una: &Candidata, encaje: Encaje) -> Cosa {
         let (ve, hace) = match *una {
             Candidata::Ia(ia, elegida) => {
-                let ve = renglon(IconName::MessageCircle, ia.nombre(), if elegida { "Quitarla" } else { "Añadirla" });
+                let ve = renglon(IconName::MessageCircle, ia.nombre(), if elegida { t!("Quitarla") } else { t!("Añadirla") });
                 (Renglon { marcado: Some(elegida), ..ve }, Hace::Elige(Elegido::Ia(ia)))
             }
             Candidata::Otra(ia) => {
-                let ve = renglon(IconName::Columns2, ia.nombre(), "Sigue con ella al lado, en otro hilo");
+                let ve = renglon(IconName::Columns2, ia.nombre(), t!("Sigue con ella al lado, en otro hilo"));
                 (ve, Hace::Elige(Elegido::Ia(ia)))
             }
             Candidata::Modelo(modelo) => {
@@ -487,14 +584,15 @@ impl<'a> Hay<'a> {
             }
             Candidata::Modo((valor, nombre, detalle, icono)) => {
                 let puesto = self.contexto.modo == *valor;
-                let ve = Renglon { marcado: Some(puesto), ..renglon(*icono, nombre, detalle) };
+                let ve = Renglon { marcado: Some(puesto), ..renglon(*icono, di(nombre), di(detalle)) };
                 (ve, Hace::Elige(Elegido::Modo(valor)))
             }
             Candidata::Orden(orden) => {
-                (renglon(IconName::SquareSlash, &orden.nombre, &orden.detalle), escribe(format!("/{}", orden.nombre)))
+                let detalle = o_si_no(&orden.detalle, de_quien_es(orden.de));
+                (renglon(IconName::SquareSlash, &orden.nombre, detalle), escribe(format!("/{}", orden.nombre)))
             }
             Candidata::DeLup(cual) => {
-                let Ficha { icono, nombre, detalle, tecla, .. } = cual.ficha();
+                let Ficha { icono, nombre, detalle, tecla, .. } = self.ficha(cual);
                 // De las que dan a elegir se ve lo que hay puesto.
                 let (valor, hace) = match cual {
                     DeLup::Ia => (self.con_quien(), Hace::Elige(Elegido::Ias(String::new()))),
@@ -502,17 +600,26 @@ impl<'a> Hay<'a> {
                     DeLup::Modo => {
                         (self.modo_puesto(), Hace::Escribe { texto: format!("/{nombre} "), acabado: false })
                     }
+                    DeLup::Encierra => (
+                        self.contexto.encierro.clone().unwrap_or_default(),
+                        Hace::Escribe { texto: format!("/{nombre} "), acabado: false },
+                    ),
+                    DeLup::Suelta => (String::new(), Hace::Elige(Elegido::Encierra(None))),
+                    DeLup::MeVoy => (String::new(), escribe(format!("/{nombre}"))),
                     DeLup::Manda(mando) => (tecla.into(), Hace::Manda(mando)),
                 };
                 (Renglon { valor: valor.into(), ..renglon(icono, nombre, detalle) }, hace)
             }
             Candidata::Agente(agente) => {
-                (renglon(IconName::Bot, &agente.nombre, &agente.detalle), escribe(format!("@{}", agente.nombre)))
+                let detalle = o_si_no(&agente.detalle, t!("Un agente, para encargarle algo"));
+                (renglon(IconName::Bot, &agente.nombre, detalle), escribe(format!("@{}", agente.nombre)))
             }
             Candidata::Ruta(ruta, desde) => {
                 let nombre = nombre_de_archivo(ruta);
                 let donde = ruta[desde..].trim_end_matches('/').strip_suffix(&nombre).unwrap_or_default();
                 let donde = donde.trim_end_matches('/');
+                // Dentro de una carpeta, cuál es ya lo dice el nombre del grupo.
+                let donde = if desde > 0 { donde } else { o_si_no(donde, t!("En la carpeta del proyecto")) };
                 if una.es_carpeta() {
                     let hace = Hace::Escribe { texto: por_dentro(ruta), acabado: false };
                     (renglon(IconName::Folder, &nombre, donde), hace)
@@ -529,8 +636,8 @@ impl<'a> Hay<'a> {
         match &self.contexto.con[..] {
             [] => String::new(),
             [una] => una.nombre().into(),
-            [una, otra] => format!("{} y {}", una.nombre(), otra.nombre()),
-            [una, otras @ ..] => format!("{} y {} más", una.nombre(), otras.len()),
+            [una, otra] => t!("{} y {}", una.nombre(), otra.nombre()),
+            [una, otras @ ..] => t!("{} y {} más", una.nombre(), otras.len()),
         }
     }
 
@@ -541,13 +648,26 @@ impl<'a> Hay<'a> {
     }
 
     fn modo_puesto(&self) -> String {
-        modo_con(&self.contexto.modo).1.into()
+        di(modo_con(&self.contexto.modo).1).into()
     }
 }
 
 impl Candidata<'_> {
     fn es_carpeta(&self) -> bool {
         matches!(self, Self::Ruta(ruta, _) if ruta.ends_with('/'))
+    }
+}
+
+fn o_si_no<'a>(dicho: &'a str, si_no: &'a str) -> &'a str {
+    if dicho.trim().is_empty() { si_no } else { dicho }
+}
+
+/// Lo que se dice de una orden que no se explica.
+fn de_quien_es(de: DeQuien) -> &'static str {
+    match de {
+        DeQuien::Proyecto => t!("Una orden de este proyecto"),
+        DeQuien::Ia => t!("Una orden de la IA"),
+        DeQuien::Tuya => t!("Una orden tuya"),
     }
 }
 
@@ -674,6 +794,7 @@ mod pruebas {
                     modo: "plan".into(),
                     modos: modos(Ia::Claude),
                     modelo: Some((Ia::Claude, "Sonnet 5.6".into())),
+                    encierro: None,
                 },
                 modelos: vec![
                     modelo("default", "Default (recommended)", false),
@@ -738,11 +859,26 @@ mod pruebas {
 
     #[test]
     fn con_solo_la_barra_salen_delante_las_de_lup_y_despues_las_demas_en_grupos() {
-        let hilo = ["De Lup:", "ia", "modelo", "modo", "hilo", "terminal", "cambios", "De este proyecto:", "hornea",
+        let hilo = ["De Lup:", "ia", "modelo", "modo", "away", "hilo", "terminal", "cambios", "memoria", "foco", "De este proyecto:", "hornea",
             "De Claude:", "compact", "clear", "code-review", "Tuyas:", "docx"];
         assert_eq!(Todo::en_un_hilo().nombres("/"), hilo);
         // Al empezar ya se está en un hilo nuevo.
-        assert_eq!(Todo::al_empezar().nombres("/")[..6], ["De Lup:", "ia", "modelo", "modo", "terminal", "cambios"]);
+        assert_eq!(Todo::al_empezar().nombres("/")[..8], ["De Lup:", "ia", "modelo", "modo", "away", "terminal", "cambios", "memoria"]);
+    }
+
+    #[test]
+    fn encerrar_da_a_elegir_carpeta_y_soltar_solo_sale_si_lo_esta() {
+        let mut todo = Todo::en_un_hilo();
+        assert!(todo.nombres("/encierra ").is_empty());
+        todo.contexto.encierro = Some(String::new());
+        assert!(!todo.nombres("/").contains(&"suelta".to_string()));
+        assert_eq!(todo.nombres("/encierra "), ["En qué carpeta:", "mi carpeta", "src"]);
+        // También con su nombre en inglés, y más adentro.
+        assert_eq!(todo.nombres("/freeze mot"), ["En qué carpeta:", "motor"]);
+        assert_eq!(todo.primera("/freeze mot").hace, Hace::Elige(Elegido::Encierra(Some("src/motor".into()))));
+        todo.contexto.encierro = Some("src".into());
+        assert_eq!(todo.primera("/unfreeze").hace, Hace::Elige(Elegido::Encierra(None)));
+        assert_eq!(todo.primera("/encierra").ve.valor, "src");
     }
 
     #[test]
@@ -750,7 +886,7 @@ mod pruebas {
         let mut todo = Todo::en_un_hilo();
         (todo.ordenes, todo.contexto.modelo, todo.contexto.modos) = (vec![], None, &[]);
         todo.contexto.otras = Some(vec![]);
-        assert_eq!(todo.nombres("/"), ["De Lup:", "hilo", "terminal", "cambios"]);
+        assert_eq!(todo.nombres("/"), ["De Lup:", "away", "hilo", "terminal", "cambios", "memoria", "foco"]);
     }
 
     #[test]
@@ -856,7 +992,8 @@ mod pruebas {
     fn el_modo_se_elige_en_la_misma_lista() {
         let todo = Todo::en_un_hilo();
         let modos = todo.sale("/modo ", None);
-        assert_eq!((modos[0].cosas.len(), modos[0].cosas[2].ve.marcado), (4, Some(true)));
+        // Con Claude son cinco: también la de mirar si hay riesgo.
+        assert_eq!((modos[0].cosas.len(), modos[0].cosas[3].ve.marcado), (5, Some(true)));
         assert_eq!(todo.primera("/modo planea").hace, Hace::Elige(Elegido::Modo("plan")));
         // Si no casa ninguno se ven todos.
         assert_eq!(todo.nombres("/modo zzz"), todo.nombres("/modo "));
@@ -1019,6 +1156,20 @@ mod pruebas {
             println!("{dicho}: {tarda:?}");
             assert!(tarda < Duration::from_millis(400), "{dicho}: {tarda:?}");
         }
+    }
+
+    #[test]
+    fn de_todo_se_dice_que_es_aunque_no_venga_explicado() {
+        let mut todo = Todo::en_un_hilo();
+        todo.ordenes.push(orden("amasa", "", &[], DeQuien::Proyecto));
+        let dice = |dicho: &str| todo.primera(dicho).ve.detalle.to_string();
+        assert_eq!(dice("/hornea"), "Mete el pan");
+        assert_eq!(dice("/amasa"), "Una orden de este proyecto");
+        assert_eq!(dice("@panadero"), "Un agente, para encargarle algo");
+        // De un archivo, su carpeta. Dentro de una ya se sabe cuál es.
+        assert_eq!(dice("@masa"), "src/motor");
+        assert_eq!(dice("@leeme"), "En la carpeta del proyecto");
+        assert_eq!(todo.sale("@src/", None)[0].cosas[2].ve.detalle, "");
     }
 
     #[test]

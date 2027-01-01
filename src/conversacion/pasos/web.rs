@@ -9,6 +9,7 @@ use gpui_kit::*;
 use super::leido::{Pagina, nombradas, paginas, sitio_de};
 use super::{Conversacion, ha_fallado};
 use crate::charla::Paso;
+use crate::idioma::t;
 use crate::motor::texto;
 use crate::piezas::{Pulsable as _, boton};
 use crate::red;
@@ -56,13 +57,13 @@ impl Conversacion {
         }
         let cuantas = match salen.len() {
             0 => None,
-            1 => Some("Una página".to_string()),
-            varias => Some(format!("{varias} páginas")),
+            1 => Some(t!("Una página").to_string()),
+            varias => Some(t!("{varias} páginas")),
         };
         let que = texto(&paso.entrada, "query").to_string();
         // Donde no cabe todo se queda lo que busca: que es en internet ya lo dice el icono.
         let justa = self.va_justa();
-        let verbo = if justa { "Busca" } else { "Busca en internet" };
+        let verbo = if justa { t!("Busca") } else { t!("Busca en internet") };
         let cabeza = self
             .cabeza(ix, paso, IconName::Globe, se_abre, (verbo, que, None), cx)
             .when(!justa, |fila| fila.child(div().h_flex().flex_none().children(sitios.iter().take(A_LA_VISTA).enumerate().map(|(n, sitio)| {
@@ -94,7 +95,7 @@ impl Conversacion {
         let (marcado, direccion) = (self.marcado.clone(), pagina.direccion.clone());
         div()
             .id(SharedString::from(format!("pagina-{ix}-{n}")))
-            .pulsable(format!("Abrir en el navegador: {}", pagina.titulo))
+            .pulsable(t!("Abrir en el navegador: {}", pagina.titulo))
             .h_flex()
             .gap_2()
             .h(px(32.))
@@ -127,7 +128,7 @@ impl Conversacion {
         let sale = sitio.is_some().then(|| {
             let direccion = direccion.clone();
             div().flex_none().opacity(0.).group_hover("paso", |boton| boton.opacity(1.)).child(
-                boton(("sale", ix), IconName::ExternalLink, "Abrir en el navegador").on_click(move |_, _, cx| {
+                boton(("sale", ix), IconName::ExternalLink, t!("Abrir en el navegador")).on_click(move |_, _, cx| {
                     cx.stop_propagation();
                     red::abre_pagina(&direccion, cx);
                 }),
@@ -135,7 +136,7 @@ impl Conversacion {
         });
         let nombre = sitio.unwrap_or(direccion);
         let cabeza = self
-            .cabeza(ix, paso, IconName::Globe, dicho.is_some(), ("Abre", nombre, detras), cx)
+            .cabeza(ix, paso, IconName::Globe, dicho.is_some(), (t!("Abre"), nombre, detras), cx)
             .children(sale)
             .when(dicho.is_some(), |fila| fila.child(self.flecha(abierta, cx)));
         self.ventanita(cx)

@@ -37,7 +37,7 @@ fn casilla(x: f32, y: f32) -> Option<&'static [u8]> {
 pub fn viento(x: f32, y: f32) -> Option<((f32, f32), f32)> {
     let [de_lado, de_alto, lejos] = casilla(x, y)? else { return None };
     let va = |byte: u8| (f32::from(byte) - 128.) / 1200.;
-    Some(((va(*de_lado), va(*de_alto) * -1.), f32::from(*lejos)))
+    Some(((va(*de_lado), -va(*de_alto)), f32::from(*lejos)))
 }
 
 /// Dónde acaba la duna por arriba, en ese sitio de lado a lado.

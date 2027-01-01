@@ -1,9 +1,9 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! «Tus IA»: todas las que Lup sabe manejar, cuáles están listas y lo que le falta a cada una.
+//! Todas las IA que Lup sabe manejar, cuáles están listas y lo que le falta a cada una. Es una pestaña de «Agentes».
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Enter, Escape, MoveDown, MoveUp};
+use gpui_kit::component::input::{Enter, MoveDown, MoveUp};
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -11,8 +11,9 @@ use gpui_kit::*;
 use super::vista::lo_siguiente;
 use super::{Cuentas, Paso, Situacion, conexion};
 use crate::ias::{Ia, Instaladas};
+use crate::idioma::t;
 use crate::logos::Casa;
-use crate::piezas::{Pulsable as _, boton};
+use crate::piezas::Pulsable as _;
 use crate::tema::ConTintes as _;
 
 pub enum AvisoPanel {
@@ -20,7 +21,6 @@ pub enum AvisoPanel {
     Pide(Ia, Paso),
     /// Empezar un hilo con ella.
     Usa(Ia),
-    Cierra,
 }
 
 pub struct Panel {
@@ -46,11 +46,11 @@ fn todas() -> impl Iterator<Item = Ia> {
 /// Lo que se dice de ella a la derecha, si no hay un botón.
 fn palabra(como: Situacion) -> &'static str {
     match como {
-        Situacion::EnMarcha(Paso::Instala) => "Instalando",
-        Situacion::EnMarcha(Paso::Entra) => "Te espera en el navegador",
-        Situacion::EnMarcha(Paso::PonAlDia) => "Poniéndose al día",
-        Situacion::HaFallado(_) => "No ha salido",
-        Situacion::Lista => "Lista",
+        Situacion::EnMarcha(Paso::Instala) => t!("Instalando"),
+        Situacion::EnMarcha(Paso::Entra) => t!("Te espera en el navegador"),
+        Situacion::EnMarcha(Paso::PonAlDia) => t!("Poniéndose al día"),
+        Situacion::HaFallado(_) => t!("No ha salido"),
+        Situacion::Lista => t!("Lista"),
         Situacion::NoEsta | Situacion::FaltaEntrar | Situacion::NoSeSabe => "",
     }
 }
@@ -112,7 +112,7 @@ impl Panel {
         };
         // Desplegada, el botón está abajo, con su explicación.
         let siguiente = lo_siguiente(ia, como, nueva).filter(|_| !abierta && !mal).map(|(nombre, paso)| {
-            let nombre = if paso == Paso::Entra { "Entrar" } else { nombre };
+            let nombre = if paso == Paso::Entra { t!("Entrar") } else { nombre };
             Button::new(("empieza", n)).small().outline().label(nombre).on_click(cx.listener(move |este, _, _, cx| {
                 este.ensena(ia, cx);
                 cx.emit(AvisoPanel::Pide(ia, paso));
@@ -144,7 +144,7 @@ impl Panel {
                             .text_xs()
                             .line_height(rems(1.1))
                             .text_color(t.lana_tenue())
-                            .child(format!("De {}. {}", ia.ficha().de, ia.ficha().cuenta)),
+                            .child(t!("De {}. {}", ia.ficha().de, ia.ficha().cuenta)),
                     ),
             )
             .children(dice)
@@ -176,7 +176,7 @@ impl Panel {
                     este.update(cx, |_, cx| cx.emit(AvisoPanel::Pide(ia, paso))).ok();
                 });
                 let usa = lista.then(|| {
-                    let boton = Button::new(("usa", n)).small().primary().label(format!("Empezar con {}", ia.nombre()));
+                    let boton = Button::new(("usa", n)).small().primary().label(t!("Empezar con {}", ia.nombre()));
                     div().h_flex().child(boton.on_click(cx.listener(move |_, _, _, cx| cx.emit(AvisoPanel::Usa(ia)))))
                 });
                 let dentro = div().v_flex().gap(px(10.)).pl(px(40.)).pr(px(14.)).pt(px(2.)).pb(px(14.));
@@ -187,78 +187,21 @@ impl Panel {
 
 impl Render for Panel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.t();
         let filas: Vec<_> = todas().enumerate().map(|(n, ia)| self.una(n, ia, cx).into_any_element()).collect();
-        let cabecera = div()
-            .flex()
-            .flex_none()
-            .items_start()
-            .gap_3()
-            .pl(px(20.))
-            .pr(px(12.))
-            .pt(px(16.))
-            .pb(px(10.))
-            .child(
-                div()
-                    .v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(2.))
-                    .child(div().text_size(rems(1.25)).line_height(rems(1.6)).font_weight(FontWeight::SEMIBOLD).child("Tus IA"))
-                    .child(
-                        div().text_sm().line_height(rems(1.3)).text_color(t.lana_tenue()).child(
-                            "Se entra en tu navegador, con tu cuenta de cada una. Lup no ve tus contraseñas.",
-                        ),
-                    ),
-            )
-            .child(
-                boton("cierra-ias", IconName::X, "Cerrar (Esc)")
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoPanel::Cierra))),
-            );
         div()
-            .id("velo-ias")
-            .absolute()
-            .inset_0()
-            .occlude()
-            .bg(black().opacity(if t.oscuro { 0.35 } else { 0.18 }))
-            .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.emit(AvisoPanel::Cierra)))
-            .child(
-                div()
-                    .id("tus-ia")
-                    .v_flex()
-                    .mx_auto()
-                    .mt(px(64.))
-                    .w(px(580.))
-                    .max_w(relative(0.94))
-                    .max_h(relative(0.86))
-                    .rounded(crate::tema::esquina(14.))
-                    .border_1()
-                    .border_color(t.hebra_fuerte())
-                    .bg(t.realce())
-                    .shadow_lg()
-                    // Las teclas las recibe la hoja, que se hace pasar por un cuadro de escribir: son las mismas.
-                    .track_focus(&self.foco)
-                    .key_context("Input")
-                    .capture_action(cx.listener(|este, _: &MoveUp, _, cx| este.mueve(true, cx)))
-                    .capture_action(cx.listener(|este, _: &MoveDown, _, cx| este.mueve(false, cx)))
-                    .on_action(cx.listener(|este, _: &Enter, _, cx| este.elige(cx)))
-                    .capture_action(cx.listener(|_, _: &Escape, _, cx| {
-                        cx.stop_propagation();
-                        cx.emit(AvisoPanel::Cierra);
-                    }))
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(cabecera)
-                    .child(
-                        div()
-                            .id("las-ia")
-                            .v_flex()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .gap(px(2.))
-                            .px(px(8.))
-                            .pb(px(10.))
-                            .children(filas),
-                    ),
-            )
+            .id("las-ia")
+            .v_flex()
+            .min_h_0()
+            .overflow_y_scroll()
+            .gap(px(2.))
+            .px(px(8.))
+            .pb(px(10.))
+            // Las teclas las recibe la lista, que se hace pasar por un cuadro de escribir: son las mismas.
+            .track_focus(&self.foco)
+            .key_context("Input")
+            .capture_action(cx.listener(|este, _: &MoveUp, _, cx| este.mueve(true, cx)))
+            .capture_action(cx.listener(|este, _: &MoveDown, _, cx| este.mueve(false, cx)))
+            .on_action(cx.listener(|este, _: &Enter, _, cx| este.elige(cx)))
+            .children(filas)
     }
 }

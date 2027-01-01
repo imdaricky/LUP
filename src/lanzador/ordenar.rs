@@ -5,28 +5,29 @@ use std::sync::Arc;
 
 use gpui_kit::*;
 
-use super::Lanzador;
+use super::{AvisoLanzador, Lanzador};
 use crate::ayuda::{AvisoPreparador, Borrador, Preparador};
-use crate::conversacion::recupera;
+use crate::escribir::el_suyo;
 use crate::guardado::Gusto;
 use crate::ias::Ia;
 
 impl Lanzador {
-    pub(super) fn boton_de_ordenar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        Some(Preparador::boton(cx)?.on_click(cx.listener(|este, _, _, cx| este.que_lo_ordene(cx))))
+    pub(super) fn botones_de_ordenar(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let escrito = self.entrada.read(cx).value();
+        let pide = cx.listener(|este, _: &ClickEvent, _, cx| este.que_lo_ordene(cx));
+        Preparador::botones(&self.preparador, &escrito, pide, cx)
     }
 
-    pub(super) fn tarjeta_de_ordenar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let letras = self.entrada.read(cx).value().chars().count();
-        Preparador::tarjeta(&self.preparador, letras, cx)
+    pub(super) fn no_se_ha_ordenado(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        Preparador::no_ha_podido(&self.preparador, cx)
     }
 
     /// La única con la que se va a empezar. Con varias, cada una sigue con el suyo.
     fn con_una_sola(&self, cx: &App) -> Option<Ia> {
-        <[Ia; 1]>::try_from(self.quienes(cx)).ok().map(|[ia]| ia)
+        <[Gusto; 1]>::try_from(self.los_que_van(cx)).ok().map(|[gusto]| gusto.ia)
     }
 
-    fn que_lo_ordene(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn que_lo_ordene(&mut self, cx: &mut Context<Self>) {
         let una = self.con_una_sola(cx);
         let sabe = una.map_or_else(Arc::default, |ia| self.sabe(ia, cx));
         let borrador = Borrador {
@@ -46,18 +47,19 @@ impl Lanzador {
         cx: &mut Context<Self>,
     ) {
         match aviso {
-            AvisoPreparador::Pide => self.que_lo_ordene(cx),
-            AvisoPreparador::Usa { texto, modelo } => {
-                let suyo = self.entrada.read(cx).value().to_string();
-                let gusto = modelo.as_ref().zip(self.con_una_sola(cx)).map(|((modelo, piensa), ia)| {
-                    let antes = Gusto::de(ia, &self.gustos);
-                    let nuevo = self.uso(ia).con_los_dos(modelo, piensa.as_deref(), &self.sabe(ia, cx));
-                    self.pon_gusto(&nuevo, cx);
-                    self.antes_del_lobo.get_or_insert_with(|| antes.clone());
-                    antes
-                });
+            AvisoPreparador::Usa { leido, texto } => {
+                if self.entrada.read(cx).value() != *leido {
+                    return self.preparador.update(cx, |preparador, cx| preparador.ha_cambiado(cx));
+                }
                 self.pon_en_el_cuadro(texto, window, cx);
-                self.preparador.update(cx, |preparador, cx| preparador.ha_puesto(suyo, gusto, cx));
+            }
+            AvisoPreparador::Con((modelo, piensa)) => {
+                let Some(ia) = self.con_una_sola(cx) else { return };
+                let antes = Gusto::de(ia, &self.gustos);
+                let nuevo = self.uso(ia).con_los_dos(modelo, piensa.as_deref(), &self.sabe(ia, cx));
+                self.pon_gusto(&nuevo, cx);
+                self.antes_del_lobo.get_or_insert_with(|| antes.clone());
+                self.preparador.update(cx, |preparador, cx| preparador.ha_pasado_de(antes, cx));
             }
             AvisoPreparador::Vuelve { texto, gusto } => {
                 if let Some(gusto) = gusto {
@@ -76,7 +78,35 @@ impl Lanzador {
     }
 
     fn pon_en_el_cuadro(&mut self, texto: &str, window: &mut Window, cx: &mut Context<Self>) {
-        recupera(texto, &self.entrada, window, cx);
-        self.entrada.update(cx, |entrada, cx| entrada.focus(window, cx));
+        self.pluma.update(cx, |pluma, cx| pluma.cambia_todo(texto, window, cx));
+        self.sugerencias.update(cx, |lista, cx| lista.da_por_visto(cx));
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Lo demás que ayuda a escribir
+
+    /// Lo que ya se ha pedido en este proyecto. Aquí aún no hay chat del que traerlo.
+    pub(super) fn con_las_flechas(&mut self, arriba: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let suya = self.pluma.update(cx, |pluma, cx| pluma.flecha(arriba, Vec::new, window, cx));
+        if suya {
+            self.sugerencias.update(cx, |lista, cx| lista.da_por_visto(cx));
+        }
+        suya
+    }
+
+    pub(super) fn pone_lo_gris(&mut self, entero: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let puesto = self.pluma.update(cx, |pluma, cx| if entero { pluma.tabulador(window, cx) } else { pluma.palabra(window, cx) });
+        if puesto {
+            self.sugerencias.update(cx, |lista, cx| lista.da_por_visto(cx));
+        }
+        puesto
+    }
+
+    /// Al pulsar un archivo nombrado en el cuadro.
+    pub(super) fn abre_el_nombrado(&mut self, pieza: &component::input::InlineToken, cx: &mut Context<Self>) {
+        let suyo = self.proyecto.as_deref().and_then(|proyecto| el_suyo(proyecto, pieza));
+        if let Some((ruta, punto)) = suyo {
+            cx.emit(AvisoLanzador::Archivo(ruta, punto));
+        }
     }
 }

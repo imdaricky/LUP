@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use super::escribe::{self, Pega};
 use super::{Donde, Sitios, json};
 use crate::ias::Ia;
+use crate::idioma::{di, t};
 use crate::piezas::nombre_de;
 
 /// Un archivo de instrucciones, en corto.
@@ -128,17 +129,17 @@ pub fn quien_mas(suyas: &Suyas, todas: &[Suyas]) -> Vec<Ia> {
 pub fn que_saber(ia: Ia, donde: Donde) -> Option<&'static str> {
     Some(match (ia, donde) {
         (Ia::Claude, Donde::Proyecto) => {
-            "Suma las tuyas de siempre y estas. Cuanto más cortas, más caso hace: mejor por debajo de 200 líneas."
+            t!("Suma las tuyas de siempre y estas. Cuanto más cortas, más caso hace: mejor por debajo de 200 líneas.")
         }
-        (Ia::Claude, Donde::ParaTodo) => "Las lee en todas tus carpetas, y después las de cada proyecto.",
+        (Ia::Claude, Donde::ParaTodo) => t!("Las lee en todas tus carpetas, y después las de cada proyecto."),
         (Ia::Codex, _) => {
-            "Lee hasta 32 KB entre todas; lo que pase de ahí no lo ve. Lo más cercano al archivo que toca va lo último."
+            t!("Lee hasta 32 KB entre todas; lo que pase de ahí no lo ve. Lo más cercano al archivo que toca va lo último.")
         }
-        (Ia::OpenCode, Donde::ParaTodo) => "Si no tiene las suyas, lee las de Claude.",
-        (Ia::OpenCode, Donde::Proyecto) => "Si no hay AGENTS.md, lee CLAUDE.md.",
-        (Ia::Copilot, Donde::Proyecto) => "Junta todas las que encuentra, sin un orden fijo.",
-        (Ia::Grok, Donde::Proyecto) => "Lee también las de Claude, si están.",
-        (Ia::Antigravity, Donde::ParaTodo) => "Comparte carpeta con Gemini: lee también su GEMINI.md.",
+        (Ia::OpenCode, Donde::ParaTodo) => t!("Si no tiene las suyas, lee las de Claude."),
+        (Ia::OpenCode, Donde::Proyecto) => t!("Si no hay AGENTS.md, lee CLAUDE.md."),
+        (Ia::Copilot, Donde::Proyecto) => t!("Junta todas las que encuentra, sin un orden fijo."),
+        (Ia::Grok, Donde::Proyecto) => t!("Lee también las de Claude, si están."),
+        (Ia::Antigravity, Donde::ParaTodo) => t!("Comparte carpeta con Gemini: lee también su GEMINI.md."),
         _ => return None,
     })
 }
@@ -169,7 +170,7 @@ fn del_proyecto(nombre: &str) -> String {
 /// Con qué empieza el archivo que se le crea a esa IA.
 pub fn plantilla(ia: Ia, donde: Donde, sitios: &Sitios) -> String {
     match donde {
-        Donde::ParaTodo => DE_LA_PERSONA.into(),
+        Donde::ParaTodo => di(DE_LA_PERSONA).into(),
         // En cuanto Claude tiene las suyas deja de leer las de todas: hay que traérselas.
         Donde::Proyecto if ia == Ia::Claude && sitios.proyecto.join("AGENTS.md").is_file() => {
             "@AGENTS.md\n\n# Solo para Claude\n\n- \n".into()
@@ -233,7 +234,7 @@ fn en_el_proyecto(ias: &[Ia], sitios: &Sitios) -> Result<Vec<Paso>, Pega> {
                 ruta: comun,
                 antes: hay_comun,
                 despues: texto.clone(),
-                dice: format!("Se crea con lo que hoy dice {nombre}, tal cual."),
+                dice: t!("Se crea con lo que hoy dice {nombre}, tal cual."),
             });
             de_quien = Some(ruta.clone());
             texto
@@ -245,17 +246,17 @@ fn en_el_proyecto(ias: &[Ia], sitios: &Sitios) -> Result<Vec<Paso>, Pega> {
             // Lo que decía ya está en el común.
             Some(suyo) if de_quien.as_deref() == Some(ruta) || suyo.trim() == texto.trim() => (
                 format!("{linea}\n"),
-                format!("Se queda en una línea, que trae AGENTS.md. Lo tuyo solo para {quien}, debajo."),
+                t!("Se queda en una línea, que trae AGENTS.md. Lo tuyo solo para {quien}, debajo."),
             ),
             Some(suyo) if !suyo.trim().is_empty() => {
                 let salto = escribe::salto(suyo);
                 let marca = if suyo.starts_with('\u{feff}') { "\u{feff}" } else { "" };
                 (
                     format!("{marca}{linea}{salto}{salto}{}", suyo.trim_start_matches('\u{feff}')),
-                    format!("Gana una línea arriba, que trae AGENTS.md. Lo que ya decía {nombre} sigue debajo."),
+                    t!("Gana una línea arriba, que trae AGENTS.md. Lo que ya decía {nombre} sigue debajo."),
                 )
             }
-            _ => (format!("{linea}\n"), format!("Se crea con una línea, para que {quien} lea AGENTS.md.")),
+            _ => (format!("{linea}\n"), t!("Se crea con una línea, para que {quien} lea AGENTS.md.")),
         };
         pasos.push(Paso { ruta: ruta.into(), antes, despues, dice });
     };
@@ -297,15 +298,15 @@ fn para_todo(ias: &[Ia], sitios: &Sitios) -> Result<Vec<Paso>, Pega> {
         let (despues, dice) = match una.ia {
             Ia::Claude if se_trae => (
                 format!("@{desde_casa}\n"),
-                format!("Una línea que trae las de {}: siempre serán las mismas.", de.nombre()),
+                t!("Una línea que trae las de {}: siempre serán las mismas.", de.nombre()),
             ),
             Ia::Antigravity if se_trae => (
                 format!("@[Mis instrucciones]({desde_casa})\n"),
-                format!("Una línea que trae las de {}: siempre serán las mismas.", de.nombre()),
+                t!("Una línea que trae las de {}: siempre serán las mismas.", de.nombre()),
             ),
             _ => (
                 texto.clone(),
-                format!(
+                t!(
                     "Una copia de las de {}. Si luego cambias unas, las otras no se enteran: {quien} no sabe traerlas de otro sitio.",
                     de.nombre()
                 ),
@@ -320,7 +321,7 @@ fn para_todo(ias: &[Ia], sitios: &Sitios) -> Result<Vec<Paso>, Pega> {
 pub fn escribe_los_pasos(pasos: &[Paso]) -> Result<(), Pega> {
     for paso in pasos {
         if escribe::lee(&paso.ruta)? != paso.antes {
-            return Err(Pega::HaCambiado(format!(
+            return Err(Pega::HaCambiado(t!(
                 "{} ha cambiado mientras tanto. No he escrito nada.",
                 nombre_de(&paso.ruta)
             )));

@@ -437,7 +437,7 @@ mod pruebas {
     #[test]
     fn en_una_charla_de_lup_la_respuesta_es_de_cuando_la_pregunta() {
         let persona = |texto: &str, cuando| Pieza::Persona { texto: texto.into(), imagenes: 0, cuando, numero: None };
-        let respuesta = |texto: &str| Pieza::Respuesta { texto: texto.into(), acabada: true };
+        let respuesta = |texto: &str| Pieza::Respuesta { texto: texto.into(), acabada: true, cuando: None };
         let mut libro = Libro::nuevo(10, SystemTime::now());
         let aviso = Pieza::Aviso("no".into());
         let piezas = vec![persona("vieja", None), persona("hola", Some(50)), aviso, respuesta("Voy")];

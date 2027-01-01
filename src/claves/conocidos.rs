@@ -65,7 +65,7 @@ const fn dice(dice: &'static str, donde: &'static str, cuando: &'static str) -> 
 }
 
 /// La lista corta, en el orden en que sale. Claude Code y Codex, solo con los que explican ellos mismos cómo se hace.
-pub static CONOCIDOS: [Conocido; 16] = [
+pub static CONOCIDOS: [Conocido; 17] = [
     Conocido {
         id: "openrouter",
         nombre: "OpenRouter",
@@ -315,6 +315,19 @@ pub static CONOCIDOS: [Conocido; 16] = [
         codex: suya("http://127.0.0.1:11434/v1", "", ""),
         datos: None,
     },
+    // Comprobado en lmstudio.ai/docs/developer el 1 de enero de 2027: habla como Claude y como OpenAI, sin clave.
+    Conocido {
+        id: "lmstudio",
+        nombre: "LM Studio, en tu ordenador",
+        para: "Modelos que corren aquí mismo y gratis. Enciende su servidor.",
+        variable: "",
+        direccion: "http://127.0.0.1:1234/v1",
+        saca: "https://lmstudio.ai/download",
+        comprueba: Comprueba::NoHaceFalta,
+        claude: suya("http://127.0.0.1:1234", "", ""),
+        codex: suya("http://127.0.0.1:1234/v1", "", ""),
+        datos: None,
+    },
 ];
 
 pub fn conocido(id: &str) -> Option<&'static Conocido> {
@@ -333,7 +346,8 @@ mod pruebas {
             for direccion in suyas.chain([uno.direccion, uno.saca]) {
                 assert!(Direccion::de(direccion).is_ok(), "{}: {direccion}", uno.id);
             }
-            assert!(CONOCIDOS[n + 1..].iter().all(|otro| otro.id != uno.id && (otro.variable != uno.variable)), "{}", uno.id);
+            let otra_clave = |otro: &Conocido| uno.variable.is_empty() || otro.variable != uno.variable;
+            assert!(CONOCIDOS[n + 1..].iter().all(|otro| otro.id != uno.id && otra_clave(otro)), "{}", uno.id);
         }
     }
 
@@ -348,9 +362,9 @@ mod pruebas {
     }
 
     #[test]
-    fn solo_uno_no_lleva_clave() {
+    fn solo_los_de_tu_ordenador_no_llevan_clave() {
         let sin: Vec<_> = CONOCIDOS.iter().filter(|uno| uno.comprueba == Comprueba::NoHaceFalta).map(|uno| uno.id).collect();
-        assert_eq!(sin, ["ollama"]);
-        assert!(CONOCIDOS.iter().all(|uno| uno.variable.is_empty() == (uno.id == "ollama")));
+        assert_eq!(sin, ["ollama", "lmstudio"]);
+        assert!(CONOCIDOS.iter().all(|uno| uno.variable.is_empty() == sin.contains(&uno.id)));
     }
 }

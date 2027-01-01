@@ -18,6 +18,7 @@ use crate::dicho::Hallazgo;
 use crate::flotante::llano;
 use crate::guardado::Tema;
 use crate::hilo::{Estado, glifo_quieto};
+use crate::idioma::{Idioma, t};
 use crate::tema::ConTintes as _;
 pub use lo_dicho::LoDicho;
 
@@ -34,18 +35,29 @@ pub enum Mando {
     TusIas,
     Claves,
     Ayuda,
+    Largos,
+    Memoria,
     TuSistema,
     Movil,
     Lateral,
     Tema(Tema),
+    Idioma(Idioma),
     LetraMas,
     LetraMenos,
+    /// La hoja con las dos.
+    Letra,
     CierraHueco,
     Agranda,
+    /// Solo el chat de delante.
+    Foco,
     /// Ir a ese escritorio, contando desde cero.
     Escritorio(usize),
     /// Llevarse allí lo que se tiene delante.
     Manda(usize),
+    /// De la clase de Mr. Lup: una de sus hojas, el sitio en el que se está y el rato sin IA.
+    Clase(crate::clase::panel::Hoja),
+    Sitio,
+    SinRed,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -155,7 +167,7 @@ impl Paleta {
         if self.solo_archivos || !pide.trim().is_empty() {
             let cosas = archivos_con(&self.archivos, pide, if self.solo_archivos { 40 } else { ARCHIVOS });
             if !cosas.is_empty() {
-                self.vistos.push(Grupo { nombre: "Archivos", cosas });
+                self.vistos.push(Grupo { nombre: t!("Archivos"), cosas });
             }
         }
     }
@@ -199,8 +211,8 @@ fn archivos_con(archivos: &[String], pide: &str, cuantos: usize) -> Vec<Cosa> {
                 dibujo: Dibujo::Icono(IconName::FileText),
                 nombre: nombre.to_string(),
                 detalle: match punto {
-                    Some(punto) if carpeta.is_empty() => format!("línea {}", punto.linea),
-                    Some(punto) => format!("{carpeta}, línea {}", punto.linea),
+                    Some(punto) if carpeta.is_empty() => t!("línea {}", punto.linea),
+                    Some(punto) => t!("{carpeta}, línea {}", punto.linea),
                     None => carpeta.to_string(),
                 },
                 palabras: "",
@@ -220,7 +232,7 @@ fn renglon(cosa: &Cosa) -> CommandItem {
             .w_full()
             .gap_3()
             .child(div().h_flex().justify_center().w(px(22.)).flex_none().map(|hueco| match &cosa.dibujo {
-                Dibujo::Icono(icono) => hueco.child(Icon::new(icono.clone()).small().text_color(t.lana_tenue())),
+                Dibujo::Icono(icono) => hueco.child(Icon::new(*icono).small().text_color(t.lana_tenue())),
                 Dibujo::Hebra(estado) => hueco.child(glifo_quieto(*estado, estado.color(&t))),
             }))
             .child(div().flex_none().max_w(relative(0.7)).truncate().child(cosa.nombre.clone()))
@@ -235,11 +247,11 @@ impl Render for Paleta {
         let este = cx.entity().downgrade();
         let (al_buscar, al_elegir, al_cerrar) = (este.clone(), este.clone(), este);
         let (que, nada) = if self.solo_archivos {
-            ("Nombre del archivo", "No hay nada que se llame así.")
+            (t!("Nombre del archivo"), t!("No hay nada que se llame así."))
         } else {
             (
-                "Busca un hilo, un archivo, algo que hacer o algo que se dijo",
-                "No hay nada que se llame así, ni sale en lo que se dijo.",
+                t!("Busca un hilo, un archivo, algo que hacer o algo que se dijo"),
+                t!("No hay nada que se llame así, ni sale en lo que se dijo."),
             )
         };
         // Mientras se mira en lo que se dijo, aún no se sabe.

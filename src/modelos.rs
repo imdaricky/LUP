@@ -2,6 +2,7 @@
 //! Con qué modelo va una IA y cuánto piensa, dicho como se habla.
 
 use crate::guardado::Gusto;
+use crate::idioma::{di, t};
 use crate::motor::{Capacidades, Modelo};
 
 /// No haber elegido ninguno: el que ella use.
@@ -156,7 +157,7 @@ impl Uso {
 
 fn y_piensa(modelo: String, nivel: Option<&Nivel>) -> String {
     let Some(nivel) = nivel else { return modelo };
-    format!("{modelo}, y piensa {}", nivel.frase)
+    t!("{modelo}, y piensa {}", di(nivel.frase))
 }
 
 /// El modelo que usa si no se le elige ninguno, si está en la lista.

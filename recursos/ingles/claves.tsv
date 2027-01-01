@@ -1,0 +1,163 @@
+«clave tapada»	“hidden key”
+{} (el último)	{} (the latest)
+{} (Lo dice {}, {}.)	{} (According to {}, {}.)
+{} deja de salir en Lup. No se borra nada más.	{} no longer shows up in Lup. Nothing else is deleted.
+{} lleva una clave en sus ajustes: se paga por uso, no con tu plan	{} has a key in its settings: pay-per-use, not your plan
+{} no ha contestado nada. Prueba con otro modelo.	{} answered nothing. Try another model.
+{} Se elige al empezar un hilo, donde pone el modelo.	{} You choose it when starting a chat, next to the model.
+{corto} por millón de fichas	{corto} per million tokens
+{este} y {otro} usan la misma clave, y OpenCode ya la tiene por {otro}. Quita ese si prefieres este.	{este} and {otro} use the same key, and OpenCode already has it through {otro}. Remove that one if you prefer this one.
+{que}, o elige con qué se paga donde pone el modelo.	{que}, or choose how to pay next to the model.
+{quien} contesta, pero no como se esperaba. Mira si la dirección es la compatible con OpenAI.	{quien} answers, but not as expected. Check that the address is the OpenAI-compatible one.
+{quien} dice que ya has pedido demasiado por ahora. Prueba en un rato.	{quien} says you've asked too much for now. Try again in a while.
+{quien} está fallando por su lado. Prueba en un rato.	{quien} is having trouble on its side. Try again in a while.
+{quien} ha contestado algo que no se entiende ({otro}).	{quien} answered something that can't be understood ({otro}).
+{quien} manda a otra dirección, y ahí no se lleva tu clave. Pon la definitiva.	{quien} redirects to another address, and your key isn't taken there. Use the final one.
+{quien} no acepta esa clave. Mira que esté entera y que siga activa en su página.	{quien} doesn't accept that key. Check that it's complete and still active on its page.
+{quien} no acepta tu clave. Pruébala en «Agentes»	{quien} does not accept your key. Test it in “Agents”
+{quien} no acepta tu clave. Pruébala en «Agentes».	{quien} does not accept your key. Test it in “Agents”.
+{quien} no acepta tu clave. Pruébala en «Claves y proveedores»	{quien} doesn't accept your key. Test it in “Keys and providers”
+{quien} no acepta tu clave. Pruébala en «Claves y proveedores».	{quien} doesn't accept your key. Test it in “Keys and providers”.
+{quien} no demuestra ser quien dice, así que no le he mandado nada.	{quien} doesn't prove it's who it says, so I sent it nothing.
+{quien} no lo ha querido hacer: {porque}	{quien} refused: {porque}
+{quien} tarda demasiado en contestar.	{quien} is taking too long to answer.
+{quien} ya no tiene {modelo}, o no con lo que se le pide. Elige otro.	{quien} no longer has {modelo}, or not with what's being asked. Pick another one.
+Añadir otro	Add another
+Aún no sé qué modelos tiene {nombre}. Pruébalo en «Agentes» y vuelve.	I don’t know which models {nombre} has yet. Test it in “Agents” and come back.
+Aún no sé qué modelos tiene {nombre}. Pruébalo en «Claves y proveedores» y vuelve.	I don't know yet which models {nombre} has. Test it in “Keys and providers” and come back.
+Bajarlo de	Download it from
+Borra lo que mandas en cuanto contesta. Quien sirve cada modelo puede guardarlo, salvo que se le pida que no.	It deletes what you send as soon as it answers. Whoever serves each model may keep it, unless asked not to.
+Busca entre todos los proveedores	Search all providers
+Cambiar la clave	Change the key
+Claude Code está hecho para los modelos de Claude: con otros funciona, pero Anthropic no responde de cómo.	Claude Code is made for Claude's models: it works with others, but Anthropic doesn't vouch for how.
+Clave, si la pide	Key, if it needs one
+Claves y proveedores	Keys and providers
+Con la clave de {} que tienes en las variables de Windows: se paga por uso	With the {} key in your Windows variables: pay-per-use
+Con la clave gratis entrena con lo que mandas y puede leerlo una persona. Con la de pago no, y en Europa tampoco.	With the free key it trains on what you send and a person may read it. Not with the paid one, and not in Europe either.
+Con la clave que tienes en las variables de Windows: se paga por uso	With the key in your Windows variables: pay-per-use
+Con los modelos abiertos no guarda lo que mandas, salvo que se lo permitas.	With open models it doesn't keep what you send, unless you allow it.
+Con tu clave de {} ({tapada}): se paga por uso	With your {} key ({tapada}): pay-per-use
+Contesta. {hay}	It answers. {hay}
+Contesta. {hay} No dice si la clave vale: se verá al usarla.	It answers. {hay} It doesn't say whether the key works: you'll see when using it.
+Cualquiera que hable como OpenAI, también en tu casa o en tu empresa	Anything that speaks like OpenAI, also at home or at work
+Dejarla	Keep it
+del 1 de julio de 2026	from July 1, 2026
+del 10 de febrero de 2026	from February 10, 2026
+del 11 de octubre de 2026	from October 11, 2026
+del 17 de diciembre de 2026	from December 17, 2026
+del 23 de marzo de 2026	from March 23, 2026
+del 5 de diciembre de 2026	from December 5, 2026
+Dirección	Address
+Dónde lo dice	Where it says so
+El que has puesto tú, con su dirección.	The one you added, by its address.
+En {quien} no te queda saldo.	You have no credit left at {quien}.
+En {quien} no te queda saldo. Se pone en su página	You have no credit left at {quien}. You can add more on its page
+En {quien}:{} no contesta nadie. ¿Está abierto?	Nobody answers at {quien}:{}. Is it running?
+En el plan gratis puede entrenar con lo que mandas, salvo que lo quites en sus ajustes.	On the free plan it may train on what you send, unless you turn it off in its settings.
+En esa dirección de {quien} no hay nada. Mira si le falta algo, como «/v1».	There's nothing at that {quien} address. Check whether something is missing, like “/v1”.
+En las cuentas nuevas no guarda lo que mandas, salvo que lo enciendas en sus ajustes.	On new accounts it doesn't keep what you send, unless you turn it on in its settings.
+En los modelos confidenciales nadie ve lo que mandas, ni ellos. Los de Anthropic, OpenAI y Google sí les llegan a esas empresas.	On the confidential models nobody sees what you send, not even them. With the ones from Anthropic, OpenAI and Google, those companies do get it.
+En sus ajustes, {} lleva una clave puesta	In its settings, {} has a key
+Esa clave lleva espacios o letras raras en medio. Cópiala otra vez.	That key has spaces or odd characters in the middle. Copy it again.
+Esa dirección va sin cifrar (http) y tu clave viajaría a la vista. Usa la que empieza por https://.	That address isn't encrypted (http) and your key would travel in plain sight. Use the one starting with https://.
+Eso no es una dirección. Es la que da su página, como https://api.ejemplo.com/v1.	That's not an address. It's the one on their page, like https://api.example.com/v1.
+Está en el catálogo de models.dev.	It's in the models.dev catalog.
+Este chat iba con tu clave de {nombre}, y ya no está puesta. Ponla otra vez o elige con qué se paga.	This chat used your {nombre} key, and it's no longer there. Add it again or choose how to pay.
+Este lo cobra OpenCode, de lo que hayas puesto en tu cuenta con ellos: se paga por uso	OpenCode charges for this one, from whatever you have put in your account with them: you pay per use
+Falta la clave	Key missing
+Falta la clave de {}. Se pone en «Agentes».	The {} key is missing. You add it in “Agents”.
+Falta la clave de {}. Se pone en «Claves y proveedores».	The {} key is missing. Add it in “Keys and providers”.
+Falta la clave. Se saca en su página y se pega aquí.	The key is missing. Get it on their page and paste it here.
+Gratis	Free
+Guardada. No se ha probado: si no vale, se verá al usarla.	Saved. It wasn't tested: if it doesn't work, you'll see when using it.
+Guardar sin probar	Save without testing
+Hay {} modelos.	There are {} models.
+Hay un modelo.	There's one model.
+La clave que había en las variables de Windows ya no está. Elige con qué se paga.	The key in the Windows variables is gone. Choose how to pay.
+La clave que tienes en las variables de Windows no vale. Cámbiala allí	The key in your Windows variables doesn't work. Change it there
+La clave que tienes en las variables de Windows se ha quedado sin saldo	The key in your Windows variables has run out of credit
+La clave que tienes en Windows	The key you have in Windows
+La clave solo se le manda a {}.	The key is only sent to {}.
+La clave vale, pero la cuenta no tiene saldo.	The key works, but the account has no credit.
+La clave vale. {hay}	The key works. {hay}
+leído el 27 de diciembre de 2026	read on December 27, 2026
+LM Studio, en tu ordenador	LM Studio, on your computer
+Lo dice {}, {}	According to {}, {}
+Lo guarda como mucho 30 días.	It keeps it 30 days at most.
+Lo que diga {}	Whatever {} says
+lo que hace el lobo	what the wolf does
+Lo que manda {quien} no se acaba nunca. Lo he dejado.	What {quien} sends never ends. I gave up.
+Los modelos de Claude, pagando por uso en vez de con el plan.	Claude's models, pay-per-use instead of with the plan.
+Los modelos Gemini. Tiene una clave gratis, con límites.	The Gemini models. It has a free key, with limits.
+Los modelos GLM, buenos con el código y baratos.	The GLM models, good with code and cheap.
+Los modelos GPT, pagando por uso en vez de con ChatGPT.	The GPT models, pay-per-use instead of with ChatGPT.
+Los modelos Grok.	The Grok models.
+Los modelos Kimi, para trabajos largos.	The Kimi models, for long jobs.
+Los modelos Qwen, de los más baratos que hay.	The Qwen models, among the cheapest there are.
+Los que tienes	The ones you have
+Lup no sabe hablar con {nombre}.	Lup doesn't know how to talk to {nombre}.
+menos de 0,001	less than 0.001
+Mi servidor	My server
+Modelos	Models
+Modelos abiertos que contestan rapidísimo.	Open models that answer extremely fast.
+Modelos abiertos, rápidos y a buen precio.	Open models, fast and well priced.
+Modelos chinos muy baratos y buenos con el código.	Chinese models, very cheap and good with code.
+Modelos europeos, hechos en Francia.	European models, made in France.
+Modelos que corren aquí mismo y gratis. Enciende su servidor.	Models that run right here, for free. Turn its server on.
+Modelos que corren aquí mismo y gratis. Los que acaban en «cloud», no.	Models that run right here, for free. Not the ones ending in “cloud”.
+models.dev ha contestado algo que no se entiende. Prueba en un rato.	models.dev answered something that can't be understood. Try again in a while.
+Muchos modelos abiertos, en sus propios servidores.	Many open models, on its own servers.
+Muchos modelos con una clave, y se puede pedir que nadie guarde nada.	Many models with one key, and you can ask that nobody keeps anything.
+No consigo llegar a {quien}. Mira si hay internet y si la dirección es esa.	I can't reach {quien}. Check your internet and whether the address is right.
+no dice por qué	it doesn't say why
+No dice qué modelos tiene.	It doesn't say which models it has.
+No encuentro tu clave de {nombre} en Windows. Ponla otra vez en «Agentes».	I can’t find your {nombre} key in Windows. Add it again in “Agents”.
+No encuentro tu clave de {nombre} en Windows. Ponla otra vez en «Claves y proveedores».	I can't find your {nombre} key in Windows. Add it again in “Keys and providers”.
+No entrena con lo que mandas sin tu permiso, y lo guarda 30 días.	It doesn't train on what you send without your permission, and keeps it 30 days.
+No entrena con lo que mandas, pero sí lo guarda.	It doesn't train on what you send, but it does store it.
+No entrena con lo que mandas, salvo para evitar abusos, y lo guarda lo justo para dar el servicio.	It doesn't train on what you send, except to prevent abuse, and keeps only what it needs to provide the service.
+No entrena con lo que mandas, y lo guarda hasta 30 días por si hay abusos.	It doesn't train on what you send, and keeps it up to 30 days in case of abuse.
+No guarda lo que mandas si no se lo permites. Cada modelo lo sirve otra empresa, con sus normas.	It doesn't keep what you send unless you allow it. Each model is served by another company, with its own rules.
+No guarda lo que mandas. Si mira un fallo o un abuso, hasta 30 días.	It doesn't keep what you send. If it's looking into a failure or abuse, up to 30 days.
+No hay ninguno que se llame así. Si sabes su dirección, ponlo a mano.	None has that name. If you know its address, add it by hand.
+Nombre	Name
+Ollama, en tu ordenador	Ollama, on your computer
+OpenCode sabe usarlo, pero Lup no sabe probarlo: si la clave vale, se verá al empezar un hilo.	OpenCode can use it, but Lup can't test it: you'll see whether the key works when you start a chat.
+OpenRouter, OpenAI, Google, DeepSeek…	OpenRouter, OpenAI, Google, DeepSeek…
+Otro, con su dirección	Another one, by its address
+Pago por uso	Pay per use
+Para usar cualquier modelo pagando por uso, a quien tú quieras. Las claves las guarda Windows, no Lup.	To use any model, pay-per-use, from whoever you want. Windows keeps the keys, not Lup.
+Pega aquí tu clave	Paste your key here
+Pide más que una clave: ponlo a mano, con la dirección que te den	It needs more than a key: add it by hand, with the address they give you
+Ponerle clave	Add a key
+Por uso: {}	Per use: {}
+Preguntándole qué modelos tiene…	Asking which models it has…
+Probando…	Testing…
+Probar	Test
+Probar y guardar	Test and save
+Puede costar	May cost money
+Quitarla de aquí	Remove it from here
+Sacar una clave en	Get a key at
+Se borra de este ordenador la clave de {}. En su página sigue valiendo hasta que la quites allí.	The {} key is deleted from this computer. On their page it stays valid until you remove it there.
+Servidor privado: en sus modelos confidenciales no puede leerte nadie.	Private server: on its confidential models nobody can read you.
+Si el suyo es de los que van con tu clave, se paga por uso	If its model is one that uses your key, it's pay-per-use
+Si no los dice él: qwen3-coder, glm-5	If it doesn't list them: qwen3-coder, glm-5
+Sin clave	No key
+Solo salen los más usados. {porque}	Only the most used ones are shown. {porque}
+Su clave ya no está en Windows. Ponla otra vez.	Its key is no longer in Windows. Add it again.
+su página	its page
+Su política dice que entrena con lo que se le escribe y que lo guarda en China.	Its policy says it trains on what you write and stores it in China.
+Trayendo la lista de models.dev…	Getting the list from models.dev…
+Tu clave de {}	Your key for {}
+Tu cuenta	Your account
+Tu cuenta de {}	Your {} account
+Tu cuenta de ChatGPT	Your ChatGPT account
+Tu suscripción	Your subscription
+Un modelo	A model
+Una sola clave para casi todos los modelos que hay.	A single key for almost every model there is.
+Vale cualquiera que hable como OpenAI. Lo usan OpenCode y lo que hace el lobo.	Anything that speaks like OpenAI works. OpenCode and the wolf's features use it.
+Vale para {} y {ultimo}.	Works for {} and {ultimo}.
+Vale para {ultimo}.	Works for {ultimo}.
+Windows no ha querido guardar la clave: {porque}	Windows wouldn't save the key: {porque}
+Windows no ha querido quitar la clave: {}	Windows wouldn't remove the key: {}
+Ya tienes uno que se llama «{}». Ponle otro nombre.	You already have one called “{}”. Give it another name.

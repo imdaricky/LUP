@@ -27,8 +27,8 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, ResumeThread, TerminateProcess,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, IDRETRY, IsIconic, MB_ICONINFORMATION, MB_RETRYCANCEL, MB_SETFOREGROUND, MessageBoxW, SPI_GETCLIENTAREAANIMATION, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW,
-    SetForegroundWindow, SetWindowPos, ShowWindow, SystemParametersInfoW,
+    FindWindowW, IDRETRY, IsIconic, IsWindowVisible, MB_ICONINFORMATION, MB_RETRYCANCEL, MB_SETFOREGROUND, MessageBoxW, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW,
+    SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync, SystemParametersInfoW,
 };
 
 /// Si en Windows están quitados los «Efectos de animación».
@@ -67,6 +67,10 @@ pub fn trae_el_abierto(titulo: &str) -> bool {
         if ventana.is_null() {
             return false;
         }
+        // Puede estar cerrada a la vista, con las IA trabajando.
+        if IsWindowVisible(ventana) == 0 {
+            ShowWindow(ventana, SW_SHOW);
+        }
         if IsIconic(ventana) != 0 {
             ShowWindow(ventana, SW_RESTORE);
         }
@@ -95,6 +99,17 @@ pub fn asa(ventana: &gpui_kit::Window) -> isize {
         Ok(RawWindowHandle::Win32(asa)) => asa.hwnd.get(),
         _ => 0,
     }
+}
+
+/// Cierra la ventana solo a la vista: el programa sigue. Sin esperar a que lo haga, que puede ser la que está atendiendo.
+pub fn esconde(asa: isize) {
+    // SAFETY: si la ventana ya no está, Windows no hace nada.
+    unsafe { ShowWindowAsync(asa as _, SW_HIDE) };
+}
+
+pub fn ensena(asa: isize) {
+    // SAFETY: si la ventana ya no está, Windows no hace nada.
+    unsafe { ShowWindowAsync(asa as _, SW_SHOW) };
 }
 
 /// Para las pruebas: enseña la ventana en ese sitio (izquierda, arriba, ancho y alto), aunque quede
@@ -260,6 +275,11 @@ fn procesos() -> Vec<(u32, Hijo)> {
         CloseHandle(foto);
     }
     todos
+}
+
+/// Lo mismo en números: cada proceso detrás del que lo abrió.
+pub fn de_quien_es_cada_uno() -> Vec<(u32, u32)> {
+    procesos().into_iter().map(|(de, hijo)| (de, hijo.pid)).collect()
 }
 
 /// Windows reutiliza los números y no corrige el del padre cuando este acaba: quien nació antes que

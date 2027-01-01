@@ -11,6 +11,7 @@ use super::{Conversacion, ha_fallado};
 use crate::charla::Paso;
 use crate::conversacion::AvisoHilo;
 use crate::conversacion::piezas::fijo;
+use crate::idioma::t;
 use crate::motor::herramienta::nombre_de_archivo;
 use crate::motor::texto;
 use crate::piezas::{Pulsable as _, ruta_corta};
@@ -23,11 +24,11 @@ const TOPE: usize = 200;
 /// «En 3 archivos», «No ha salido», «En un archivo, 12 veces».
 fn en_cuantos(hallados: &[Hallado]) -> String {
     let veces: Option<usize> = hallados.iter().map(|uno| uno.veces).sum();
-    let veces = veces.filter(|veces| *veces > hallados.len()).map(|veces| format!(", {veces} veces")).unwrap_or_default();
+    let veces = veces.filter(|veces| *veces > hallados.len()).map(|veces| t!(", {veces} veces")).unwrap_or_default();
     match hallados.len() {
-        0 => "No ha salido nada".into(),
-        1 => format!("En un archivo{veces}"),
-        varios => format!("En {varios} archivos{veces}"),
+        0 => t!("No ha salido nada").into(),
+        1 => t!("En un archivo{veces}"),
+        varios => t!("En {varios} archivos{veces}"),
     }
 }
 
@@ -46,7 +47,7 @@ impl Conversacion {
             salen.iter().take(4).map(|uno| nombre_de_archivo(&uno.ruta)).collect::<Vec<_>>().join(", ")
         });
         let cabeza = self
-            .cabeza(ix, paso, IconName::Search, se_abre, ("Busca", que, nombres.filter(|nombres| !nombres.is_empty())), cx)
+            .cabeza(ix, paso, IconName::Search, se_abre, (t!("Busca"), que, nombres.filter(|nombres| !nombres.is_empty())), cx)
             .children(salen.as_ref().map(|salen| div().flex_none().text_color(t.lana_tenue()).child(en_cuantos(salen))))
             .when(se_abre, |fila| fila.child(self.flecha(abierta, cx)));
         let tal_cual = salen.is_none().then_some(salida).flatten().map(str::to_string);
@@ -64,9 +65,9 @@ impl Conversacion {
                         .when(!filas.is_empty(), |todo| todo.py_1())
                         .children(filas)
                         .when(faltan > 0, |todo| {
-                            todo.child(div().px_3().py_1().text_xs().text_color(t.lana_tenue()).child(format!("Y {faltan} más.")))
+                            todo.child(div().px_3().py_1().text_xs().text_color(t.lana_tenue()).child(t!("Y {faltan} más.")))
                         })
-                        .children(tal_cual.map(|dicho| fijo(self.marcado.llano(dicho, cx), t.lana_media()))),
+                        .children(tal_cual.map(|dicho| fijo(self.marcado.llano(dicho, cx), t.lana_media(), cx))),
                 )
             })
             .into_any_element()
@@ -81,7 +82,7 @@ impl Conversacion {
         let carpeta = corta.strip_suffix(&nombre).map(|carpeta| carpeta.trim_end_matches('/').to_string());
         div()
             .id(SharedString::from(format!("hallado-{ix}-{n}")))
-            .pulsable(format!("Abrir {corta}"))
+            .pulsable(t!("Abrir {corta}"))
             .h_flex()
             .gap_2()
             .h(px(28.))
@@ -93,7 +94,7 @@ impl Conversacion {
             .children(carpeta.map(|carpeta| div().min_w_0().truncate().text_color(t.lana_tenue()).child(carpeta)))
             .child(div().flex_1())
             .children(uno.veces.map(|veces| {
-                let dicho = if veces == 1 { "Una vez".to_string() } else { format!("{veces} veces") };
+                let dicho = if veces == 1 { t!("Una vez").to_string() } else { t!("{veces} veces") };
                 div().flex_none().text_xs().text_color(t.lana_tenue()).child(dicho)
             }))
             .on_click(cx.listener(move |este, _, _, cx| {

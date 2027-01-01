@@ -1,18 +1,18 @@
 #pragma code_page(65001)
-1 ICON "marca/lup.ico"
+1 ICON "{MARCA}/lup.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION {NUMEROS}
+PRODUCTVERSION {NUMEROS}
 {
     BLOCK "StringFileInfo"
     {
         BLOCK "0C0A04B0"
         {
             VALUE "FileDescription", "Lup"
-            VALUE "FileVersion", "0.1.0"
+            VALUE "FileVersion", "{VERSION}"
             VALUE "ProductName", "Lup"
-            VALUE "ProductVersion", "0.1.0"
+            VALUE "ProductVersion", "{VERSION}"
             VALUE "InternalName", "lup"
             VALUE "OriginalFilename", "lup.exe"
         }

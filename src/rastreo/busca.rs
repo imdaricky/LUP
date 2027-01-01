@@ -10,6 +10,7 @@ use smol::channel::Sender;
 
 use super::patron::{Patron, Sitio};
 use crate::archivo::{DEMASIADO, entiende};
+use crate::otro_lado::enlace_de_paso;
 
 /// Los sitios que se enseñan como mucho. Con más no hay quien lea la lista, y se comería la memoria.
 pub const TOPE: usize = 5_000;
@@ -78,6 +79,8 @@ pub fn busca(
                 }
                 let texto = match a_medias.get(&ruta.to_lowercase()) {
                     Some(texto) => Leido::Texto(texto.clone()),
+                    // Lo de detrás de un enlace es de otra carpeta: saldría y luego no se dejaría cambiar.
+                    None if enlace_de_paso(raiz, ruta).is_some() => Leido::NoEsta,
                     None => lee(&raiz.join(ruta), patron),
                 };
                 match texto {

@@ -1,0 +1,130 @@
+# Trozos cortos que se juntan con otros, y palabras sueltas.
+{} trabajando	{} working
+órdenes	commands
+una orden	a command
+{} {} acabado	{} {} finished
+ha	has
+han	have
+{}, {acabados} {} acabado	{}, {acabados} {} finished
+agentes	agents
+{lleva}. Quedan: {}	{lleva}. Left: {}
+ y {sobran} más	 and {sobran} more
+IA: {}	AI: {}
+{} veces	{} times
+{} fichas{en_dinero}	{} tokens{en_dinero}
+{}, de {}	{}, from {}
+{cuantos} archivos	{cuantos} files
+línea {}	line {}
+{varias} fallan	{varias} fail
+{cuantas} bien	{cuantas} pass
+hace {rato}	{rato} ago
+antes {antes}	formerly {antes}
+y {mas} más	and {mas} more
+{cuantos} guardados	{cuantos} commits
+{cuantos} modelos	{cuantos} models
+{} modelos	{} models
+{todos} agentes	{todos} agents
+{cuantos}, trabajando	{cuantos}, working
+{cuantos}, {trabajan} trabajando	{cuantos}, {trabajan} working
+{} de {}	{} of {}
+{} fichas	{} tokens
+, {veces} veces	, {veces} times
+Y {faltan} más.	And {faltan} more.
+{veces} veces	{veces} times
+{cuantas} líneas	{cuantas} lines
+leído	read
+imágenes	images
+páginas	pages
+archivos	files
+mirado	looked at
+buscado	searched
+ejecutado	ran
+comandos	commands
+editado	edited
+abierto	opened
+encargado	handed out
+tareas	tasks
+usado	used
+herramientas	tools
+{} fallaron	{} failed
+{varias} páginas	{varias} pages
+{}, elegida	{}, chosen
+{imagenes} imágenes	{imagenes} images
+{} archivos	{} files
+quiere {que} {cuantos}	wants to {que} {cuantos}
+cambiar	change
+crear	create
+borrar	delete
+- Falló	- Failed
+{} y {} más	{} and {} more
+Y {} más	And {} more
+mañana {a_las}	tomorrow {a_las}
+el {} {a_las}	on {} {a_las}
+está	is
+están	are
+{modelo}, y piensa {}	{modelo}, and thinks {}
+ y {} más	 and {} more
+dónde	where
+dirección	address
+descripción	description
+sí	yes
+usar {}	use {}
+{una}, {otra} y {} más	{una}, {otra} and {} more
+{carpeta}, línea {}	{carpeta}, line {}
+hace {hace}	{hace} ago
+{} días	{} days
+Y {demas} más.	And {demas} more.
+{veces} en {archivos} {}	{veces} in {archivos} {}
+archivo	file
+{n} cambios	{n} changes
+y {} más	and {} more
+{} en {su_copia}{donde}	{} in {su_copia}{donde}
+{} en {}	{} in {}
+git worktree ramas quitar quedarme	git worktree branches remove keep
+git diff commit guardar	git diff commit save
+{sobran} más	{sobran} more
+{donde} todavía.	{donde} yet.
+1 línea	1 line
+{} líneas	{} lines
+vacía	empty
+ para {}	 for {}
+gratis	free
+ahora	now
+ayer	yesterday
+sube	goes up
+suben	go up
+agente	agent
+poco	a little
+bastante	quite a bit
+mucho	a lot
+ justo	, just about
+preparado	staged
+visto	seen
+ y 	 and 
+{} y {ultima}	{} and {ultima}
+{} y {ultimo}	{} and {ultimo}
+{una} y {otra}	{una} and {otra}
+{} y {}	{} and {}
+{} $ y {} $	${} and ${}
+hoy {a_las}	today {a_las}
+jueves	Thursday
+viernes	Friday
+sábado	Saturday
+domingo	Sunday
+lunes	Monday
+martes	Tuesday
+miércoles	Wednesday
+enero	January
+febrero	February
+marzo	March
+abril	April
+mayo	May
+junio	June
+julio	July
+agosto	August
+septiembre	September
+octubre	October
+noviembre	November
+diciembre	December
+Idioma	Language
+Tu clave de 	Your key for 

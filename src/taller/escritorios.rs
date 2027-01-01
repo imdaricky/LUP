@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::{CierraHueco, HiloNuevo, MueveDerecha, MueveIzquierda, Puesto, Taller};
 use crate::hilo::Estado;
+use crate::idioma::t;
 use crate::mesa::{self, Donde, ESCRITORIOS};
 use crate::tema::ConTintes as _;
 
@@ -149,15 +150,15 @@ impl Taller {
                 _ if con_algo => t.lana_media(),
                 _ => t.lana_tenue().opacity(0.75),
             };
-            let nombre = format!("Escritorio {}", cual + 1);
+            let nombre = t!("Escritorio {}", cual + 1);
             let como = match (este, llama, trabaja, con_algo) {
-                (true, ..) => "Es el que ves",
-                (_, true, ..) => "Ahí te espera alguien",
-                (_, _, true, _) => "Ahí están trabajando",
-                (_, _, _, true) => "Tiene cosas abiertas",
-                _ => "Está vacío",
+                (true, ..) => t!("Es el que ves"),
+                (_, true, ..) => t!("Ahí te espera alguien"),
+                (_, _, true, _) => t!("Ahí están trabajando"),
+                (_, _, _, true) => t!("Tiene cosas abiertas"),
+                _ => t!("Está vacío"),
             };
-            let explica = format!("{nombre} (Alt {}). {como}.", cual + 1);
+            let explica = t!("{nombre} (Alt {}). {como}.", cual + 1);
             Button::new(("escritorio", cual))
                 .ghost()
                 .small()
@@ -185,8 +186,8 @@ impl Taller {
         let agrandado = self.esta_agrandado() && otros > 0 && !self.mesa.tapada();
         let cuantos = match otros {
             _ if estrecha => format!("+{otros}"),
-            1 => "Hay otro detrás".to_string(),
-            _ => format!("Hay {otros} detrás"),
+            1 => t!("Hay otro detrás").to_string(),
+            _ => t!("Hay {otros} detrás"),
         };
         div()
             .h_flex()
@@ -199,7 +200,7 @@ impl Taller {
                         .ghost()
                         .small()
                         .child(div().text_color(t.lana_tenue()).child(cuantos))
-                        .tooltip("Volver a verlos todos (Alt F)")
+                        .tooltip(t!("Volver a verlos todos (Alt F)"))
                         .on_click(cx.listener(|este, _, window, cx| este.al_agrandar(&Agranda, window, cx))),
                 )
             })

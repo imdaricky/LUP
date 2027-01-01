@@ -1,6 +1,7 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! Lo que se ve de Lup en Discord: «Programando con Claude», cuántos hilos hay en marcha, desde cuándo y un botón
-//! para instalarlo. Nunca dice en qué carpeta ni de qué va: eso lo leería cualquiera en el perfil.
+//! Lo que se ve de Lup en Discord: «Coding with Claude», cuántos hilos hay en marcha, desde cuándo y un botón para
+//! instalarlo. Nunca dice en qué carpeta ni de qué va: eso lo leería cualquiera en el perfil. Va siempre en inglés, se
+//! use Lup en el idioma que se use: lo leen los demás.
 //!
 //! Se habla con el Discord que esté abierto en este ordenador, por su tubería, sin cuenta ni contraseña. Si no está
 //! abierto, se vuelve a probar de rato en rato. Al cerrarse Lup, Discord lo quita solo.
@@ -12,13 +13,17 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
+use crate::edicion;
+use crate::idioma::t;
+
 /// El número de «Lup» en discord.com/developers. No es un secreto: va en todos los programas que salen en Discord.
 /// Vacío, no se le dice nada.
 const APLICACION: &str = "1586582548190990429";
 /// A dónde lleva el botón. Vacío, no hay botón.
 const INSTALAR: &str = "https://github.com/imdaricky/lup";
-/// Donde están los dos lobos que se mueven. Discord no deja subirle dibujos con movimiento, pero sí enseñar uno que
-/// esté en internet: son los de `repartir/discord`, y si allí cambian de nombre dejan de verse.
+/// Donde están los lobos que se mueven, dos por edición. Discord no deja subirle dibujos con movimiento, pero sí enseñar
+/// uno que esté en internet: son los de `repartir/discord`. Se queda con cada uno por su dirección, así que un dibujo
+/// nuevo necesita un nombre nuevo; los de antes se dejan, que los usan las versiones de antes.
 const DIBUJOS: &str = "https://raw.githubusercontent.com/imdaricky/lup/main/discord";
 
 /// Discord deja cambiarlo cinco veces cada veinte segundos.
@@ -156,7 +161,7 @@ fn lee(tuberia: &mut impl Read) -> io::Result<(u32, Value)> {
     tuberia.read_exact(&mut cabeza)?;
     let [que, largo] = [0, 4].map(|en| u32::from_le_bytes(std::array::from_fn(|ix| cabeza[en + ix])));
     if largo as usize > LO_MAS_LARGO {
-        return Err(io::Error::other("demasiado largo"));
+        return Err(io::Error::other(t!("demasiado largo")));
     }
     let mut cuerpo = vec![0; largo as usize];
     tuberia.read_exact(&mut cuerpo)?;
@@ -172,33 +177,39 @@ fn actividad(estoy: &Estoy, desde: u64, instalar: &str) -> Value {
         "details": con_quien(&estoy.con),
         "state": en_que(estoy.en_marcha),
         "timestamps": { "start": desde },
-        "assets": { "large_image": dibujo(estoy.en_marcha), "large_text": "Lup: todas tus IA en un programa" },
+        "assets": { "large_image": dibujo(estoy.en_marcha), "large_text": que_es() },
     });
     if !instalar.is_empty() {
         actividad["assets"]["large_url"] = instalar.into();
-        actividad["buttons"] = json!([{ "label": "Instalar Lup", "url": instalar }]);
+        actividad["buttons"] = json!([{ "label": format!("Get {}", edicion::nombre()), "url": instalar }]);
     }
     actividad
 }
 
-/// Con algo en marcha corre la luz por la hebra; si no, mira con el ojo entornado.
+/// Con algo en marcha hace viento; si no, la noche está en calma.
 fn dibujo(en_marcha: usize) -> String {
-    format!("{DIBUJOS}/{}.gif", if en_marcha == 0 { "piensa" } else { "trabaja" })
+    let quien = if edicion::es_mr() { "mrlup" } else { "lup" };
+    format!("{DIBUJOS}/{quien}-{}.gif", if en_marcha == 0 { "piensa" } else { "trabaja" })
+}
+
+fn que_es() -> &'static str {
+    if edicion::es_mr() { "Mr. Lup: learn cybersecurity with an AI" } else { "Lup: all your AIs in one app" }
 }
 
 fn con_quien(ias: &[&str]) -> String {
+    let hace = if edicion::es_mr() { "Learning" } else { "Coding" };
     match ias {
-        [] => "Programando".into(),
-        [una] => format!("Programando con {una}"),
-        [primeras @ .., ultima] => format!("Programando con {} y {ultima}", primeras.join(", ")),
+        [] => hace.into(),
+        [una] => format!("{hace} with {una}"),
+        [primeras @ .., ultima] => format!("{hace} with {} and {ultima}", primeras.join(", ")),
     }
 }
 
 fn en_que(en_marcha: usize) -> String {
     match en_marcha {
-        0 => "Pensando lo siguiente".into(),
-        1 => "Un hilo en marcha".into(),
-        varios => format!("{varios} hilos en marcha"),
+        0 => "Thinking about what's next".into(),
+        1 => "One chat running".into(),
+        varios => format!("{varios} chats running"),
     }
 }
 
@@ -284,7 +295,7 @@ mod pruebas {
         let con = actividad(&estoy, 5, "https://github.com/");
         let boton = &con["buttons"][0];
         assert!((1..=32).contains(&boton["label"].as_str().unwrap().chars().count()));
-        assert_eq!((&con["details"], &con["state"]), (&json!("Programando con Claude"), &json!("2 hilos en marcha")));
+        assert_eq!((&con["details"], &con["state"]), (&json!("Coding with Claude"), &json!("2 chats running")));
     }
 
     /// Sale unos segundos en el perfil de quien la pasa: `compilar.sh test de_verdad -- --ignored --nocapture`.
@@ -296,7 +307,7 @@ mod pruebas {
         discord.write_all(&recado(Some(&estoy), ahora())).unwrap();
         let dice = contesta(&mut discord).unwrap();
         println!("{:#}", dice["data"]);
-        assert_eq!(dice["data"]["details"], "Programando con Claude");
+        assert_eq!(dice["data"]["details"], "Coding with Claude");
         std::thread::sleep(std::time::Duration::from_secs(8));
         pon(&mut discord, None, 0).unwrap();
     }
@@ -305,17 +316,17 @@ mod pruebas {
     fn el_lobo_se_mueve_segun_haya_algo_en_marcha_y_al_tocarlo_lleva_a_instalar() {
         let dibujo = |en_marcha, instalar| actividad(&Estoy { con: vec![], en_marcha }, 5, instalar)["assets"].clone();
         let [quieto, uno, varios] = [0, 1, 3].map(|cuantos| dibujo(cuantos, "https://github.com/"));
-        assert!(quieto["large_image"].as_str().unwrap().ends_with("/piensa.gif"));
-        assert!(uno["large_image"].as_str().unwrap().ends_with("/trabaja.gif"));
+        assert!(quieto["large_image"].as_str().unwrap().ends_with("/lup-piensa.gif"));
+        assert!(uno["large_image"].as_str().unwrap().ends_with("/lup-trabaja.gif"));
         assert_eq!((&uno, &uno["large_url"]), (&varios, &json!("https://github.com/")));
         assert!(dibujo(1, "").get("large_url").is_none());
     }
 
     #[test]
     fn dice_con_quien_y_cuantos_hilos() {
-        assert_eq!(con_quien(&[]), "Programando");
-        assert_eq!(con_quien(&["Claude", "Copilot"]), "Programando con Claude y Copilot");
-        assert_eq!(con_quien(&["Claude", "Codex", "Copilot"]), "Programando con Claude, Codex y Copilot");
-        assert_eq!([0, 1, 3].map(en_que), ["Pensando lo siguiente", "Un hilo en marcha", "3 hilos en marcha"]);
+        assert_eq!(con_quien(&[]), "Coding");
+        assert_eq!(con_quien(&["Claude", "Copilot"]), "Coding with Claude and Copilot");
+        assert_eq!(con_quien(&["Claude", "Codex", "Copilot"]), "Coding with Claude, Codex and Copilot");
+        assert_eq!([0, 1, 3].map(en_que), ["Thinking about what's next", "One chat running", "3 chats running"]);
     }
 }

@@ -5,8 +5,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::historial::Pasado;
+use crate::idioma::{en_los_dos, t};
+use crate::largos::Limpieza;
+use crate::largos::marcas::{Colador, Marca};
 use crate::motor::herramienta::describe;
-use crate::motor::{Aparte, DICHO_QUE_NO, Suceso, VACIA, texto};
+use crate::motor::{Aparte, DICHO_POR_LUP, DICHO_QUE_NO, Suceso, VACIA, texto};
 use crate::piezas::ahora;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,7 +25,13 @@ pub enum Pieza {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         numero: Option<String>,
     },
-    Respuesta { texto: String, acabada: bool },
+    Respuesta {
+        texto: String,
+        acabada: bool,
+        /// Cuándo empezó a decirlo. Las charlas que guardó un Lup de antes no lo llevan.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cuando: Option<u64>,
+    },
     Pensado { texto: String, acabado: bool },
     Paso(Paso),
     /// La lista de cosas por hacer de la IA. Siempre hay una sola, la última.
@@ -33,6 +42,8 @@ pub enum Pieza {
     DeNuevo,
     /// De lo de arriba la IA solo recuerda un resumen: este, si lo ha dejado escrito.
     Resumido(String),
+    /// Va siempre detrás de un `DeNuevo`: la IA empezó otra conversación, pero con una nota de la de arriba.
+    Limpio(Limpieza),
 }
 
 impl Pieza {
@@ -73,7 +84,7 @@ pub struct Fin {
 impl Fin {
     /// No lo ha hecho porque la persona no ha querido: no hay nada que arreglar.
     pub fn es_un_no(&self) -> bool {
-        self.error && self.texto.trim_start().starts_with(DICHO_QUE_NO)
+        self.error && en_los_dos(DICHO_QUE_NO).iter().chain([&DICHO_POR_LUP]).any(|no| self.texto.trim_start().starts_with(no))
     }
 }
 
@@ -90,6 +101,27 @@ pub struct Charla {
     pub piezas: Vec<Pieza>,
     /// Lo que Claude lleva apuntado, que lo cambia de uno en uno y por su número.
     apuntado: Vec<Apuntado>,
+    /// Quita de lo que dice lo que es para Lup.
+    colador: Colador,
+    hora: Hora,
+}
+
+/// De cuándo es lo que se añade.
+#[derive(Debug, Default, Clone, Copy)]
+enum Hora {
+    #[default]
+    Ahora,
+    /// Se está leyendo lo de otro día: de cuando diga su archivo, si lo dice.
+    Entonces(Option<u64>),
+}
+
+impl Hora {
+    fn es(self) -> Option<u64> {
+        match self {
+            Self::Ahora => Some(ahora()),
+            Self::Entonces(cuando) => cuando,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -129,17 +161,20 @@ impl Charla {
 
     /// Añade detrás algo que ya se habló.
     pub fn sigue_con(&mut self, pasado: Vec<Pasado>) {
+        self.hora = Hora::Entonces(None);
         for p in pasado {
             match p {
                 Pasado::Persona { texto, imagenes } => {
                     self.cierra();
-                    self.nueva(Pieza::Persona { texto, imagenes, cuando: None, numero: None });
+                    self.nueva(Pieza::Persona { texto, imagenes, cuando: self.hora.es(), numero: None });
                 }
                 Pasado::Suceso(suceso) => {
                     self.aplica(&suceso);
                 }
+                Pasado::Hora(hora) => self.hora = Hora::Entonces(Some(hora)),
             }
         }
+        self.hora = Hora::Ahora;
     }
 
     /// Lo que la persona manda ahora.
@@ -149,7 +184,7 @@ impl Charla {
         if self.apuntado.iter().all(|cosa| cosa.hecho == Hecho::Hecho) {
             self.apuntado.clear();
         }
-        self.nueva(Pieza::Persona { texto, imagenes, cuando: Some(ahora()), numero: None })
+        self.nueva(Pieza::Persona { texto, imagenes, cuando: self.hora.es(), numero: None })
     }
 
     fn nueva(&mut self, pieza: Pieza) -> Toque {
@@ -176,24 +211,17 @@ impl Charla {
         match suceso {
             Suceso::Texto(trozo) => {
                 self.deja_de_pensar();
-                match self.piezas.last_mut() {
-                    Some(Pieza::Respuesta { texto, acabada: false }) => {
-                        texto.push_str(trozo);
-                        Toque::Cambia(self.piezas.len() - 1)
-                    }
-                    _ if trozo.trim().is_empty() => Toque::Nada,
-                    _ => self.nueva(Pieza::Respuesta {
-                        texto: trozo.trim_start().to_string(),
-                        acabada: false,
-                    }),
-                }
+                let trozo = self.colador.pasa(trozo);
+                self.escribe(&trozo)
             }
             Suceso::FinTexto => {
                 self.deja_de_pensar();
+                let resto = self.colador.acaba();
+                let toque = self.escribe(&resto);
                 match self.piezas.last_mut() {
                     Some(Pieza::Respuesta { acabada, .. }) => {
                         *acabada = true;
-                        Toque::Cambia(self.piezas.len() - 1)
+                        if toque == Toque::Nada { Toque::Cambia(self.piezas.len() - 1) } else { toque }
                     }
                     _ => Toque::Nada,
                 }
@@ -256,6 +284,7 @@ impl Charla {
                 }
                 self.nueva(Pieza::DeNuevo)
             }
+            Suceso::Limpio(como) => self.nueva(Pieza::Limpio(como.clone())),
             Suceso::Persona { texto, imagenes } => self.persona(texto.clone(), *imagenes),
             Suceso::Numero(suyo) => {
                 let ultima = self.piezas.iter_mut().rev().find_map(|pieza| match pieza {
@@ -292,10 +321,37 @@ impl Charla {
         }
     }
 
+    fn escribe(&mut self, trozo: &str) -> Toque {
+        match self.piezas.last_mut() {
+            _ if trozo.is_empty() => Toque::Nada,
+            Some(Pieza::Respuesta { texto, acabada: false, .. }) => {
+                texto.push_str(trozo);
+                Toque::Cambia(self.piezas.len() - 1)
+            }
+            _ if trozo.trim().is_empty() => Toque::Nada,
+            _ => self.nueva(Pieza::Respuesta {
+                texto: trozo.trim_start().to_string(),
+                acabada: false,
+                cuando: self.hora.es(),
+            }),
+        }
+    }
+
+    /// Lo que ha dicho para Lup desde la última vez que se miró.
+    pub fn para_lup(&mut self) -> Vec<(Marca, String)> {
+        self.colador.apartado()
+    }
+
     /// Si desde la última vez que empezó de nuevo se le ha dicho algo. Pedirle que se olvide no cuenta.
     pub fn se_ha_hablado(&self) -> bool {
-        let mut desde_ahi = self.piezas.iter().rev().take_while(|pieza| **pieza != Pieza::DeNuevo);
-        desde_ahi.any(|pieza| matches!(pieza, Pieza::Persona { texto, .. } if texto != VACIA))
+        let desde_ahi = || self.piezas.iter().rev().take_while(|pieza| **pieza != Pieza::DeNuevo);
+        // Con el contexto limpio puede seguir ella sola con lo que tenía a medias.
+        let con_nota = desde_ahi().any(|pieza| matches!(pieza, Pieza::Limpio(_)));
+        desde_ahi().any(|pieza| match pieza {
+            Pieza::Persona { texto, .. } => texto != VACIA,
+            Pieza::Respuesta { .. } | Pieza::Paso(_) => con_nota,
+            _ => false,
+        })
     }
 
     fn deja_de_pensar(&mut self) {
@@ -404,7 +460,7 @@ fn acorta(texto: &str) -> String {
     let mitad = TOPE_RESULTADO / 2;
     let principio: String = texto.chars().take(mitad).collect();
     let final_: String = texto.chars().skip(largo - mitad).collect();
-    format!("{principio}\n\n… {} letras en medio …\n\n{final_}", largo - TOPE_RESULTADO)
+    t!("{principio}\n\n… {} letras en medio …\n\n{final_}", largo - TOPE_RESULTADO)
 }
 
 /// Quita los códigos de color de los terminales: aquí saldrían como letras sueltas.
@@ -458,7 +514,7 @@ mod pruebas {
         c.aplica(&Suceso::FinTexto);
         assert_eq!(c.aplica(&Suceso::Texto("Otra".into())), Toque::Nueva(3));
         assert_eq!(c.piezas[1], Pieza::Pensado { texto: String::new(), acabado: true });
-        assert_eq!(c.piezas[2], Pieza::Respuesta { texto: "Buenas".into(), acabada: true });
+        assert!(matches!(&c.piezas[2], Pieza::Respuesta { texto, acabada: true, cuando: Some(_) } if texto == "Buenas"));
         assert_eq!(c.ultima_frase(), Some("Otra"));
     }
 
@@ -509,7 +565,7 @@ mod pruebas {
         assert_eq!(c.aplica(&crea("a", "Leer")), Toque::Nueva(1));
         assert_eq!(c.aplica(&crea("b", "Amasar")), Toque::Cambia(1));
         // Contesta en otro orden: cada número es del suyo.
-        (c.aplica(&creada("b", 12)), c.aplica(&creada("a", 11)));
+        c.aplica(&creada("b", 12)); c.aplica(&creada("a", 11));
         c.aplica(&va("11", "completed"));
         c.aplica(&va("12", "in_progress"));
         assert_eq!(c.piezas[1..], [Pieza::Lista(vec![("Leer".into(), Hecho::Hecho), ("Amasar".into(), Hecho::EnMarcha)])]);

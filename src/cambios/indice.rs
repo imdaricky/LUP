@@ -10,6 +10,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use super::parche::{Trozo, con, lee};
+use crate::idioma::t;
 use crate::repo::{self, Estado, Preparado, Tocado, en_bruto, literal};
 
 /// Lo que git tiene apuntado de un archivo: de qué clase es y el número de lo que lleva dentro.
@@ -62,7 +63,7 @@ fn lee_ficha(dicho: &[u8]) -> anyhow::Result<Option<Ficha>> {
     let mut partes = primera.split([' ', '\t']);
     let mut parte = || partes.next().unwrap_or_default().to_string();
     let (modo, numero, sitio) = (parte(), parte(), parte());
-    anyhow::ensure!(sitio == "0" && fichas.next().is_none(), "Aquí chocan dos cambios: hay que arreglarlo antes.");
+    anyhow::ensure!(sitio == "0" && fichas.next().is_none(), t!("Aquí chocan dos cambios: hay que arreglarlo antes."));
     Ok(Some(Ficha { modo, numero }))
 }
 
@@ -85,7 +86,7 @@ pub fn escribe(raiz: &Path, ruta: &str, de_antes: &Ficha, lleva: &[u8]) -> anyho
 fn ocupado(dicho: anyhow::Result<Vec<u8>>) -> anyhow::Result<()> {
     match dicho {
         Err(error) if error.to_string().contains("index.lock") => {
-            anyhow::bail!("Git está con otra cosa en esta carpeta. Prueba otra vez en un momento.")
+            anyhow::bail!(t!("Git está con otra cosa en esta carpeta. Prueba otra vez en un momento."))
         }
         otro => otro.map(drop),
     }
@@ -190,9 +191,9 @@ fn al_reves(trozo: &Trozo) -> Trozo {
 
 fn no_casa() -> anyhow::Error {
     anyhow::anyhow!(
-        "Lo que hay preparado de este archivo no casa con lo que tiene ahora: prepáralo entero, o sácalo entero, y \
+        t!("Lo que hay preparado de este archivo no casa con lo que tiene ahora: prepáralo entero, o sácalo entero, y \
          luego elige por trozos."
-    )
+    ))
 }
 
 /// Pone ese trozo en el próximo guardado.

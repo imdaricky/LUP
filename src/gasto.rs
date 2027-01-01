@@ -1,7 +1,10 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo gastado del plan de cada IA. En el lateral, una línea por IA; al tocarla, cada límite y cuándo vuelve a cero.
 
+pub mod ocupan;
 mod ritmo;
+
+use std::collections::HashMap;
 
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::component::input::{Enter, Escape, IndentInline, OutdentInline};
@@ -11,11 +14,13 @@ use gpui_kit::*;
 use crate::efectos::tendida;
 use crate::flotante::{Junto, hoja};
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::motor::Limite;
 use crate::piezas::ahora;
 use crate::sistema;
 use crate::selector::Percha;
 use crate::tema::{ConTintes as _, Tintes};
+pub use ritmo::fecha;
 use ritmo::{Llega, llega, momento, rato};
 
 /// De una IA, lo gastado de cada una de las ventanas de su plan.
@@ -64,14 +69,14 @@ fn falta(limite: &Limite, ahora: u64) -> Option<u64> {
 
 /// «Se reinicia en 2 h 10 min», para el lateral.
 fn cuando_vuelve(limite: &Limite, ahora: u64) -> Option<String> {
-    Some(format!("Se reinicia en {}", rato(falta(limite, ahora)?)))
+    Some(t!("Se reinicia en {}", rato(falta(limite, ahora)?)))
 }
 
 /// «Se reinicia el jueves a las 9:00, en 4 días», para el detalle.
 fn cuando_exacto(limite: &Limite, ahora: u64) -> Option<String> {
     let falta = falta(limite, ahora)?;
     let dia = momento(sistema::de_aqui(ahora + falta), sistema::de_aqui(ahora));
-    Some(format!("Se reinicia {dia}, en {}", rato(falta)))
+    Some(t!("Se reinicia {dia}, en {}", rato(falta)))
 }
 
 /// Lo que se dice de si llega, con su color: solo se señala cuando no.
@@ -85,9 +90,9 @@ fn color_de(llega: Llega, t: &Tintes) -> Hsla {
 
 fn nombre_de(limite: &Limite) -> &'static str {
     match limite.nombre {
-        "Semana" => "Esta semana",
-        "Mes" => "Este mes",
-        "5 horas" => "Estas 5 horas",
+        "Semana" => t!("Esta semana"),
+        "Mes" => t!("Este mes"),
+        "5 horas" => t!("Estas 5 horas"),
         otro => otro,
     }
 }
@@ -126,6 +131,10 @@ pub struct CierraGasto;
 /// La hoja con todo, por encima de su línea.
 pub struct Detalle {
     gastos: Vec<Gasto>,
+    abiertos: Vec<ocupan::Abierto>,
+    /// Por su proceso.
+    ocupan: HashMap<u32, u64>,
+    _mide: Task<()>,
     foco: FocusHandle,
     percha: Percha,
     _al_irse: Subscription,
@@ -145,7 +154,8 @@ impl Detalle {
         foco.focus(window, cx);
         // El teclado se ha ido a otra parte.
         let _al_irse = cx.on_blur(&foco, window, |_, _, cx| cx.emit(CierraGasto));
-        Self { gastos: vec![], foco, percha: Percha::default(), _al_irse }
+        let _mide = ocupan::vigila(cx);
+        Self { gastos: vec![], abiertos: vec![], ocupan: HashMap::new(), _mide, foco, percha: Percha::default(), _al_irse }
     }
 
     pub fn percha(&self) -> Percha {
@@ -153,8 +163,8 @@ impl Detalle {
     }
 
     /// Con lo que se sepa ahora mismo. En el primer fotograma no sale: aún no se sabe dónde está su línea.
-    pub fn flota(este: &Entity<Self>, gastos: Vec<Gasto>, cx: &mut App) -> Option<Deferred> {
-        este.update(cx, |este, _| este.gastos = gastos);
+    pub fn flota(este: &Entity<Self>, gastos: Vec<Gasto>, abiertos: Vec<ocupan::Abierto>, cx: &mut App) -> Option<Deferred> {
+        este.update(cx, |este, _| (este.gastos, este.abiertos) = (gastos, abiertos));
         let linea = este.read(cx).percha.sitio()?;
         Some(deferred(Junto::a(linea).por_encima().con(este.clone())))
     }
@@ -170,7 +180,7 @@ impl Detalle {
                 .gap(px(12.))
                 .child(div().min_w_0().truncate().child(nombre_de(limite)))
                 .child(div().flex_none().text_color(if lleva < CASI { t.lana() } else { letra }).child(tanto(lleva)));
-            let vuelve = cuando_exacto(limite, ahora).unwrap_or_else(|| "Recién puesto a cero".into());
+            let vuelve = cuando_exacto(limite, ahora).unwrap_or_else(|| t!("Recién puesto a cero").into());
             let llega = llega(limite, ahora);
             // Un nudo flojo donde acabaría a este ritmo.
             let al_final = llega.and_then(|llega| match llega {
@@ -210,6 +220,8 @@ impl Render for Detalle {
             let raya = |caja: Div| caja.mt(px(14.)).pt(px(14.)).border_t_1().border_color(t.hebra());
             div().when(n > 0, raya).child(self.de_una(gasto, cx))
         }).collect();
+        let con_gastos = !self.gastos.is_empty();
+        let titular = || div().pb(px(12.)).text_sm().text_color(t.lana_tenue()).child(t!("Lo que llevas gastado de tu plan"));
         hoja(cx)
             .id("gasto")
             .track_focus(&self.foco)
@@ -229,8 +241,9 @@ impl Render for Detalle {
                     .v_flex()
                     .px(px(12.))
                     .py(px(9.))
-                    .child(div().pb(px(12.)).text_sm().text_color(t.lana_tenue()).child("Lo que llevas gastado de tu plan"))
-                    .children(suyos),
+                    .children(con_gastos.then(titular))
+                    .children(suyos)
+                    .children(self.lo_que_ocupan(cx).map(|suyo| suyo.when(con_gastos, |suyo| suyo.pt(px(18.))))),
             )
     }
 }

@@ -9,11 +9,11 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{AlPrincipio, AlQueEspera, Taller, VeCambios};
+use super::{AlPrincipio, Taller, VeCambios};
 use crate::conversacion::LADO;
 use crate::edicion;
 use crate::flotante::Junto;
-use crate::hilo::{Estado, glifo};
+use crate::idioma::{di, t};
 use crate::marca::{Cara, lobo};
 use crate::piezas::nombre_de;
 use crate::selector::{AvisoSelector, Cual, Para, Selector, colgador};
@@ -26,7 +26,6 @@ const EL_LOBO: f32 = 106.;
 impl Taller {
     pub(super) fn barra(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = cx.t();
-        let esperan: Vec<u64> = self.esperan(cx).into_iter().filter(|id| !self.se_mira(*id)).collect();
         let tocados = self.foto.as_ref().map_or(0, |foto| foto.tocados.len());
         // Los escritorios empiezan donde empieza lo que se lee debajo.
         let lista = self.cuerpo.read(cx).sizes().first().copied().filter(|_| self.memoria.lateral);
@@ -35,6 +34,8 @@ impl Taller {
             (_, ancho) => ancho.unwrap_or(px(270.)).max(px(EL_LOBO)) + LADO - px(8.),
         };
         let (estrecha, muy_estrecha) = (window.viewport_size().width < px(1000.), window.viewport_size().width < px(800.));
+        let te_necesitan = self.boton_te_necesita(muy_estrecha, cx);
+        let alguien = te_necesitan.is_some();
         let quieto = |id: &'static str, texto: String| {
             Button::new(id).ghost().small().child(div().text_color(t.lana_media()).child(texto))
         };
@@ -52,61 +53,40 @@ impl Taller {
                 .child(div().flex_none().h_full().w(hasta_la_lista - px(12.)).child(Self::el_lobo(window, cx)))
                 .child(self.los_escritorios(estrecha, cx))
                 .child(div().flex_1())
-                .when(!esperan.is_empty(), |fila| {
-                    let letrero = match esperan.as_slice() {
-                        [_] if muy_estrecha => "Te espera".to_string(),
-                        [uno] => format!("{} te espera", crate::motor::herramienta::recorta(&self.titulo(*uno, cx), 28)),
-                        varios => format!("Te esperan {}", varios.len()),
-                    };
-                    fila.child(
-                        Button::new("espera")
-                            .ghost()
-                            .small()
-                            .accessibility_label(letrero.clone())
-                            .child(
-                                div()
-                                    .h_flex()
-                                    .gap_2()
-                                    .text_color(t.azul_letra())
-                                    .child(glifo(Estado::Espera, t.azul_letra(), cx))
-                                    .child(letrero),
-                            )
-                            .tooltip("Ir a quien lleva más tiempo esperando (Ctrl J)")
-                            .on_click(cx.listener(|este, _, window, cx| este.al_que_espera(&AlQueEspera, window, cx))),
-                    )
-                })
+                .children(te_necesitan)
                 .children(self.el_movil_en_la_barra(cx))
                 // En una ventana muy pequeña ya está en la lista de la izquierda.
                 .children((!muy_estrecha).then(|| {
                     Button::new("busca")
                         .ghost()
                         .small()
-                        .accessibility_label("Buscar o hacer algo")
-                        .tooltip("Buscar o hacer algo (Ctrl K)")
+                        .accessibility_label(t!("Buscar o hacer algo"))
+                        .tooltip(t!("Buscar o hacer algo (Ctrl K)"))
                         .child(
                             div()
                                 .h_flex()
                                 .gap_2()
                                 .text_color(t.lana_tenue())
-                                .when(!estrecha, |boton| boton.child("Buscar o hacer algo"))
-                                .child(div().text_xs().child("Ctrl K")),
+                                .when(!estrecha, |boton| boton.child(t!("Buscar o hacer algo")))
+                                .child(div().text_xs().child(t!("Ctrl K"))),
                         )
                         .on_click(cx.listener(|este, _, window, cx| este.abre_paleta(false, window, cx)))
                 }))
+                .children(self.boton_del_sitio(estrecha, cx))
                 .child(self.carpeta_actual(if estrecha { 110. } else { 220. }, cx))
-                .when(self.foto.is_some() && !(muy_estrecha && (tocados == 0 || !esperan.is_empty())), |fila| {
+                .when(self.foto.is_some() && !(muy_estrecha && (tocados == 0 || alguien)), |fila| {
                     let dice = match tocados {
-                        0 => "Sin cambios".to_string(),
+                        0 => t!("Sin cambios").to_string(),
                         1 => "1 cambio".to_string(),
-                        n => format!("{n} cambios"),
+                        n => t!("{n} cambios"),
                     };
                     fila.child(
                         quieto("cambios", dice.clone())
                             .accessibility_label(dice)
                             .tooltip(if self.en_copia.is_some() {
-                                "Lo que ha cambiado en su copia del proyecto (Ctrl Mayús G)"
+                                t!("Lo que ha cambiado en su copia del proyecto (Ctrl Mayús G)")
                             } else {
-                                "Lo que ha cambiado desde lo último guardado en git (Ctrl Mayús G)"
+                                t!("Lo que ha cambiado desde lo último guardado en git (Ctrl Mayús G)")
                             })
                             .on_click(cx.listener(|este, _, window, cx| este.al_ver_cambios(&VeCambios, window, cx))),
                     )
@@ -127,8 +107,8 @@ impl Taller {
             .track_focus(&foco)
             .focus_ring(false)
             .size_full()
-            .accessibility_label(NOMBRE)
-            .tooltip(NOMBRE)
+            .accessibility_label(di(NOMBRE))
+            .tooltip(di(NOMBRE))
             .child(
                 div()
                     .h_flex()
@@ -177,7 +157,7 @@ impl Taller {
         const EXPLICA: &str = "Cambiar de carpeta";
         let t = cx.t();
         let percha = self.carpetas.as_ref().and_then(|(lista, _)| lista.read(cx).percha(Cual::Carpeta));
-        let nombre = self.memoria.proyecto.as_deref().map_or("Elige una carpeta".into(), nombre_de);
+        let nombre = self.memoria.proyecto.as_deref().map_or(t!("Elige una carpeta").into(), nombre_de);
         let boton = Button::new("carpeta")
             .ghost()
             .small()
@@ -189,9 +169,9 @@ impl Taller {
                     .child(div().max_w(px(cabe)).truncate().child(nombre))
                     .child(Icon::new(IconName::ChevronDown).xsmall().text_color(t.lana_tenue())),
             )
-            .accessibility_label(EXPLICA)
+            .accessibility_label(di(EXPLICA))
             .aria_expanded(percha.is_some())
-            .when(percha.is_none(), |boton| boton.tooltip(EXPLICA))
+            .when(percha.is_none(), |boton| boton.tooltip(di(EXPLICA)))
             .on_click(cx.listener(|este, _, window, cx| este.abre_las_carpetas(window, cx)));
         colgador(percha, boton).flex_none()
     }

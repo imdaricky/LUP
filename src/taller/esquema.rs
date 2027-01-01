@@ -10,6 +10,7 @@ use gpui_kit::*;
 use super::{Puesto, Taller, VeEsquema, Vivo};
 use crate::conversacion::Hoja;
 use crate::esquema::{AvisoEsquema, Esquema};
+use crate::idioma::t;
 use crate::mesa::Donde;
 use crate::tema::ConTintes as _;
 
@@ -77,8 +78,8 @@ impl Taller {
                 .accessibility_label(explica)
                 .on_click(cx.listener(move |este, _, window, cx| este.ve_la_hoja(id, hoja, window, cx)))
         };
-        let chat = uno(Hoja::Chat, "Chat", "Ver el chat", cx);
-        let esquema = uno(Hoja::Esquema, "Esquema", "Ver el esquema de sus agentes (Ctrl Mayús E)", cx);
+        let chat = uno(Hoja::Chat, t!("Chat"), t!("Ver el chat"), cx);
+        let esquema = uno(Hoja::Esquema, t!("Esquema"), t!("Ver el esquema de sus agentes (Ctrl Mayús E)"), cx);
         Some(div().h_flex().flex_none().gap_1().child(chat).child(esquema).into_any_element())
     }
 

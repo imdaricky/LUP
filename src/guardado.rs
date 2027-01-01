@@ -22,9 +22,14 @@ use crate::charla::Pieza;
 use crate::claves::Proveedor;
 use crate::edicion;
 use crate::ias::Ia;
+use crate::idioma::{Idioma, t};
+use crate::largos::Largos;
+use crate::letra::Letras;
 use crate::lleno::{Lleno, Tope};
 use crate::pestanas::Juntos;
+use crate::recuerdos::Recuerdos;
 use crate::sistema;
+use crate::solo::SinTi;
 use crate::ventana::Ventana;
 use crate::volver::{Corte, Tramo, Vuelta, los_de_antes};
 
@@ -33,7 +38,12 @@ use crate::volver::{Corte, Tramo, Vuelta, los_de_antes};
 pub struct Memoria {
     #[serde(deserialize_with = "si_se_conoce")]
     pub tema: Tema,
+    #[serde(deserialize_with = "si_se_conoce")]
+    pub idioma: Idioma,
     pub letra: f32,
+    /// La del código. Un Lup de antes no la apuntaba: sin ella, sale de la otra.
+    #[serde(default)]
+    pub letra_codigo: f32,
     #[serde(deserialize_with = "los_conocidos")]
     pub proyectos: Vec<PathBuf>,
     pub proyecto: Option<PathBuf>,
@@ -60,6 +70,10 @@ pub struct Memoria {
     pub avisa_al: Tope,
     /// Lo que el lobo hace solo, si se le ha dicho.
     pub ayuda: Ayuda,
+    /// Qué se hace con los chats largos.
+    pub largos: Largos,
+    /// Lo que conviene recordar de cada proyecto.
+    pub recuerdos: Recuerdos,
     /// Los proveedores a los que se va con una clave. Cada clave, en el Administrador de credenciales de Windows.
     #[serde(deserialize_with = "los_conocidos")]
     pub proveedores: Vec<Proveedor>,
@@ -74,13 +88,18 @@ pub struct Memoria {
     pub con_claves: Vec<PathBuf>,
     #[serde(deserialize_with = "si_se_conoce")]
     pub ventana: Option<Ventana>,
+    /// Lo que hace Lup cuando la persona no está.
+    #[serde(deserialize_with = "si_se_conoce")]
+    pub sin_ti: SinTi,
 }
 
 impl Default for Memoria {
     fn default() -> Self {
         Self {
             tema: Tema::de_serie(),
-            letra: if edicion::es_mr() { 14. } else { 15. },
+            idioma: Idioma::default(),
+            letra: Letras::de_serie().texto,
+            letra_codigo: Letras::de_serie().codigo,
             proyectos: vec![],
             proyecto: None,
             hilos: vec![],
@@ -93,6 +112,8 @@ impl Default for Memoria {
             modo: "default".into(),
             avisa_al: Tope::default(),
             ayuda: Ayuda::default(),
+            largos: Largos::default(),
+            recuerdos: Recuerdos::default(),
             proveedores: vec![],
             borrador: String::new(),
             lateral: true,
@@ -101,6 +122,7 @@ impl Default for Memoria {
             sin_copias: false,
             con_claves: vec![],
             ventana: None,
+            sin_ti: SinTi::default(),
         }
     }
 }
@@ -130,12 +152,12 @@ impl Tema {
 
     pub fn nombre(self) -> &'static str {
         match self {
-            Tema::Negro => "Noche",
-            Tema::Blanco => "Blanco",
-            Tema::Sistema => "El que tenga Windows",
-            Tema::Fosforo => "Fósforo",
-            Tema::Brasa => "Brasa",
-            Tema::Arch => "Arch",
+            Tema::Negro => t!("Noche"),
+            Tema::Blanco => t!("Blanco"),
+            Tema::Sistema => t!("El que tenga Windows"),
+            Tema::Fosforo => t!("Fósforo"),
+            Tema::Brasa => t!("Brasa"),
+            Tema::Arch => t!("Arch"),
         }
     }
 }
@@ -186,6 +208,9 @@ pub struct HiloGuardado {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clave_de: Option<String>,
     pub modo: String,
+    /// La única carpeta en la que cambia archivos, desde el proyecto y con «/».
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encierro: Option<String>,
     /// Segundos desde 1970 de lo último que pasó.
     pub cuando: u64,
     /// Lo que se estaba escribiendo cuando se cerró Lup.
@@ -234,7 +259,7 @@ fn es_cero(cuantos: &usize) -> bool {
 }
 
 /// En una lista se salta solo lo que no se entiende: por una IA que no se conoce no se van los demás hilos.
-fn los_conocidos<'de, D: Deserializer<'de>, T: DeserializeOwned>(lee: D) -> Result<Vec<T>, D::Error> {
+pub(crate) fn los_conocidos<'de, D: Deserializer<'de>, T: DeserializeOwned>(lee: D) -> Result<Vec<T>, D::Error> {
     Ok(conocidos(Vec::deserialize(lee)?))
 }
 
@@ -291,6 +316,23 @@ pub fn trae_lo_de_antes(antes: &Path, ahora: &Path) -> anyhow::Result<DeAntes> {
 /// Con esto cogido se sabe que está abierto.
 pub const ABIERTO: &str = "abierto";
 
+/// Lo que deja escrito el segundo Lup para el que ya estaba abierto: la carpeta que se le ha pedido.
+const PIDE_ABRIR: &str = "abre-esta";
+
+pub fn pide_abrir(sitio: &Path, carpetas: &[PathBuf]) {
+    if let Some(carpeta) = carpetas.last().and_then(|carpeta| carpeta.to_str()) {
+        fs::write(sitio.join(PIDE_ABRIR), carpeta).ok();
+    }
+}
+
+/// La carpeta que se ha pedido desde fuera, si hay alguna. Se dice una vez.
+pub fn la_que_piden(sitio: &Path) -> Option<PathBuf> {
+    let nota = sitio.join(PIDE_ABRIR);
+    let carpeta = PathBuf::from(fs::read_to_string(&nota).ok()?);
+    fs::remove_file(&nota).ok();
+    (carpeta.is_absolute() && carpeta.is_dir()).then_some(carpeta)
+}
+
 fn copia_carpeta(de: &Path, a: &Path) -> io::Result<()> {
     fs::create_dir_all(a)?;
     for uno in fs::read_dir(de)? {
@@ -319,7 +361,7 @@ impl Cuaderno {
             Lectura::Bien(memoria) => (memoria, None, false),
             Lectura::NoHay => (Memoria::default(), None, false),
             Lectura::Rota(apartada) => {
-                let aviso = format!(
+                let aviso = t!(
                     "Lo que Lup recordaba de otras veces estaba estropeado y se empieza de cero. No se ha borrado: \
                      está en {}",
                     apartada.display(),
@@ -327,15 +369,15 @@ impl Cuaderno {
                 (Memoria::default(), Some(aviso), false)
             }
             Lectura::Cogida(error) => {
-                let aviso = format!(
+                let aviso = t!(
                     "Windows no deja leer lo que Lup recuerda de otras veces. Para no pisarlo, esta vez se abre vacío \
                      y no se guarda nada: cierra Lup y vuelve a abrirlo en un rato. El motivo: {error}"
                 );
                 (Memoria::default(), Some(aviso), true)
             }
         };
-        let letra = memoria.letra.clamp(12., 20.);
-        (Self { sitio, aviso, avisado }, Memoria { letra, ..memoria })
+        let Letras { texto, codigo } = Letras::guardadas(memoria.letra, memoria.letra_codigo);
+        (Self { sitio, aviso, avisado }, Memoria { letra: texto, letra_codigo: codigo, ..memoria })
     }
 
     pub fn guarda(&mut self, memoria: &Memoria) {
@@ -343,7 +385,7 @@ impl Cuaderno {
             Ok(()) => self.avisado = false,
             Err(error) if !self.avisado => {
                 self.avisado = true;
-                self.aviso = Some(format!(
+                self.aviso = Some(t!(
                     "No se han podido guardar los hilos, las carpetas y los gustos. Se vuelve a intentar con cada \
                      cambio. El motivo: {error}"
                 ));
@@ -385,11 +427,11 @@ pub fn lee_charla(sitio: &Path, hilo: u64) -> Vec<Pieza> {
     match lee_json(&ruta_charla(sitio, hilo)) {
         Lectura::Bien(piezas) => conocidos(piezas),
         Lectura::NoHay => vec![],
-        Lectura::Rota(apartada) => vec![Pieza::Aviso(format!(
+        Lectura::Rota(apartada) => vec![Pieza::Aviso(t!(
             "Lo que se habló aquí estaba estropeado y no se puede enseñar. No se ha borrado: está en {}",
             apartada.display(),
         ))],
-        Lectura::Cogida(error) => vec![Pieza::Aviso(format!(
+        Lectura::Cogida(error) => vec![Pieza::Aviso(t!(
             "Windows no deja leer lo que se habló aquí. Para no pisarlo, lo que se hable ahora no se guarda: cierra \
              Lup y vuelve a abrirlo en un rato. El motivo: {error}"
         ))],
@@ -470,7 +512,7 @@ pub fn escribe_json(ruta: &Path, valor: &impl Serialize) -> anyhow::Result<()> {
     static TURNO: Mutex<()> = Mutex::new(());
     let _turno = TURNO.lock().unwrap();
     if INTOCABLES.lock().unwrap().contains(ruta) {
-        anyhow::bail!("No se escribe encima de {}: no se ha podido leer.", ruta.display());
+        anyhow::bail!(t!("No se escribe encima de {}: no se ha podido leer.", ruta.display()));
     }
     if let Some(carpeta) = ruta.parent() {
         fs::create_dir_all(carpeta)?;
@@ -504,6 +546,21 @@ mod pruebas {
         sitio
     }
 
+    #[test]
+    fn la_carpeta_que_se_pide_desde_fuera_se_dice_una_vez_y_solo_si_esta() {
+        let sitio = con_memoria("pide-abrir", "{}");
+        assert_eq!(la_que_piden(&sitio), None);
+        pide_abrir(&sitio, &[sitio.join("otra"), sitio.clone()]);
+        assert_eq!(la_que_piden(&sitio), Some(sitio.clone()));
+        assert_eq!(la_que_piden(&sitio), None);
+        // Ni una que ya no está, ni una que no se sepa de dónde cuelga.
+        for mala in [sitio.join("no-esta"), PathBuf::from("src")] {
+            pide_abrir(&sitio, &[mala]);
+            assert_eq!(la_que_piden(&sitio), None);
+        }
+        fs::remove_dir_all(&sitio).unwrap();
+    }
+
     /// Lo deja cogido, como un antivirus: mientras viva lo que devuelve, nadie más puede tocarlo.
     fn coge(ruta: PathBuf) -> File {
         File::options().read(true).share_mode(0).open(ruta).unwrap()
@@ -521,7 +578,7 @@ mod pruebas {
         memoria.hilos.push(HiloGuardado {
             id: 7, ia: Ia::Codex, proyecto: "C:\\ñu".into(), sesion: Some("s".into()),
             titulo: "Arreglar".into(), titulo_a_mano: false, mensajes: 4, titulado: Some(3), modelo: None, esfuerzo: Some("high".into()),
-            clave_de: Some("openrouter".into()), modo: "plan".into(), cuando: 9, borrador: "Y también".into(),
+            clave_de: Some("openrouter".into()), modo: "plan".into(), encierro: Some("src".into()), cuando: 9, borrador: "Y también".into(),
             antes: vec![Tramo::entero("r")], lleno: Lleno::nuevo(76_000, 200_000, true),
             corte: Some(Corte { hasta: Some("m1".into()), ..Corte::default() }), vueltas: vec![],
             mudado: Some("Ahora estás en otra carpeta.".into()),
@@ -744,6 +801,11 @@ mod pruebas {
         let sitio = con_memoria("vieja", r#"{"tema":"Blanco","letra":99}"#);
         let (_, memoria) = Cuaderno::abre(sitio.clone());
         assert_eq!((memoria.tema, memoria.letra, memoria.modo.as_str()), (Tema::Blanco, 20., "default"));
+        assert_eq!(memoria.letra_codigo, 18., "sin la del código, va detrás de la otra");
+        fs::remove_dir_all(sitio).ok();
+        let sitio = con_memoria("dos-letras", r#"{"letra":16,"letra_codigo":12}"#);
+        let (_, memoria) = Cuaderno::abre(sitio.clone());
+        assert_eq!((memoria.letra, memoria.letra_codigo), (16., 12.));
         fs::remove_dir_all(sitio).ok();
     }
 

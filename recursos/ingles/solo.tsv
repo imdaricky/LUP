@@ -1,0 +1,47 @@
+{} que el objetivo está cumplido, como si lo hubiera hecho otra persona y no te fiaras.\n\n{objetivo}\n\nVuelve a pasar las pruebas o a leer lo que has hecho, y si falta algo, arréglalo. Si está todo, di en una o dos frases cómo lo has comprobado y escribe en la última línea: {CUMPLIDO}\nSi no se puede, escribe en la última línea: {NO_SE_PUEDE}: y el motivo.	{} that the goal is met, as if someone else had done it and you did not trust them.\n\n{objetivo}\n\nRun the tests again or reread what you did, and if something is missing, fix it. If it is all there, say in one or two sentences how you checked it and write on the last line: {CUMPLIDO}\nIf it can’t be done, write on the last line: {NO_SE_PUEDE}: and the reason.
+{}\n\n{objetivo}\n\nCuando esté cumplido y comprobado, escribe en la última línea: {CUMPLIDO}\nSi no se puede, escribe en la última línea: {NO_SE_PUEDE}: y el motivo.	{}\n\n{objetivo}\n\nWhen it is met and checked, write on the last line: {CUMPLIDO}\nIf it can’t be done, write on the last line: {NO_SE_PUEDE}: and the reason.
+{}\n\nEl objetivo:\n{objetivo}	{}\n\nThe goal:\n{objetivo}
+{cuantas} te esperan	{cuantas} are waiting for you
+{cuantas} trabajando	{cuantas} working
+{DICHO_POR_LUP} {porque}. La persona no está. {sigue}	{DICHO_POR_LUP} {porque}. The person is away. {sigue}
+/goal {objetivo}\n\n{SE_ACABA} «{CUMPLIDO}» o empiece por «{NO_SE_PUEDE}», or stop after {VUELTAS} turns.	/goal {objetivo}\n\n{SE_ACABA} “{CUMPLIDO}” or starts with “{NO_SE_PUEDE}”, or stop after {VUELTAS} turns.
+/goal {objetivo}\n\nSe da por acabado cuando la última línea de la respuesta sea «{CUMPLIDO}» o empiece por «{NO_SE_PUEDE}», or stop after {VUELTAS} turns.	/goal {objetivo}\n\nIt counts as done when the last line of the reply is “{CUMPLIDO}” or starts with “{NO_SE_PUEDE}”, or stop after {VUELTAS} turns.
+1 te espera	1 is waiting for you
+borra ramas	it deletes branches
+Decide tú lo más prudente y apúntalo para contárselo al acabar.	Choose the most careful option yourself and note it down to tell them at the end.
+Dice que no se puede: {porque}	It says it can’t be done: {porque}
+Dice que no se puede.	It says it can’t be done.
+era para ti	it was for you
+es delicado	it is sensitive
+es un archivo de claves	it is a key file
+está fuera de la carpeta	it is outside the folder
+Está hecho, y comprobado dos veces.	It is done, and checked twice.
+Han vuelto, pero no se podrá deshacer.	They went back, but it can't be undone.
+Han vuelto, pero no se podrá deshacer. {error}	They are back, but it can’t be undone. {error}
+Hazlo con órdenes sencillas, de una en una, o sin consola.	Do it with simple commands, one at a time, or without the console.
+La persona se ha ido y te deja un objetivo. Sigue hasta cumplirlo sin preguntar: no hay nadie para contestar. Si dudas, elige lo más prudente y cuéntalo al acabar.\nTrabaja solo dentro de esta carpeta. No uses git push, no borres ramas, no tires trabajo con git reset --hard ni nada parecido, y no abras archivos de claves. Si Lup te dice que no a algo, sigue sin eso y no busques otra manera de hacerlo.\nAntes de darlo por acabado, compruébalo de verdad: pasa las pruebas, ejecútalo o vuelve a leerlo.\nCuando esté cumplido y comprobado, cuenta en pocas frases qué has hecho y escribe en la última línea: {CUMPLIDO}\nSi no se puede cumplir, escribe en la última línea: {NO_SE_PUEDE}: y el motivo.	The person has left and gives you a goal. Keep going until it is met without asking: there is nobody to answer. If in doubt, choose the most careful option and tell them at the end.\nWork only inside this folder. Don’t use git push, don’t delete branches, don’t throw away work with git reset --hard or anything like it, and don’t open key files. If Lup says no to something, carry on without it and don’t look for another way to do it.\nBefore calling it done, really check it: run the tests, run it or read it again.\nWhen it is met and checked, say in a few sentences what you did and write on the last line: {CUMPLIDO}\nIf it can’t be met, write on the last line: {NO_SE_PUEDE}: and the reason.
+Lup junto al reloj	Lup next to the clock
+Lup: compruébalo otra vez, desde cero.	Lup: check it again, from scratch.
+Lup: sigue hasta acabarlo.	Lup: keep going until it is finished.
+Nadie está trabajando	Nobody is working
+No busques otra manera de hacerlo: sigue sin eso y dilo al acabar.	Don’t look for another way to do it: carry on without it and say so at the end.
+No hay nadie delante: este mensaje lo manda Lup. Comprueba otra vez, desde cero,	Nobody is there: this message is from Lup. Check again, from scratch,
+No hay nadie delante: este mensaje lo manda Lup. Comprueba otra vez, desde cero, que el objetivo está cumplido, como si lo hubiera hecho otra persona y no te fiaras.\n\n{objetivo}\n\nVuelve a pasar las pruebas o a leer lo que has hecho, y si falta algo, arréglalo. Si está todo, di en una o dos frases cómo lo has comprobado y escribe en la última línea: {CUMPLIDO}\nSi no se puede, escribe en la última línea: {NO_SE_PUEDE}: y el motivo.	Nobody is there: this message is from Lup. Check again, from scratch, that the goal is met, as if someone else had done it and you did not trust them.\n\n{objetivo}\n\nRun the tests again or reread what you did, and if something is missing, fix it. If it is all there, say in one or two sentences how you checked it and write on the last line: {CUMPLIDO}\nIf it can’t be done, write on the last line: {NO_SE_PUEDE}: and the reason.
+No hay nadie delante: este mensaje lo manda Lup. Sigue con el objetivo hasta cumplirlo.	Nobody is there: this message is from Lup. Keep working on the goal until it is met.
+No hay nadie delante: este mensaje lo manda Lup. Sigue con el objetivo hasta cumplirlo.\n\n{objetivo}\n\nCuando esté cumplido y comprobado, escribe en la última línea: {CUMPLIDO}\nSi no se puede, escribe en la última línea: {NO_SE_PUEDE}: y el motivo.	Nobody is there: this message is from Lup. Keep working on the goal until it is met.\n\n{objetivo}\n\nWhen it is met and checked, write on the last line: {CUMPLIDO}\nIf it can’t be done, write on the last line: {NO_SE_PUEDE}: and the reason.
+no hay nadie para contestar	there is nobody to answer
+No se ha podido con {}: {error}. {queda}	{} could not be done: {error}. {queda}
+No se ha tocado nada: no se ha podido guardar cómo está ahora. {error}	Nothing has been touched: how things are now could not be saved. {error}
+no se sabe qué haría	there is no telling what it would do
+puede salirse de la carpeta en la que está encerrada	it could get out of the folder it is locked to
+saca cosas de este ordenador	it sends things out of this computer
+Salir	Quit
+Salir (se pararía 1)	Quit (1 would stop)
+Salir (se pararían {cuantas})	Quit ({cuantas} would stop)
+Se da por acabado cuando la última línea de la respuesta sea	It counts as done when the last line of the reply is
+Se ha acabado el plan.	The plan has run out.
+Se ha parado por un error: {porque}	It stopped because of an error: {porque}
+Se ha parado: han pasado {} horas.	It stopped: {} hours have gone by.
+Se ha parado: llevaba {VUELTAS} vueltas y no lo daba por acabado.	It stopped: it had done {VUELTAS} rounds without calling it finished.
+Se ha quedado donde iba.	It stayed where it was.
+tira trabajo sin vuelta atrás	it throws work away for good

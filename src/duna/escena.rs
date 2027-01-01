@@ -222,7 +222,7 @@ fn cielo(ancho: u32, alto: u32, encaje: Encaje, luces: &Luces, tono: &Tono) -> R
         let alta = encaje.mira(0., y).1 + MIRA;
         let base = mezcla(luces.cielo, luces.medio, suave(0.02, 0.30, alta));
         let base = mezcla(base, luces.fondo.map(|c| c * 0.35), suave(0.20, 0.62, alta));
-        for (columna, punto) in puntos.chunks_exact_mut(4).enumerate() {
+        for (columna, punto) in puntos.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let x = columna as f32 + 0.5;
             let mut luz = base;
             if let Some([cx, cy, mide]) = luces.aro {
@@ -253,7 +253,7 @@ fn nubes() -> RgbaImage {
     let mut imagen = RgbaImage::new(ancho, alto);
     por_filas(&mut imagen, |fila, puntos| {
         let y = NUBE_ALTA - (fila as f32 + 0.5) / POR_ALTO;
-        for (columna, punto) in puntos.chunks_exact_mut(4).enumerate() {
+        for (columna, punto) in puntos.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let x = (columna as f32 + 0.5) / POR_ALTO;
             let capa = |de_lado: f32, de_alto: f32| ruido(x * de_lado, y * de_alto, VUELTA * de_lado);
             let nube = capa(1.5, 3.4) + 0.5 * capa(3.25, 8.) + 0.25 * capa(7., 17.);
@@ -274,7 +274,7 @@ fn sombras() -> RgbaImage {
     let mut imagen = RgbaImage::new(ancho, alto);
     por_filas(&mut imagen, |fila, puntos| {
         let y = SOMBRAS.0 - (fila as f32 + 0.5) / POR_ALTO;
-        for (columna, punto) in puntos.chunks_exact_mut(4).enumerate() {
+        for (columna, punto) in puntos.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let x = (columna as f32 + 0.5) / POR_ALTO;
             let nube = ruido(x * 1.25 + y * 0.6, y * 2.1 + 3.7, VUELTA * 1.25) + 0.4 * ruido(x * 2.5, y * 4.4 + 9.1, VUELTA * 2.5);
             pon(punto, [0.; 3], 0.42 * suave(-0.02, 0.50, nube) * suave(SOMBRAS.0, SOMBRAS.0 - 0.20, y));
@@ -409,7 +409,7 @@ fn dunas(ancho: u32, alto: u32, encaje: Encaje, luces: &Luces, tono: &Tono) -> O
         let mut imagen = RgbaImage::new(ancho, alto);
         por_filas(&mut imagen, |fila, puntos| {
             let y = fila as f32 + 0.5;
-            for (columna, punto) in puntos.chunks_exact_mut(4).enumerate() {
+            for (columna, punto) in puntos.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let x = columna as f32 + 0.5;
                 let (ex, ey) = encaje.escena(x, y);
                 let tapa = media(&silueta, ex, ey);

@@ -1,0 +1,12 @@
+Arch	Arch
+Blanco	White
+Brasa	Ember
+El que tenga Windows	Same as Windows
+Fósforo	Phosphor
+Lo que Lup recordaba de otras veces estaba estropeado y se empieza de cero. No se ha borrado: está en {}	What Lup remembered from before was damaged, so it starts from scratch. It wasn't deleted: it's in {}
+Lo que se habló aquí estaba estropeado y no se puede enseñar. No se ha borrado: está en {}	What was said here was damaged and can't be shown. It wasn't deleted: it's in {}
+No se escribe encima de {}: no se ha podido leer.	{} isn't overwritten: it couldn't be read.
+No se han podido guardar los hilos, las carpetas y los gustos. Se vuelve a intentar con cada cambio. El motivo: {error}	The chats, folders and preferences couldn't be saved. It tries again with every change. The reason: {error}
+Noche	Night
+Windows no deja leer lo que Lup recuerda de otras veces. Para no pisarlo, esta vez se abre vacío y no se guarda nada: cierra Lup y vuelve a abrirlo en un rato. El motivo: {error}	Windows won't let Lup read what it remembers from before. To avoid overwriting it, this time it opens empty and nothing is saved: close Lup and open it again in a while. The reason: {error}
+Windows no deja leer lo que se habló aquí. Para no pisarlo, lo que se hable ahora no se guarda: cierra Lup y vuelve a abrirlo en un rato. El motivo: {error}	Windows won't let what was said here be read. To avoid overwriting it, what's said now isn't saved: close Lup and open it again in a while. The reason: {error}

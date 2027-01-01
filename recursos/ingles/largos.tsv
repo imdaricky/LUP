@@ -1,0 +1,31 @@
+(Nota de Lup: {dicho})	(Note from Lup: {dicho})
+1. Qué se ha pedido, con las palabras de la persona si importan.\n2. Qué se ha decidido, y por qué. También lo que se ha probado y no ha servido.\n3. Qué archivos: la ruta de cada uno y qué se ha hecho en él.\n4. Qué falta, y por dónde seguir exactamente.	1. What was asked for, in the person’s own words if they matter.\n2. What was decided, and why. Also what was tried and did not work.\n3. Which files: the path of each one and what was done in it.\n4. What is left, and exactly where to carry on from.
+Aún no hay ninguna guardada.	Nothing saved yet.
+Borrarlas	Delete them
+Chats largos	Long chats
+Claude borra sus conversaciones a los 30 días. Lup se queda una copia de las tuyas, en este ordenador, y si falta alguna la vuelve a poner.	Claude deletes its conversations after 30 days. Lup keeps a copy of yours, on this computer, and if one is missing it puts it back.
+Cuanto más lleva un chat, más gasta cada mensaje y peor atiende.	The longer a chat gets, the more each message uses and the less attention it pays.
+De más atrás	From further back
+Escríbela entre {} y {}, en el idioma de la persona, concreta y en menos de 500 palabras, con estos apartados:\n{APARTADOS}\nNo pongas claves ni contraseñas.	Write it between {} and {}, in the person’s language, concrete and in under 500 words, with these sections:\n{APARTADOS}\nDon’t include keys or passwords.
+Esta conversación se está quedando sin sitio y va a seguir en otra limpia, en la que no recordarás nada de esta. Para en el primer buen sitio: acaba lo que tengas entre manos, sin dejar ningún archivo a medias, y no empieces nada nuevo ni dejes nada de fondo. Entonces acaba tu turno con la nota que vas a leer al empezar. {}	This conversation is running out of room and will carry on in a clean one, where you won’t remember anything from this one. Stop at the first good point: finish what you have in hand, without leaving any file half done, and don’t start anything new or leave anything in the background. Then end your turn with the note you will read when you start. {}
+Esta conversación sigue a otra que se hizo larga. La persona la ve entera; tú solo tienes esta nota. Los archivos pueden haber cambiado: míralos antes de tocarlos.\n\n{nota}	This conversation continues another one that got long. The person sees it in full; you only have this note. The files may have changed: look at them before touching them.\n\n{nota}
+Esta conversación ya es muy larga y va a seguir en otra limpia, en la que no recordarás nada de esta. No hagas nada más ni uses herramientas: escribe solo la nota que vas a leer al empezar. {}	This conversation is very long now and will carry on in a clean one, where you won’t remember anything from this one. Don’t do anything else and don’t use any tools: just write the note you will read when you start. {}
+Estabas a mitad de eso: sigue por donde dice la nota, sin repetir lo que ya está hecho.	You were in the middle of that: carry on from where the note says, without repeating what is already done.
+Hay {cuantas} guardadas, y ocupan {}.	There are {cuantas} saved, taking up {}.
+Hay una guardada, y ocupa {}.	There is one saved, taking up {}.
+La persona siguió un rato en otra conversación y ha vuelto a esta. Los archivos pueden haber cambiado desde lo último que recuerdas: míralos antes de tocarlos.	The person went on for a while in another conversation and has come back to this one. The files may have changed since the last thing you remember: look at them before touching them.
+Lo último que dijiste	The last thing you said
+Memoria del proyecto	Project memory
+Notas cortas que saben todos los chats de un proyecto, con la IA que sea.	Short notes that every chat in a project knows, whichever AI it uses.
+Nunca	Never
+Pasada la mitad, la IA escribe una nota de lo hablado y sigue solo con ella. Lo hace sola, cuando sale a cuenta.	Past halfway, the AI writes a note of what was said and carries on with just that. It does it on its own, when it is worth it.
+Pasada la mitad, y cuando sale a cuenta, te ofrece seguir con una nota de lo hablado en vez de con todo.	Past halfway, and when it is worth it, it offers to carry on with a note of what was said instead of everything.
+Preguntando	Asking first
+Qué archivos se han cambiado	Which files were changed
+Qué falta	What is left
+Qué se ha pedido	What was asked for
+Sigue con lo que falta. Si ya no falta nada, dilo en una línea.	Carry on with what is left. If nothing is left, say so in one line.
+Solo	On its own
+Solo si lo pides tú, en el tanto por ciento que hay debajo de donde escribes.	Only if you ask for it, in the percentage below where you write.
+Una copia de lo que hablas con Claude	A copy of what you say with Claude
+Van a la papelera de Windows. Lo que aún guarde Claude sigue ahí	They go to the Windows recycle bin. Whatever Claude still has stays there

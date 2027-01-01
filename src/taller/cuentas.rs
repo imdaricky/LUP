@@ -1,14 +1,15 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! «Tus IA» en la ventana: se abre por encima de todo, y desde ahí o desde un chat se instala una IA, se entra con su
-//! cuenta o se pone al día.
+//! «Agentes» en la ventana: se abre por encima de todo, y desde ahí o desde un chat se instala una IA, se entra con su
+//! cuenta, se pone al día o se le pone una clave.
 
 use std::time::Duration;
 
 use gpui_kit::*;
 
 use super::{Taller, Vivo};
-use crate::cuentas::{AvisoPanel, Cuentas, Panel, Paso};
+use crate::cuentas::{Agentes, AvisoAgentes, Cuentas, Paso, Pestana};
 use crate::ias::{Ia, Instaladas};
+use crate::idioma::t;
 
 /// Lo que tarda en cerrarse del todo el programa de una IA al soltarla: en uso, Windows no deja cambiarlo.
 const SE_CIERRA: Duration = Duration::from_millis(2_500);
@@ -18,20 +19,7 @@ const SIN_PRISA: Duration = Duration::from_secs(3);
 impl Taller {
     /// Con `ia`, ya desplegada; y con `paso`, empezándolo.
     pub(super) fn abre_tus_ias(&mut self, ia: Option<Ia>, paso: Option<Paso>, window: &mut Window, cx: &mut Context<Self>) {
-        let panel = cx.new(|cx| Panel::nuevo(ia, window, cx));
-        let oye = cx.subscribe_in(&panel, window, |este, _, aviso, window, cx| match aviso {
-            AvisoPanel::Pide(ia, paso) => este.da_el_paso(*ia, *paso, cx),
-            AvisoPanel::Usa(ia) => {
-                este.tus_ias = None;
-                este.hilo_nuevo(window, cx);
-                este.el_lanzador(window, cx).update(cx, |lanzador, cx| lanzador.solo_con(*ia, cx));
-            }
-            AvisoPanel::Cierra => {
-                este.tus_ias = None;
-                este.vuelve(window, cx);
-            }
-        });
-        self.tus_ias = Some((panel, oye));
+        self.abre_los_agentes(Pestana::Conectar, ia, window, cx);
         // Si hace falta instalar algo más, antes se cuenta.
         let sin_preguntar = |ia: Ia| !(ia.pide_node() && Instaladas::npm(cx).is_none());
         if let (Some(ia), Some(paso)) = (ia, paso)
@@ -39,6 +27,33 @@ impl Taller {
         {
             self.da_el_paso(ia, paso, cx);
         }
+        cx.notify();
+    }
+
+    pub(super) fn abre_las_claves(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.abre_los_agentes(Pestana::Claves, None, window, cx);
+    }
+
+    fn abre_los_agentes(&mut self, en: Pestana, ia: Option<Ia>, window: &mut Window, cx: &mut Context<Self>) {
+        let hoja = cx.new(|cx| Agentes::nueva(en, ia, window, cx));
+        let oye = cx.subscribe_in(&hoja, window, |este, _, aviso, window, cx| match aviso {
+            AvisoAgentes::Pide(ia, paso) => este.da_el_paso(*ia, *paso, cx),
+            AvisoAgentes::Usa(ia) => {
+                (este.agentes, este.ayuda) = (None, None);
+                este.hilo_nuevo(window, cx);
+                este.el_lanzador(window, cx).update(cx, |lanzador, cx| lanzador.solo_con(*ia, cx));
+            }
+            AvisoAgentes::Cierra => {
+                este.agentes = None;
+                cx.notify();
+                // Se puede haber venido desde «El lobo te ayuda».
+                match &este.ayuda {
+                    Some((panel, _)) => panel.focus_handle(cx).focus(window, cx),
+                    None => este.vuelve(window, cx),
+                }
+            }
+        });
+        self.agentes = Some((hoja, oye));
         cx.notify();
     }
 
@@ -58,7 +73,7 @@ impl Taller {
         let charlas = self.vivos.values().filter_map(|vivo| if let Vivo::Charla(charla) = vivo { Some(charla.clone()) } else { None });
         let suyas: Vec<_> = charlas.filter(|charla| charla.read(cx).hilo.ia == ia).collect();
         if suyas.iter().any(|charla| charla.read(cx).ocupada()) {
-            let porque = "Está trabajando en un chat: prueba cuando acabe.";
+            let porque = t!("Está trabajando en un chat: prueba cuando acabe.");
             return Cuentas::no_puede(ia, Paso::PonAlDia, porque.into(), cx);
         }
         let abiertas = suyas.iter().filter(|charla| charla.update(cx, |charla, _| charla.descansa())).count();

@@ -8,7 +8,9 @@ CÓMO SE ABRE
 2. Abre Lup.exe.
 3. La primera vez, Windows puede decir que no conoce el programa, porque no lleva una firma de pago. Si lo has
    bajado de la página de Lup, pulsa «Más información» y «Ejecutar de todas formas».
-4. Elige una carpeta y una IA. Las que no tengas se instalan desde «Otra IA».
+4. Elige una carpeta y una IA. Las que no tengas se instalan desde «Agentes».
+
+Sale en español o en inglés, como tu Windows. Se cambia en Ajustes, «Idioma».
 
 MUCHOS CHATS A LA VEZ
 Los paneles se colocan solos. Ctrl N, o Alt Intro, abre un hilo al lado; Alt y las flechas van de uno a otro; Alt F
@@ -21,8 +23,8 @@ Windows 11 y tu propia cuenta en cada IA. Lo que cueste cada una se lo pagas a e
 QUÉ GUARDA
 Tus hilos y tus gustos, en %APPDATA%\Lup, en tu ordenador. Si lo usabas cuando se llamaba Llop, la primera vez los
 trae de %APPDATA%\Llop y no borra nada. Si pones una clave, la guarda Windows, cifrada, en su Administrador de
-credenciales, y no Lup. Si tienes Discord abierto, en tu perfil sale que estás con Lup, con qué IA y cuántos hilos;
-nunca en qué carpeta ni de qué va. Se quita en Ajustes, «Que se vea en Discord».
+credenciales, y no Lup. Que en tu perfil de Discord salga que estás con Lup está apagado. Si lo enciendes en Ajustes, dice
+con qué IA y cuántos hilos; nunca en qué carpeta ni de qué va.
 
 PARA QUITARLO
 Si has usado las copias del proyecto, quítalas antes desde Lup. Luego borra la carpeta y, si no quieres conservar tus

@@ -16,13 +16,15 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, SystemTime};
 
-use gpui_kit::{App, BorrowAppContext as _, Global};
+use gpui_kit::{App, AppContext as _, BorrowAppContext as _, Global};
 use serde::{Deserialize, Serialize};
 
-pub use almacen::Almacen;
+pub use almacen::{Almacen, huella};
+pub use foto::es_secreto;
 pub use quien::{Cambiado, Mano};
 
 use crate::guardado::{Lectura, escribe_json, lee_json};
+use crate::idioma::{di, t};
 use crate::piezas::ahora;
 use foto::{Hojas, Sabido};
 
@@ -44,6 +46,8 @@ pub struct Punto {
     /// El número del mensaje que lo empezó, en cuanto la IA lo dice.
     mensaje: Option<String>,
     cuando: u64,
+    /// Cuándo acabó, contado como su `id`.
+    acabo: Option<u64>,
     antes: Option<String>,
     despues: Option<String>,
     /// Por qué no hay foto de antes.
@@ -62,6 +66,8 @@ pub struct Mirado {
     pub cambiados: Vec<Cambiado>,
     /// Han cambiado, pero no se guardó cómo estaban: ocupan demasiado, o alguien los tocó en ese momento.
     pub sin_guardar: Vec<String>,
+    /// Había otro chat trabajando en la carpeta: lo que no conste de quién es puede ser suyo.
+    pub acompanada: bool,
 }
 
 enum Pide {
@@ -71,6 +77,7 @@ enum Pide {
     Numera { hilo: u64, mensaje: String },
     Acaba { hilo: u64, tocados: Vec<String> },
     Mira { hilo: u64, mensaje: String, contesta: smol::channel::Sender<Result<Mirado, String>> },
+    Cambia { id: u64, hilo: u64, hace: Box<dyn FnOnce() -> Vec<PathBuf> + Send> },
 }
 
 #[derive(Default)]
@@ -82,6 +89,11 @@ pub struct Puntos {
 
 impl Global for Puntos {}
 
+/// Un encargo de «/away» apunta lo suyo con otro número, para no mezclarlo con lo de cada turno del mismo chat.
+pub fn del_encargo(hilo: u64) -> u64 {
+    u64::MAX - hilo
+}
+
 impl Puntos {
     pub fn abre(datos: &Path) -> Self {
         let aqui = datos.to_path_buf();
@@ -89,9 +101,21 @@ impl Puntos {
         Self { datos: datos.into(), ..Self::default() }
     }
 
+    /// En las pruebas de una pieza suelta no hay dónde guardar.
+    fn hay(cx: &App) -> bool {
+        cx.try_global::<Self>().is_some_and(|este| !este.datos.as_os_str().is_empty())
+    }
+
+    /// Dos seguidos no pueden llamarse igual, y el siguiente tiene que ir detrás.
+    fn otro_numero(desde: SystemTime, cx: &mut App) -> u64 {
+        cx.update_global::<Self, _>(|este, _| {
+            este.siguiente = foto::en_nanos(desde).max(este.siguiente + 1);
+            este.siguiente
+        })
+    }
+
     fn pide(raiz: &Path, pide: Pide, cx: &mut App) {
-        // En las pruebas de una pieza suelta no hay dónde guardar.
-        if !cx.try_global::<Self>().is_some_and(|este| !este.datos.as_os_str().is_empty()) {
+        if !Self::hay(cx) {
             return;
         }
         cx.update_global::<Self, _>(|este, _| {
@@ -117,17 +141,11 @@ impl Puntos {
 
     /// Se le acaba de escribir. El mensaje sale sin esperar a la foto.
     pub fn empieza(hilo: u64, raiz: &Path, cx: &mut App) {
-        let desde = SystemTime::now();
-        // Dos seguidos no pueden llamarse igual, y el siguiente tiene que ir detrás.
-        let Some(id) = cx.has_global::<Self>().then(|| {
-            cx.update_global::<Self, _>(|este, _| {
-                este.siguiente = foto::en_nanos(desde).max(este.siguiente + 1);
-                este.siguiente
-            })
-        }) else {
-            return;
-        };
-        Self::pide(raiz, Pide::Empieza { id, hilo, desde }, cx);
+        if Self::hay(cx) {
+            let desde = SystemTime::now();
+            let id = Self::otro_numero(desde, cx);
+            Self::pide(raiz, Pide::Empieza { id, hilo, desde }, cx);
+        }
     }
 
     /// La IA ha dicho cómo llama al mensaje.
@@ -145,6 +163,29 @@ impl Puntos {
     pub fn mira(hilo: u64, raiz: &Path, mensaje: &str, cx: &mut App) -> smol::channel::Receiver<Result<Mirado, String>> {
         let (contesta, espera) = smol::channel::bounded(1);
         Self::pide(raiz, Pide::Mira { hilo, mensaje: mensaje.into(), contesta }, cx);
+        espera
+    }
+
+    /// Cambia archivos por cuenta de un chat, como al volver atrás. Cuenta como otro turno suyo: si no, al volver otra vez
+    /// parecería que los ha cambiado otra mano. `hace` dice también cuáles ha cambiado. Contesta en cuanto están.
+    pub fn cambia<T: Send + 'static>(
+        hilo: u64,
+        raiz: &Path,
+        hace: impl FnOnce() -> (T, Vec<PathBuf>) + Send + 'static,
+        cx: &mut App,
+    ) -> smol::channel::Receiver<T> {
+        let (contesta, espera) = smol::channel::bounded(1);
+        let hace = move || {
+            let (dicho, cambiados) = hace();
+            contesta.send_blocking(dicho).ok();
+            cambiados
+        };
+        if Self::hay(cx) {
+            let id = Self::otro_numero(SystemTime::now(), cx);
+            Self::pide(raiz, Pide::Cambia { id, hilo, hace: Box::new(hace) }, cx);
+        } else {
+            cx.background_spawn(async move { drop(hace()) }).detach();
+        }
         espera
     }
 }
@@ -238,11 +279,21 @@ impl Libreta {
                 let despues = self.retrata(None).ok().map(|(foto, _)| foto);
                 if let Some(punto) = self.el_ultimo(hilo).filter(|punto| punto.despues.is_none()) {
                     (punto.despues, punto.tocados) = (despues, tocados);
+                    punto.acabo = Some(foto::en_nanos(SystemTime::now()));
                     self.apunta();
                 }
             }
             Pide::Mira { hilo, mensaje, contesta } => {
                 contesta.send_blocking(self.mira(hilo, &mensaje)).ok();
+            }
+            Pide::Cambia { id, hilo, hace } => {
+                let antes = self.retrata(None).ok().map(|(foto, _)| foto);
+                let tocados = hace().iter().filter_map(|ruta| desde_la_carpeta(&self.raiz, &ruta.to_string_lossy())).collect();
+                let despues = self.retrata(None).ok().map(|(foto, _)| foto);
+                let acabo = Some(foto::en_nanos(SystemTime::now()));
+                self.puntos.push(Punto { id, hilo, cuando: ahora(), acabo, antes, despues, tocados, ..Punto::default() });
+                self.solo_los_ultimos(hilo);
+                self.apunta();
             }
         }
     }
@@ -275,11 +326,11 @@ impl Libreta {
 
     fn mira(&mut self, hilo: u64, mensaje: &str) -> Result<Mirado, String> {
         let suyos: Vec<Punto> = self.puntos.iter().filter(|punto| punto.hilo == hilo).cloned().collect();
-        let donde = suyos.iter().position(|punto| punto.mensaje.as_deref() == Some(mensaje)).ok_or(NO_SE_GUARDO)?;
+        let donde = suyos.iter().position(|punto| punto.mensaje.as_deref() == Some(mensaje)).ok_or(di(NO_SE_GUARDO))?;
         let suyos = &suyos[donde..];
-        let no_estan = |_| "Ya no está guardado cómo estaban.".to_string();
+        let no_estan = |_| t!("Ya no está guardado cómo estaban.").to_string();
         let Some(antes) = &suyos[0].antes else {
-            return Err(suyos[0].porque.clone().unwrap_or_else(|| NO_SE_GUARDO.into()));
+            return Err(suyos[0].porque.clone().unwrap_or_else(|| di(NO_SE_GUARDO).into()));
         };
         let antes = foto::saca(&self.almacen, antes).map_err(no_estan)?;
         let (ahora, _) = self.retrata(None).map_err(|error| error.to_string())?;
@@ -289,11 +340,21 @@ impl Libreta {
             .iter()
             .map(|punto| quien::Turno { antes: saca(&punto.antes), despues: saca(&punto.despues), tocados: &punto.tocados })
             .collect();
-        let (cambiados, mut sin_guardar) = quien::que_ha_cambiado(&antes, &ahora, &turnos);
+        // Lo de un encargo y lo de los turnos de su chat son la misma mano.
+        let es_otro = |punto: &Punto| punto.hilo != hilo && punto.hilo != del_encargo(hilo);
+        let a_la_vez = |punto: &&Punto| es_otro(punto) && punto.acabo.is_none_or(|acabo| acabo > suyos[0].id);
+        let otros: Vec<&Punto> = self.puntos.iter().filter(a_la_vez).collect();
+        let ajenos: Vec<String> = otros.iter().flat_map(|punto| punto.tocados.iter().cloned()).collect();
+        let (cambiados, mut sin_guardar) = quien::que_ha_cambiado(&antes, &ahora, &turnos, &ajenos);
         sin_guardar.extend(suyos[0].dudas.iter().cloned());
+        // Dice que los ha tocado y no salen en ninguna foto: son de los que git no mira, y no se sabe cómo estaban.
+        let salen: HashSet<String> = antes.keys().chain(ahora.keys()).map(|ruta| ruta.to_lowercase()).collect();
+        let sus_tocados = suyos.iter().flat_map(|punto| &punto.tocados);
+        sin_guardar.extend(sus_tocados.filter(|ruta| !salen.contains(&ruta.to_lowercase()) && self.raiz.join(ruta).is_file()).cloned());
         sin_guardar.sort();
         sin_guardar.dedup();
-        Ok(Mirado { almacen: self.almacen.clone(), raiz: self.raiz.clone(), cambiados, sin_guardar })
+        let acompanada = !otros.is_empty();
+        Ok(Mirado { almacen: self.almacen.clone(), raiz: self.raiz.clone(), cambiados, sin_guardar, acompanada })
     }
 
     // -----------------------------------------------------------------------------------------
@@ -354,6 +415,22 @@ mod pruebas {
     }
 
     #[test]
+    fn lo_que_cambia_un_encargo_es_suyo_aunque_lo_apunte_tambien_su_chat() {
+        let (datos, obra) = (Carpeta::nueva("puntos-encargo-datos"), Carpeta::nueva("puntos-encargo"));
+        pon(&obra, "carta.md", "helado");
+        let mut libreta = Libreta::abre(&datos, &obra);
+        let encargo = del_encargo(7);
+        libreta.hace(Pide::Empieza { id: 1, hilo: encargo, desde: SystemTime::now() });
+        libreta.hace(Pide::Numera { hilo: encargo, mensaje: "me-voy".into() });
+        turno(&mut libreta, "m1", &["carta.md"], || pon(&obra, "carta.md", "calabaza"));
+        libreta.hace(Pide::Acaba { hilo: encargo, tocados: vec!["carta.md".into()] });
+        for (hilo, mensaje) in [(encargo, "me-voy"), (7, "m1")] {
+            let mirado = libreta.mira(hilo, mensaje).unwrap();
+            assert_eq!((dichos(&mirado), mirado.acompanada), (vec![("carta.md", Mano::Suya)], false));
+        }
+    }
+
+    #[test]
     fn se_sabe_que_ha_cambiado_y_quien_sin_git() {
         let (datos, obra) = (Carpeta::nueva("puntos-datos"), Carpeta::nueva("puntos"));
         for ruta in ["a.txt", "b.txt", "c.txt", "d.txt"] {
@@ -381,6 +458,36 @@ mod pruebas {
         assert_eq!((libreta.mira(8, "m1"), libreta.mira(7, "m9")), (Err(NO_SE_GUARDO.into()), Err(NO_SE_GUARDO.into())));
         // Al abrir Lup otra vez sigue ahí.
         assert_eq!(dichos(&Libreta::abre(&datos, &obra).mira(7, "m1").unwrap()), de);
+    }
+
+    #[test]
+    fn lo_que_cambia_lup_al_volver_no_parece_de_otra_mano() {
+        let (datos, obra) = (Carpeta::nueva("puntos-cambia-datos"), Carpeta::nueva("puntos-cambia"));
+        pon(&obra, "a.txt", "uno");
+        pon(&obra, ".gitignore", "*.log");
+        let mut libreta = Libreta::abre(&datos, &obra);
+        turno(&mut libreta, "m1", &["a.txt"], || pon(&obra, "a.txt", "dos"));
+        turno(&mut libreta, "m2", &["a.txt", "b.log"], || {
+            pon(&obra, "a.txt", "tres");
+            pon(&obra, "b.log", "git no lo mira");
+        });
+        // Vuelve a m2, y sigue por otro lado.
+        let carta = obra.join("a.txt");
+        let hace = Box::new(move || {
+            fs::write(&carta, "dos").unwrap();
+            vec![carta]
+        });
+        libreta.hace(Pide::Cambia { id: libreta.puntos.last().unwrap().id + 1, hilo: 7, hace });
+        assert_eq!((libreta.mira(7, "m2").unwrap().cambiados, dichos(&libreta.mira(7, "m1").unwrap())), (vec![], vec![("a.txt", Mano::Suya)]));
+        turno(&mut libreta, "m3", &["a.txt"], || pon(&obra, "a.txt", "cuatro"));
+        let mirado = libreta.mira(7, "m1").unwrap();
+        assert_eq!((dichos(&mirado), &mirado.sin_guardar[..], mirado.acompanada), (vec![("a.txt", Mano::Suya)], &["b.log".to_string()][..], false));
+        // Otro chat, mientras, en la misma carpeta.
+        libreta.hace(Pide::Empieza { id: u64::MAX - 1, hilo: 8, desde: SystemTime::now() });
+        pon(&obra, "a.txt", "el otro");
+        libreta.hace(Pide::Acaba { hilo: 8, tocados: vec!["a.txt".into()] });
+        let mirado = libreta.mira(7, "m1").unwrap();
+        assert_eq!((dichos(&mirado), mirado.acompanada), (vec![("a.txt", Mano::Despues)], true));
     }
 
     #[test]

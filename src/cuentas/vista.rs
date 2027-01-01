@@ -1,6 +1,6 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Lo que se ve de conectar una IA: su camino, una frase que dice qué toca y sus botones. Es lo mismo en un chat al que
-//! le falta la cuenta que en «Tus IA».
+//! le falta la cuenta que en «Agentes».
 
 use std::rc::Rc;
 
@@ -12,16 +12,18 @@ use gpui_kit::*;
 use super::camino::Camino;
 use super::{Cuentas, Gestion, Paso, Situacion};
 use crate::ias::{Entra, Ia, Instaladas};
+use crate::idioma::t;
+use crate::marcar::al_portapapeles;
 use crate::tema::{ConTintes as _, FIJA};
 
 /// El botón que hace avanzar: lo que pone y lo que empieza. `None` si no hay nada que hacer, o ya se está en ello.
 pub(super) fn lo_siguiente(ia: Ia, como: Situacion, nueva: bool) -> Option<(&'static str, Paso)> {
     match como {
-        Situacion::NoEsta if ia.ficha().entra == Entra::SinCuenta => Some(("Instalar", Paso::Instala)),
-        Situacion::NoEsta => Some(("Conectar", Paso::Instala)),
-        Situacion::FaltaEntrar | Situacion::NoSeSabe => Some(("Entrar con mi cuenta", Paso::Entra)),
-        Situacion::HaFallado(paso) => Some(("Probar otra vez", paso)),
-        Situacion::Lista if nueva => Some(("Poner al día", Paso::PonAlDia)),
+        Situacion::NoEsta if ia.ficha().entra == Entra::SinCuenta => Some((t!("Instalar"), Paso::Instala)),
+        Situacion::NoEsta => Some((t!("Conectar"), Paso::Instala)),
+        Situacion::FaltaEntrar | Situacion::NoSeSabe => Some((t!("Entrar con mi cuenta"), Paso::Entra)),
+        Situacion::HaFallado(paso) => Some((t!("Probar otra vez"), paso)),
+        Situacion::Lista if nueva => Some((t!("Poner al día"), Paso::PonAlDia)),
         Situacion::Lista | Situacion::EnMarcha(_) => None,
     }
 }
@@ -35,37 +37,37 @@ fn frase(ia: Ia, como: Situacion, nueva: bool, hay_npm: bool, gestion: Option<&G
         Situacion::NoEsta | Situacion::FaltaEntrar | Situacion::NoSeSabe | Situacion::HaFallado(Paso::Entra)
             if ia == Ia::Gemini =>
         {
-            let falta = if como == Situacion::NoEsta { " Necesita además Node.js, un programa gratis." } else { "" };
-            format!(
+            let falta = if como == Situacion::NoEsta { t!(" Necesita además Node.js, un programa gratis.") } else { "" };
+            t!(
                 "En Gemini ya solo se entra con una cuenta de empresa.{} Con la tuya de siempre, usa Antigravity, que \
                  también es de Google.",
                 if hay_npm { "" } else { falta }
             )
         }
-        Situacion::NoEsta if ia.pide_node() && !hay_npm => format!(
+        Situacion::NoEsta if ia.pide_node() && !hay_npm => t!(
             "{nombre} necesita además Node.js, un programa gratis. Se instalan los dos, y Windows te pedirá permiso para el segundo."
         ),
-        Situacion::NoEsta if sin_cuenta => format!("{nombre} se instala sola y se puede usar sin cuenta: trae modelos gratis."),
-        Situacion::NoEsta => format!("{nombre} se instala sola. Después se abre tu navegador para que entres con tu cuenta."),
-        Situacion::FaltaEntrar => format!("Falta entrar en {nombre}. Se hace en tu navegador, con tu cuenta de siempre."),
+        Situacion::NoEsta if sin_cuenta => t!("{nombre} se instala sola y se puede usar sin cuenta: trae modelos gratis."),
+        Situacion::NoEsta => t!("{nombre} se instala sola. Después se abre tu navegador para que entres con tu cuenta."),
+        Situacion::FaltaEntrar => t!("Falta entrar en {nombre}. Se hace en tu navegador, con tu cuenta de siempre."),
         Situacion::NoSeSabe => {
-            format!("{nombre} está en este ordenador. Si aún no has entrado con tu cuenta, se hace en tu navegador.")
+            t!("{nombre} está en este ordenador. Si aún no has entrado con tu cuenta, se hace en tu navegador.")
         }
-        Situacion::Lista if nueva => format!("Hay un {nombre} más nuevo, y puede traer modelos nuevos."),
-        Situacion::Lista => format!("{nombre} está lista. Elígela y empieza."),
-        Situacion::EnMarcha(Paso::Instala) => format!("Instalando {nombre}. Mientras, puedes seguir a lo tuyo."),
-        Situacion::EnMarcha(Paso::PonAlDia) => format!("Poniendo {nombre} al día. Lo que tengas hablado con ella no se pierde."),
+        Situacion::Lista if nueva => t!("Hay un {nombre} más nuevo, y puede traer modelos nuevos."),
+        Situacion::Lista => t!("{nombre} está lista. Elígela y empieza."),
+        Situacion::EnMarcha(Paso::Instala) => t!("Instalando {nombre}. Mientras, puedes seguir a lo tuyo."),
+        Situacion::EnMarcha(Paso::PonAlDia) => t!("Poniendo {nombre} al día. Lo que tengas hablado con ella no se pierde."),
         Situacion::EnMarcha(Paso::Entra) if gestion.is_some_and(|gestion| gestion.codigo.is_some()) => {
-            "Escribe este código en la página que se ha abierto, y vuelve. Esto sigue solo.".into()
+            t!("Escribe este código en la página que se ha abierto, y vuelve. Esto sigue solo.").into()
         }
         Situacion::EnMarcha(Paso::Entra) => {
-            "Se abre tu navegador. Entra allí con tu cuenta y vuelve: esto sigue solo.".into()
+            t!("Se abre tu navegador. Entra allí con tu cuenta y vuelve: esto sigue solo.").into()
         }
         Situacion::HaFallado(paso) => {
             let que = match paso {
-                Paso::Instala => format!("No se ha podido instalar {nombre}."),
-                Paso::Entra => format!("No se ha podido entrar en {nombre}."),
-                Paso::PonAlDia => format!("No se ha podido poner {nombre} al día."),
+                Paso::Instala => t!("No se ha podido instalar {nombre}."),
+                Paso::Entra => t!("No se ha podido entrar en {nombre}."),
+                Paso::PonAlDia => t!("No se ha podido poner {nombre} al día."),
             };
             let porque = gestion.and_then(|gestion| gestion.fallo.as_deref()).unwrap_or_default();
             [que.as_str(), porque].join(" ").trim().to_string()
@@ -111,24 +113,24 @@ impl RenderOnce for Conexion {
         });
         let copia = |que: String, id: &'static str, nombre: &'static str| {
             Button::new(id).small().outline().label(nombre).on_click(move |_, _, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(que.clone()));
+                al_portapapeles(que.clone(), cx);
             })
         };
         let abre = enlace.clone().filter(|_| en_marcha).map(|enlace| {
-            Button::new("abre").small().outline().label("Abrir otra vez").on_click(move |_, _, cx| cx.open_url(&enlace))
+            Button::new("abre").small().outline().label(t!("Abrir otra vez")).on_click(move |_, _, cx| cx.open_url(&enlace))
         });
-        let copia_el_enlace = enlace.filter(|_| en_marcha && codigo.is_none()).map(|enlace| copia(enlace, "copia", "Copiar el enlace"));
-        let copia_el_codigo = codigo.clone().filter(|_| en_marcha).map(|codigo| copia(codigo, "copia-codigo", "Copiar el código"));
+        let copia_el_enlace = enlace.filter(|_| en_marcha && codigo.is_none()).map(|enlace| copia(enlace, "copia", t!("Copiar el enlace")));
+        let copia_el_codigo = codigo.clone().filter(|_| en_marcha).map(|codigo| copia(codigo, "copia-codigo", t!("Copiar el código")));
         let con_codigo = queda_el_codigo.then(|| {
             Button::new("con-codigo")
                 .small()
                 .ghost()
-                .label("No se abre")
-                .tooltip("Entrar con un código, en este ordenador o en el móvil")
+                .label(t!("No se abre"))
+                .tooltip(t!("Entrar con un código, en este ordenador o en el móvil"))
                 .on_click(move |_, _, cx| Cuentas::entra_con_codigo(ia, cx))
         });
         let deja = (en_marcha || mal).then(|| {
-            let nombre = if mal { "Dejarlo" } else { "Cancelar" };
+            let nombre = if mal { t!("Dejarlo") } else { t!("Cancelar") };
             Button::new("deja").small().ghost().label(nombre).on_click(move |_, _, cx| Cuentas::cancela(ia, cx))
         });
         let hay_botones = siguiente.is_some() || en_marcha || mal;

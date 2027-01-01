@@ -18,6 +18,7 @@ use crate::agentes::{Agente, ComoVa, lo_ultimo};
 use crate::charla::{Charla, Pieza, Toque};
 use crate::efectos::tendida;
 use crate::hilo::{Estado, glifo};
+use crate::idioma::t;
 use crate::modelos;
 use crate::motor::{Orden, en_llano};
 use crate::piezas::{Pulsable as _, boton, con_puntos, duracion};
@@ -250,7 +251,7 @@ impl Conversacion {
                 .overflow_y_scroll()
                 .children(ven.iter().map(|uno| self.fila_de_un_agente(uno, cx)))
                 .when(callan > 0, |filas| {
-                    let dicho = if callan == 1 { "Ver el que ya ha acabado".into() } else { format!("Ver los {callan} que ya han acabado") };
+                    let dicho = if callan == 1 { t!("Ver el que ya ha acabado").into() } else { t!("Ver los {callan} que ya han acabado") };
                     filas.child(
                         div()
                             .id("los-acabados")
@@ -294,7 +295,7 @@ impl Conversacion {
         let para: Vec<String> =
             self.agentes.de_la_barra().filter(|uno| uno.en_marcha()).filter_map(|uno| uno.para.clone()).collect();
         let estado = if sigue { Estado::Trabaja } else { Estado::Lista };
-        let nombre = if plegada { "Ver los agentes" } else { "Plegar los agentes" };
+        let nombre = if plegada { t!("Ver los agentes") } else { t!("Plegar los agentes") };
         div()
             .id("cabecera-de-los-agentes")
             .pulsable(nombre)
@@ -311,8 +312,8 @@ impl Conversacion {
                         .ghost()
                         .xsmall()
                         .icon(Icon::new(IconName::Workflow))
-                        .label("Esquema")
-                        .tooltip("Ver a todos y lo que hace cada uno (Ctrl Mayús E)")
+                        .label(t!("Esquema"))
+                        .tooltip(t!("Ver a todos y lo que hace cada uno (Ctrl Mayús E)"))
                         .on_click(cx.listener(|_, _, _, cx| {
                             cx.stop_propagation();
                             cx.emit(AvisoHilo::Esquema);
@@ -320,7 +321,7 @@ impl Conversacion {
                 )
             })
             .when(para.len() > 1, |fila| {
-                fila.child(Button::new("para-todos").ghost().xsmall().label("Parar todos").on_click(cx.listener(
+                fila.child(Button::new("para-todos").ghost().xsmall().label(t!("Parar todos")).on_click(cx.listener(
                     move |este, _, _, cx| {
                         cx.stop_propagation();
                         para.iter().for_each(|uno| este.para_a(uno.clone(), cx));
@@ -344,11 +345,11 @@ impl Conversacion {
         let va = self.charla.por_donde_va().filter(|_| self.trabaja() || self.agentes.trabajando() > 0)?;
         let t = cx.t();
         let parte = va.hechas as f32 / va.todas as f32;
-        let dicho = va.ahora.unwrap_or_else(|| "Todos los pasos, hechos".into());
+        let dicho = va.ahora.unwrap_or_else(|| t!("Todos los pasos, hechos").into());
         Some(
             div()
                 .id("los-pasos")
-                .pulsable("Ver todos los pasos")
+                .pulsable(t!("Ver todos los pasos"))
                 .h_flex()
                 .flex_none()
                 .gap_2()
@@ -359,7 +360,7 @@ impl Conversacion {
                 .child(div().w(px(22.)).flex_none().child(Icon::new(IconName::ListChecks).small().text_color(t.lana_tenue())))
                 .child(div().flex_1().min_w_0().truncate().child(dicho))
                 .child(div().w(px(72.)).flex_none().child(tendida(parte, None, 6., t.lana(), t.hebra_fuerte())))
-                .child(div().flex_none().text_xs().text_color(t.lana_tenue()).child(format!("{} de {}", va.hechas, va.todas)))
+                .child(div().flex_none().text_xs().text_color(t.lana_tenue()).child(t!("{} de {}", va.hechas, va.todas)))
                 .on_click(cx.listener(|este, _, window, cx| {
                     este.pon(Hoja::Chat, window, cx);
                     if let Some(ix) = este.charla.piezas.iter().rposition(|pieza| matches!(pieza, Pieza::Lista(_))) {
@@ -383,11 +384,11 @@ impl Conversacion {
         let sigue = agente.en_marcha();
         let te_espera = self.te_espera(agente);
         let estado = if te_espera { Estado::Espera } else { como_se_dibuja(agente.va) };
-        let ahora = if te_espera { "Te pide permiso".into() } else { agente.ahora() };
+        let ahora = if te_espera { t!("Te pide permiso").into() } else { agente.ahora() };
         let color = if agente.va == ComoVa::Bien { t.lana_tenue() } else { estado.color(&t) };
         let ancha = !estrecha(self.hueco);
         let para = agente.para.clone().filter(|_| sigue).map(|para| {
-            boton(SharedString::from(format!("para-{id}")), IconName::Square, format!("Parar solo esto: {}", agente.tarea))
+            boton(SharedString::from(format!("para-{id}")), IconName::Square, t!("Parar solo esto: {}", agente.tarea))
                 .xsmall()
                 .on_click(cx.listener(move |este, _, _, cx| {
                     cx.stop_propagation();
@@ -404,7 +405,7 @@ impl Conversacion {
             .rounded(crate::tema::esquina(7.))
             .when(se_mira, |fila| fila.bg(t.pulsado().opacity(0.7)))
             .when(se_ve, |fila| {
-                fila.pulsable(format!("Ver lo que hace: {}", agente.tarea))
+                fila.pulsable(t!("Ver lo que hace: {}", agente.tarea))
                     .cursor_pointer()
                     .when(!se_mira, |fila| fila.hover(|fila| fila.bg(t.roce().opacity(0.7))))
                     .on_click(cx.listener(move |este, _, _, cx| este.mira_a(&id, cx)))
@@ -440,12 +441,12 @@ impl Conversacion {
         let t = cx.t();
         let pasa = |adelante: bool, cx: &mut Context<Self>| {
             let (id, icono, nombre) = match adelante {
-                false => ("el-anterior", IconName::ChevronUp, "El anterior (Alt ↑)"),
-                true => ("el-siguiente", IconName::ChevronDown, "El siguiente (Alt ↓)"),
+                false => ("el-anterior", IconName::ChevronUp, t!("El anterior (Alt ↑)")),
+                true => ("el-siguiente", IconName::ChevronDown, t!("El siguiente (Alt ↓)")),
             };
             boton(id, icono, nombre).xsmall().on_click(cx.listener(move |este, _, _, cx| este.mira_al_otro(adelante, cx)))
         };
-        let cuenta = format!("{} de {}", va + 1, todos.len());
+        let cuenta = t!("{} de {}", va + 1, todos.len());
         Some(
             div()
                 .h_flex()
@@ -469,12 +470,12 @@ impl Conversacion {
             tipo.map(str::to_string),
             self.modelo_de(agente, cx),
             Some(duracion(agente.lleva().as_secs())),
-            (ancha && agente.gastado > 0).then(|| format!("{} fichas", con_puntos(agente.gastado))),
+            (ancha && agente.gastado > 0).then(|| t!("{} fichas", con_puntos(agente.gastado))),
             match tocados.as_slice() {
                 _ if !ancha => None,
                 [] => None,
-                [uno] => Some(format!("Ha cambiado {uno}")),
-                varios => Some(format!("Ha cambiado {} archivos", varios.len())),
+                [uno] => Some(t!("Ha cambiado {uno}")),
+                varios => Some(t!("Ha cambiado {} archivos", varios.len())),
             },
         ]
         .into_iter()
@@ -501,7 +502,7 @@ impl Conversacion {
                                 .small()
                                 .icon(Icon::new(IconName::ArrowLeft))
                                 .when(!justa, |boton| boton.label(self.hoja().vuelve()))
-                                .tooltip(format!("{} (Esc)", self.hoja().vuelve()))
+                                .tooltip(t!("{} (Esc)", self.hoja().vuelve()))
                                 .accessibility_label(self.hoja().vuelve())
                                 .ml(px(-8.))
                                 .on_click(cx.listener(|este, _, window, cx| este.vuelve_a_la_hoja(window, cx))),
@@ -523,7 +524,7 @@ impl Conversacion {
                             Button::new("para-al-que-se-mira")
                                 .outline()
                                 .xsmall()
-                                .label("Parar")
+                                .label(t!("Parar"))
                                 .on_click(cx.listener(move |este, _, _, cx| este.para_a(para.clone(), cx)))
                         })),
                 )

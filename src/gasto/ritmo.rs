@@ -2,6 +2,7 @@
 //! Si lo que queda del plan llega hasta que se reinicie, al ritmo que se lleva. Es una cuenta sencilla y a la vista: lo
 //! gastado desde que empezó esa ventana, repartido por igual en lo que falta.
 
+use crate::idioma::{di, en_ingles, t};
 use crate::motor::Limite;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -46,27 +47,27 @@ impl Llega {
     pub fn corto(self) -> &'static str {
         match self {
             Self::Pronto => "",
-            Self::Si(JUSTO..) => "Te llega justo",
-            Self::Si(_) => "Te llega",
-            Self::No { .. } => "No te llega",
-            Self::Acabado => "Se ha acabado",
+            Self::Si(JUSTO..) => t!("Te llega justo"),
+            Self::Si(_) => t!("Te llega"),
+            Self::No { .. } => t!("No te llega"),
+            Self::Acabado => t!("Se ha acabado"),
         }
     }
 
     /// `de_aqui` pasa unos segundos a la hora de este ordenador.
     pub fn largo(self, reinicia: u64, de_aqui: impl Fn(u64) -> u64, ahora: u64) -> String {
         match self {
-            Self::Pronto => "Aún es pronto para saber si te llega.".into(),
+            Self::Pronto => t!("Aún es pronto para saber si te llega.").into(),
             Self::Si(al_final) => {
-                let justo = if al_final >= JUSTO { " justo" } else { "" };
-                format!("A este ritmo te llega{justo}: acabarías en el {} %.", (al_final * 100.).round())
+                let justo = if al_final >= JUSTO { t!(" justo") } else { "" };
+                t!("A este ritmo te llega{justo}: acabarías en el {} %.", (al_final * 100.).round())
             }
-            Self::No { se_acaba } => format!(
+            Self::No { se_acaba } => t!(
                 "A este ritmo no te llega: se acaba {}, {} antes.",
                 momento(de_aqui(se_acaba), de_aqui(ahora)),
                 rato(reinicia.saturating_sub(se_acaba)),
             ),
-            Self::Acabado => "Se ha acabado.".into(),
+            Self::Acabado => t!("Se ha acabado.").into(),
         }
     }
 }
@@ -77,17 +78,21 @@ pub fn momento(cuando: u64, ahora: u64) -> String {
     const DIAS: [&str; 7] = ["jueves", "viernes", "sábado", "domingo", "lunes", "martes", "miércoles"];
     let (dia, hoy) = (cuando / DIA, ahora / DIA);
     let (hora, minuto) = (cuando % DIA / HORA, cuando % HORA / 60);
-    let a_las = format!("a {} {hora}:{minuto:02}", if hora == 1 { "la" } else { "las" });
+    let a_las = match hora {
+        _ if en_ingles() => format!("at {hora}:{minuto:02}"),
+        1 => format!("a la 1:{minuto:02}"),
+        _ => format!("a las {hora}:{minuto:02}"),
+    };
     match dia.saturating_sub(hoy) {
-        0 => format!("hoy {a_las}"),
-        1 => format!("mañana {a_las}"),
-        2..=6 => format!("el {} {a_las}", DIAS[(dia % 7) as usize]),
+        0 => t!("hoy {a_las}"),
+        1 => t!("mañana {a_las}"),
+        2..=6 => t!("el {} {a_las}", di(DIAS[(dia % 7) as usize])),
         _ => fecha(dia),
     }
 }
 
 /// «el 3 de enero», de los días que han pasado desde 1970.
-fn fecha(dia: u64) -> String {
+pub fn fecha(dia: u64) -> String {
     const MESES: [&str; 12] = [
         "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre",
         "diciembre",
@@ -97,7 +102,7 @@ fn fecha(dia: u64) -> String {
     let anyo = (resto - resto / 1_460 + resto / 36_524 - resto / 146_096) / 365;
     let del_anyo = resto - (365 * anyo + anyo / 4 - anyo / 100);
     let mes = (5 * del_anyo + 2) / 153;
-    format!("el {} de {}", del_anyo - (153 * mes + 2) / 5 + 1, MESES[((mes + 2) % 12) as usize])
+    t!("el {} de {}", del_anyo - (153 * mes + 2) / 5 + 1, di(MESES[((mes + 2) % 12) as usize]))
 }
 
 /// «2 h 10 min», «4 días».
@@ -107,7 +112,7 @@ pub fn rato(falta: u64) -> String {
         0..HORA => format!("{} min", minutos + 1),
         _ if horas < 10 && minutos > 0 => format!("{horas} h {minutos} min"),
         _ if horas < 48 => format!("{horas} h"),
-        _ => format!("{} días", falta / DIA),
+        _ => t!("{} días", falta / DIA),
     }
 }
 

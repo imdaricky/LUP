@@ -8,8 +8,9 @@ use gpui_kit::component::{Icon, Selectable as _, Sizable as _, StyledExt as _};
 use gpui_kit::*;
 
 use super::{AvisoCambios, Cambios, Mira, Mirado, Turnos};
+use crate::idioma::t;
 use crate::marcar::Zona;
-use crate::piezas::{hace, nombre_de};
+use crate::piezas::{es_ahora, es_ayer, hace, nombre_de};
 use crate::taller::enumera;
 use crate::tema::ConTintes as _;
 
@@ -35,11 +36,11 @@ impl Cambios {
         let sin_git = |error: &str| error.contains("not a git repository");
         let (titulo, detalle) = match &self.mirado {
             Mirado::Mirando => return None,
-            Mirado::SinGit(error) if self.copia.is_some() => ("Esta copia no se puede mirar".into(), error.clone()),
+            Mirado::SinGit(error) if self.copia.is_some() => (t!("Esta copia no se puede mirar").into(), error.clone()),
             Mirado::SinGit(error) if sin_git(error) => {
-                ("Esta carpeta no usa git".into(), "Sin git no se puede saber qué ha cambiado.".into())
+                (t!("Esta carpeta no usa git").into(), t!("Sin git no se puede saber qué ha cambiado.").into())
             }
-            Mirado::SinGit(error) => ("Git no ha contestado".into(), error.clone()),
+            Mirado::SinGit(error) => (t!("Git no ha contestado").into(), error.clone()),
             Mirado::Foto if self.filas.is_empty() => self.por_que_no_hay_nada(cx),
             Mirado::Foto => return None,
         };
@@ -63,23 +64,23 @@ impl Cambios {
 
     fn por_que_no_hay_nada(&self, cx: &App) -> (String, String) {
         if self.copia.is_some() {
-            return ("Nada por ahora".into(), "Aquí sale lo que vaya cambiando en su copia.".into());
+            return (t!("Nada por ahora").into(), t!("Aquí sale lo que vaya cambiando en su copia.").into());
         }
         match (self.mira, self.turno(cx)) {
             (Mira::Todo, _) => {
-                let donde = format!("{}, en la rama {}.", nombre_de(&self.proyecto), self.foto.rama);
-                ("No hay nada sin guardar".into(), donde)
+                let donde = t!("{}, en la rama {}.", nombre_de(&self.proyecto), self.foto.rama);
+                (t!("No hay nada sin guardar").into(), donde)
             }
             (Mira::LoUltimo(_), None) => (
-                "Aún no hay nada que enseñar".into(),
-                "Aquí sale lo que cambie una IA desde el último mensaje que le escribas en un chat de esta carpeta.".into(),
+                t!("Aún no hay nada que enseñar").into(),
+                t!("Aquí sale lo que cambie una IA desde el último mensaje que le escribas en un chat de esta carpeta.").into(),
             ),
             (Mira::LoUltimo(_), Some(turno)) if turno.acabo.is_none() => {
-                (format!("{} aún no ha cambiado nada", self.la_ia(cx)), "Aquí va saliendo lo que cambie.".into())
+                (t!("{} aún no ha cambiado nada", self.la_ia(cx)), t!("Aquí va saliendo lo que cambie.").into())
             }
             (Mira::LoUltimo(_), Some(_)) => {
-                let detalle = "Desde tu último mensaje en ese chat, no ha cambiado ningún archivo que git siga.";
-                (format!("{} no ha cambiado nada", self.la_ia(cx)), detalle.into())
+                let detalle = t!("Desde tu último mensaje en ese chat, no ha cambiado ningún archivo que git siga.");
+                (t!("{} no ha cambiado nada", self.la_ia(cx)), detalle.into())
             }
         }
     }
@@ -123,14 +124,14 @@ impl Cambios {
         };
         let sin_mandar = self.sin_mandar().len();
         let (lo_ultimo, manda) = match self.estrecha {
-            true => ("Lo último".to_string(), format!("Mandar ({sin_mandar})")),
+            true => (t!("Lo último").to_string(), t!("Mandar ({sin_mandar})")),
             false => {
                 let ia = self.la_ia(cx);
-                (format!("Lo último de {ia}"), format!("Mandar a {ia} ({sin_mandar})"))
+                (t!("Lo último de {ia}"), t!("Mandar a {ia} ({sin_mandar})"))
             }
         };
         let vistos = self.tocados.iter().filter(|tocado| self.vistos.contains(&tocado.ruta)).count();
-        let vistos = (vistos > 0).then(|| format!("{vistos} de {} vistos", self.tocados.len()));
+        let vistos = (vistos > 0).then(|| t!("{vistos} de {} vistos", self.tocados.len()));
         div()
             .h_flex()
             .flex_none()
@@ -147,7 +148,7 @@ impl Cambios {
                     .rounded(crate::tema::esquina(9.))
                     .border_1()
                     .border_color(t.hebra())
-                    .child(una("mira-todo", "Todo".into(), todo).flex_none().on_click(cx.listener(|este, _, _, cx| {
+                    .child(una("mira-todo", t!("Todo").into(), todo).flex_none().on_click(cx.listener(|este, _, _, cx| {
                         este.pasa_a_mirar(Mira::Todo, cx);
                     })))
                     .child(una("mira-lo-ultimo", lo_ultimo, !todo).on_click(cx.listener(
@@ -167,7 +168,7 @@ impl Cambios {
                     .small()
                     .icon(Icon::new(IconName::MessageSquare))
                     .label(manda)
-                    .tooltip("Manda tus comentarios. Antes ves lo que se manda y a qué chat")
+                    .tooltip(t!("Manda tus comentarios. Antes ves lo que se manda y a qué chat"))
                     .on_click(cx.listener(|este, _, window, cx| {
                         cx.emit(AvisoCambios::QueChats);
                         este.prepara_el_envio(window, cx);
@@ -187,7 +188,7 @@ impl Cambios {
         }
         let suyo = con_turno.iter().find(|(hilo, _)| *hilo == este_hilo).map(|(_, titulo)| titulo.clone())?;
         let este = cx.entity().downgrade();
-        let boton = Button::new("de-que-chat").ghost().small().label(suyo).tooltip("De qué chat");
+        let boton = Button::new("de-que-chat").ghost().small().label(suyo).tooltip(t!("De qué chat"));
         Some(boton.dropdown_caret(true).dropdown_menu_with_anchor(Anchor::TopLeft, move |menu, _, _| {
             con_turno.iter().fold(menu, |menu, (hilo, titulo)| {
                 let (este, hilo) = (este.clone(), *hilo);
@@ -214,37 +215,37 @@ impl Cambios {
         if self.mira == Mira::Todo {
             // El proyecto es una parte del repositorio, y aquí sale entero.
             if !self.foto.prefijo.is_empty() {
-                frases.push(format!("Se ve todo «{}», no solo «{}».", nombre_de(&self.foto.raiz), nombre_de(&self.proyecto)));
+                frases.push(t!("Se ve todo «{}», no solo «{}».", nombre_de(&self.foto.raiz), nombre_de(&self.proyecto)));
             }
             return frases;
         }
         let Some(turno) = self.turno(cx) else { return frases };
         let cuando = match (turno.acabo, hace(turno.empezo)) {
-            (_, rato) if rato == "ahora" => "Desde tu último mensaje, hace un momento".into(),
-            (_, rato) if rato == "ayer" => "Desde tu último mensaje, ayer".into(),
-            (_, rato) => format!("Desde tu último mensaje, hace {rato}"),
+            (_, rato) if es_ahora(&rato) => t!("Desde tu último mensaje, hace un momento").into(),
+            (_, rato) if es_ayer(&rato) => t!("Desde tu último mensaje, ayer").into(),
+            (_, rato) => t!("Desde tu último mensaje, hace {rato}"),
         };
-        let sigue = if turno.acabo.is_none() { ". Sigue trabajando" } else { "" };
+        let sigue = if turno.acabo.is_none() { t!(". Sigue trabajando") } else { "" };
         frases.push(format!("{cuando}{sigue}."));
         if !turno.listo {
             return frases;
         }
         if self.comparada.is_none() {
-            let porque = if turno.tarde { "Empezó antes de que se pudiera guardar" } else { "No se guardó" };
-            frases.push(format!(
+            let porque = if turno.tarde { t!("Empezó antes de que se pudiera guardar") } else { t!("No se guardó") };
+            frases.push(t!(
                 "{porque} cómo estaba la carpeta: salen los archivos que ha tocado, con todo lo que cambia desde lo último guardado."
             ));
         } else if turno.tarde {
-            frases.push("Lanzó una orden antes de que se guardara cómo estaba todo: puede faltar lo que cambiara con ella.".into());
+            frases.push(t!("Lanzó una orden antes de que se guardara cómo estaba todo: puede faltar lo que cambiara con ella.").into());
         }
         let fuera = turno.no_salen(&self.tocados);
         if !fuera.is_empty() {
-            let son = if fuera.len() == 1 { "está igual que antes, o git no lo sigue" } else { "están igual que antes, o git no los sigue" };
-            frases.push(format!("También ha tocado {}, que no sale aquí: {son}.", enumera(&fuera)));
+            let son = if fuera.len() == 1 { t!("está igual que antes, o git no lo sigue") } else { t!("están igual que antes, o git no los sigue") };
+            frases.push(t!("También ha tocado {}, que no sale aquí: {son}.", enumera(&fuera)));
         }
         let sin_leer = self.sin_leer();
         if !sin_leer.is_empty() {
-            frases.push(format!("Ocupa mucho o no se deja leer, y no se compara: {}.", enumera(&sin_leer.to_vec())));
+            frases.push(t!("Ocupa mucho o no se deja leer, y no se compara: {}.", enumera(sin_leer)));
         }
         frases
     }

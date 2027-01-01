@@ -82,6 +82,7 @@ pub fn de_mentira(de: &str, encargo: u64) -> Copia {
         hilos: vec![],
         sin_leer: vec![],
         vienen: vec![],
+        puerto: None,
     }
 }
 
@@ -111,7 +112,7 @@ pub(super) fn otro_sitio(nombre: &str) -> Carpeta {
 }
 
 pub(super) fn copias(sitio: &Carpeta, proyecto: &Path, para: &[&str]) -> Vec<Copia> {
-    let copias = prepara_en(&sitio, proyecto, para, "Pon un pan nuevo", 7, false).unwrap();
+    let copias = prepara_en(sitio, proyecto, para, "Pon un pan nuevo", 7, false).unwrap();
     haz(&copias, |_| {}).unwrap();
     copias.into_iter().map(|copia| Copia { a_medias: false, ..copia }).collect()
 }

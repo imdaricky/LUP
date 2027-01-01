@@ -12,6 +12,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use crate::idioma::t;
 use crate::repo::{en_bruto, orden};
 use crate::sistema::{self, Atadura, abre_solo};
 use crate::taller::enumera;
@@ -82,7 +83,7 @@ fn destino(raiz: &Path, nombre: &str) -> Option<Destino> {
     // Si uno está puesto en varios sitios, vale el último.
     let ajuste = |cual: &str| {
         let pares = ajustes.split('\0').filter_map(|par| par.split_once('\n'));
-        pares.filter(|(clave, _)| *clave == cual).last().map(|(_, valor)| valor.to_string())
+        pares.filter(|(clave, _)| *clave == cual).next_back().map(|(_, valor)| valor.to_string())
     };
     let remotos = dice(raiz, &["remote"])?;
     let hay = |remoto: &String| remotos.lines().any(|otro| otro == remoto);
@@ -231,7 +232,7 @@ pub const CORTADO: &str = "Lo has parado.";
 /// Sube la rama hasta ese guardado, que es el que se ha enseñado.
 pub fn sube(raiz: &Path, rama: &Rama, en_curso: &EnCurso) -> anyhow::Result<()> {
     let (Some(nombre), Some(ultimo), Some(destino)) = (&rama.nombre, &rama.ultimo, &rama.destino) else {
-        anyhow::bail!("No hay ninguna rama que subir.");
+        anyhow::bail!(t!("No hay ninguna rama que subir."));
     };
     let que = format!("{ultimo}:refs/heads/{}", destino.rama);
     let salida = sale(raiz, &["push", "--porcelain", &destino.remoto, &que], en_curso)?;
@@ -262,11 +263,11 @@ pub fn baja(raiz: &Path, destino: &Destino) -> anyhow::Result<()> {
         dicho if dicho.contains("would be overwritten") => {
             // Git los pone uno por línea, con un tabulador delante.
             let cuales: Vec<String> = dicho.lines().filter_map(|linea| linea.strip_prefix('\t')).map(String::from).collect();
-            anyhow::anyhow!("Lo que hay allí cambia algo que tienes sin guardar: {}. Guárdalo antes, y no se pierde nada.", enumera(&cuales))
+            anyhow::anyhow!(t!("Lo que hay allí cambia algo que tienes sin guardar: {}. Guárdalo antes, y no se pierde nada.", enumera(&cuales)))
         }
         dicho if dicho.contains("fast-forward") => anyhow::anyhow!(
-            "Aquí y allí hay guardados distintos, y hay que mezclarlos. Pídeselo a una IA o hazlo en un terminal."
-        ),
+            t!("Aquí y allí hay guardados distintos, y hay que mezclarlos. Pídeselo a una IA o hazlo en un terminal."
+        )),
         dicho => anyhow::anyhow!(dicho),
     })
 }
@@ -275,22 +276,22 @@ pub fn baja(raiz: &Path, destino: &Destino) -> anyhow::Result<()> {
 fn porque(dicho: &str, destino: &Destino) -> String {
     let (casa, hay) = (destino.casa().unwrap_or_else(|| destino.en_corto()), |que: &str| dicho.contains(que));
     if hay("fetch first") || hay("non-fast-forward") || hay("stale info") {
-        return format!("En «{}» hay guardados que aquí no tienes, y no se han pisado. Tráelos primero y vuelve a subir.", destino.rama);
+        return t!("En «{}» hay guardados que aquí no tienes, y no se han pisado. Tráelos primero y vuelve a subir.", destino.rama);
     }
     if hay("protected branch") || hay("GH006") || hay("GH013") {
-        return format!("{casa} no deja subir directamente a «{}». Crea una rama y sube esa.", destino.rama);
+        return t!("{casa} no deja subir directamente a «{}». Crea una rama y sube esa.", destino.rama);
     }
     if ["terminal prompts disabled", "Authentication failed", "could not read Username", "could not read Password", "Permission denied"].into_iter().any(hay) {
-        return format!("Git no ha podido entrar en {casa} con tu cuenta. Entra una vez desde un terminal, con «git push», y vuelve a probar.");
+        return t!("Git no ha podido entrar en {casa} con tu cuenta. Entra una vez desde un terminal, con «git push», y vuelve a probar.");
     }
     if hay("Host key verification failed") {
-        return format!("Tu ordenador aún no conoce a {casa}. Entra una vez desde un terminal, con «git push», y vuelve a probar.");
+        return t!("Tu ordenador aún no conoce a {casa}. Entra una vez desde un terminal, con «git push», y vuelve a probar.");
     }
     if hay("Could not resolve host") || hay("Could not connect") || hay("Connection timed out") {
-        return format!("No se llega a {casa}. Mira si tienes conexión.");
+        return t!("No se llega a {casa}. Mira si tienes conexión.");
     }
     if hay("Repository not found") || hay("does not appear to be a git repository") {
-        return format!("No se encuentra {}, o tu cuenta no puede entrar.", destino.en_corto());
+        return t!("No se encuentra {}, o tu cuenta no puede entrar.", destino.en_corto());
     }
     // Lo que diga un gancho del proyecto o el sitio, tal cual, sin lo que es solo para programas.
     let lineas = dicho.lines().filter(|linea| !linea.trim().is_empty() && !linea.starts_with("To ") && *linea != "Done");
@@ -316,11 +317,11 @@ pub fn nombre_de_rama(escrito: &str) -> String {
 /// Crea una rama desde donde se está y se pasa a ella. Lo que haya sin guardar se viene detrás, sin tocarse.
 pub fn crea(raiz: &Path, escrito: &str) -> anyhow::Result<String> {
     let nombre = nombre_de_rama(escrito);
-    anyhow::ensure!(!nombre.is_empty(), "Falta ponerle un nombre.");
+    anyhow::ensure!(!nombre.is_empty(), t!("Falta ponerle un nombre."));
     let vale = en_bruto(raiz, &["check-ref-format", &format!("refs/heads/{nombre}")], b"").is_ok();
-    anyhow::ensure!(vale, "Git no admite «{nombre}» como nombre de rama.");
+    anyhow::ensure!(vale, t!("Git no admite «{nombre}» como nombre de rama."));
     let esta = dice(raiz, &["rev-parse", "--quiet", "--verify", &format!("refs/heads/{nombre}")]).is_some();
-    anyhow::ensure!(!esta, "Ya hay una rama que se llama «{nombre}».");
+    anyhow::ensure!(!esta, t!("Ya hay una rama que se llama «{nombre}»."));
     en_bruto(raiz, &["switch", "--quiet", "--no-track", "--create", &nombre], b"")?;
     Ok(nombre)
 }

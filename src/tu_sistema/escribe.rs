@@ -11,6 +11,7 @@ use std::sync::Mutex;
 
 use crate::archivo::en_llano;
 use crate::guardado::insiste;
+use crate::idioma::t;
 use crate::piezas::nombre_de;
 
 /// Ninguno de estos archivos llega a tanto: lo que pase no es de los nuestros, y se deja en paz.
@@ -34,11 +35,11 @@ impl Pega {
     }
 
     pub fn roto(ruta: &Path, linea: usize) -> Self {
-        Pega::Roto(format!("{} está mal escrito (línea {linea}). No lo toco: ábrelo y arréglalo.", nombre_de(ruta)))
+        Pega::Roto(t!("{} está mal escrito (línea {linea}). No lo toco: ábrelo y arréglalo.", nombre_de(ruta)))
     }
 
     fn ha_cambiado(ruta: &Path) -> Self {
-        Pega::HaCambiado(format!(
+        Pega::HaCambiado(t!(
             "{} ha cambiado mientras tanto. No he escrito nada: míralo y repite.",
             nombre_de(ruta)
         ))
@@ -50,7 +51,7 @@ pub fn lee(ruta: &Path) -> Result<Option<String>, Pega> {
     match fs::metadata(ruta) {
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => return Ok(None),
         Ok(datos) if datos.len() > DEMASIADO => {
-            return Err(Pega::Otra(format!("{} es demasiado grande.", nombre_de(ruta))));
+            return Err(Pega::Otra(t!("{} es demasiado grande.", nombre_de(ruta))));
         }
         _ => {}
     }
@@ -62,7 +63,7 @@ pub fn lee(ruta: &Path) -> Result<Option<String>, Pega> {
     match String::from_utf8(bruto) {
         Ok(texto) => Ok(Some(texto)),
         Err(_) => {
-            Err(Pega::Roto(format!("{} no está escrito como texto normal (UTF-8). No lo toco.", nombre_de(ruta))))
+            Err(Pega::Roto(t!("{} no está escrito como texto normal (UTF-8). No lo toco.", nombre_de(ruta))))
         }
     }
 }
@@ -85,20 +86,24 @@ pub fn cambia_lo_visto(ruta: &Path, visto: Option<&str>, despues: &str) -> Resul
 /// Solo si aún no existe.
 pub fn crea(ruta: &Path, texto: &str) -> Result<(), Pega> {
     if lee(ruta)?.is_some() {
-        return Err(Pega::HaCambiado(format!("{} ya existe: no lo piso.", nombre_de(ruta))));
+        return Err(Pega::HaCambiado(t!("{} ya existe: no lo piso.", nombre_de(ruta))));
     }
     pon(ruta, None, texto)
 }
 
 /// Entero en un archivo aparte, en el disco de verdad, y luego el uno por el otro.
 fn pon(ruta: &Path, antes: Option<&str>, despues: &str) -> Result<(), Pega> {
+    crate::confianza::al_cambiarlo_ella(ruta, || pon_de_verdad(ruta, antes, despues))
+}
+
+fn pon_de_verdad(ruta: &Path, antes: Option<&str>, despues: &str) -> Result<(), Pega> {
     static TURNO: Mutex<()> = Mutex::new(());
     let _turno = TURNO.lock().unwrap_or_else(|roto| roto.into_inner());
     let falla = |error: std::io::Error| Pega::Otra(format!("{}: {}", nombre_de(ruta), en_llano(&error.into())));
     // Si es un enlace a otro sitio, se escribe allí: cambiarlo por un archivo rompería el enlace.
     let suyo = fs::canonicalize(ruta).unwrap_or_else(|_| ruta.to_path_buf());
     if fs::metadata(&suyo).is_ok_and(|datos| datos.permissions().readonly()) {
-        return Err(Pega::Otra(format!("{} está protegido contra escritura.", nombre_de(ruta))));
+        return Err(Pega::Otra(t!("{} está protegido contra escritura.", nombre_de(ruta))));
     }
     if let Some(carpeta) = suyo.parent() {
         fs::create_dir_all(carpeta).map_err(falla)?;

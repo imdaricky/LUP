@@ -162,7 +162,7 @@ impl Trazo {
             .collect();
         // Se va por un borde y se vuelve por el otro.
         self.0.move_to(bordes[0].0);
-        bordes[1..].chunks_exact(2).for_each(|arco| self.0.curve_to(arco[1].0, arco[0].0));
+        bordes[1..].as_chunks::<2>().0.iter().for_each(|arco| self.0.curve_to(arco[1].0, arco[0].0));
         self.0.line_to(bordes[bordes.len() - 1].1);
         bordes[..bordes.len() - 1].rchunks_exact(2).for_each(|arco| self.0.curve_to(arco[0].1, arco[1].1));
         self.0.close();

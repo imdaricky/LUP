@@ -16,7 +16,8 @@ use crate::efectos::EN_CALMA;
 use crate::flotante::llano;
 use crate::guardado::HiloGuardado;
 use crate::hilo::{Estado, glifo_quieto};
-use crate::piezas::hace;
+use crate::idioma::t;
+use crate::piezas::{es_ahora, es_ayer, hace};
 use crate::tema::{ConTintes as _, Tintes};
 
 /// Los que se enseñan. Con más ya no se busca, se rebusca: vale más añadir otra palabra.
@@ -46,7 +47,7 @@ impl LoDicho {
     }
 
     pub(super) fn grupo(&self) -> Option<CommandGroup> {
-        let grupo = CommandGroup::new().label("En lo que se dijo");
+        let grupo = CommandGroup::new().label(t!("En lo que se dijo"));
         (!self.hallados.is_empty()).then(|| grupo.items(self.hallados.iter().map(renglon)))
     }
 
@@ -80,19 +81,19 @@ impl LoDicho {
 /// `no_sale`: en la lista hay otras cosas, y ninguna es de lo que se dijo.
 fn dice(va: Va, no_sale: bool) -> Option<String> {
     match va {
-        Va::Por { cuando, .. } => Some(format!("Buscando en lo que se dijo {}", por_donde_va(&hace(cuando)))),
-        Va::Fin { hay_mas: true, .. } => Some("Sale en más sitios. Añade una palabra y saldrán menos.".into()),
-        Va::Fin { sin_leer: 1, .. } => Some("Hay una conversación que no se ha dejado leer.".into()),
-        Va::Fin { sin_leer: 2.., .. } => Some("Hay conversaciones que no se han dejado leer.".into()),
-        Va::Fin { .. } => no_sale.then(|| "En lo que se dijo no sale.".into()),
+        Va::Por { cuando, .. } => Some(t!("Buscando en lo que se dijo {}", por_donde_va(&hace(cuando)))),
+        Va::Fin { hay_mas: true, .. } => Some(t!("Sale en más sitios. Añade una palabra y saldrán menos.").into()),
+        Va::Fin { sin_leer: 1, .. } => Some(t!("Hay una conversación que no se ha dejado leer.").into()),
+        Va::Fin { sin_leer: 2.., .. } => Some(t!("Hay conversaciones que no se han dejado leer.").into()),
+        Va::Fin { .. } => no_sale.then(|| t!("En lo que se dijo no sale.").into()),
     }
 }
 
 fn por_donde_va(hace: &str) -> String {
     match hace {
-        "ahora" => "hace un momento".into(),
-        "ayer" => hace.into(),
-        _ => format!("hace {hace}"),
+        ya if es_ahora(ya) => t!("hace un momento").into(),
+        ayer if es_ayer(ayer) => hace.into(),
+        _ => t!("hace {hace}"),
     }
 }
 
@@ -159,7 +160,7 @@ fn sigue_valiendo(hallado: &Rc<Hallazgo>, palabras: &[String]) -> Option<Rc<Hall
 
 fn renglon(hallado: &Rc<Hallazgo>) -> CommandItem {
     let hallado = hallado.clone();
-    let quien = if hallado.sitio.es_tuyo { "Tú" } else { hallado.fuente.ia.nombre() };
+    let quien = if hallado.sitio.es_tuyo { t!("Tú") } else { hallado.fuente.ia.nombre() };
     let nombre = format!("{}. {quien}: {}", hallado.fuente.titulo, hallado.trozo.texto);
     CommandItem::new().label(nombre).child(move |_, cx| {
         let t = cx.t();

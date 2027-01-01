@@ -4257,7 +4257,7 @@ dependencies = [
 
 [[package]]
 name = "lup"
-version = "0.6.1"
+version = "0.7.0"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -4267,6 +4267,7 @@ dependencies = [
  "gpui-kit",
  "ignore",
  "image",
+ "lup-idioma",
  "qrcodegen",
  "raw-window-handle",
  "serde",
@@ -4279,6 +4280,10 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "lup-idioma"
+version = "0.1.0"
 
 [[package]]
 name = "lyon_geom"

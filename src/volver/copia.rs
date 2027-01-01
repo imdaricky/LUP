@@ -23,6 +23,9 @@ pub struct Copia {
     #[serde(skip)]
     carpeta: PathBuf,
     archivos: Vec<Copiado>,
+    /// La carpeta del proyecto: las suyas que se queden vacías al quitar un archivo se quitan también, pero ella nunca.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raiz: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -37,7 +40,7 @@ struct Copiado {
 /// Cómo ha ido al deshacer.
 #[derive(Debug, Default, PartialEq)]
 pub struct Deshecho {
-    pub archivos: usize,
+    pub hechos: Vec<PathBuf>,
     /// Los que han cambiado después de volver: se quedan como están.
     pub tocados: Vec<PathBuf>,
     /// Los que Windows no ha dejado escribir.
@@ -60,9 +63,14 @@ impl Copia {
                 Ok(Copiado { ruta: ruta.clone(), antes: habia.map(|_| nombre), despues: None })
             })
             .collect();
-        let copia = Self { carpeta, archivos: archivos? };
+        let copia = Self { carpeta, archivos: archivos?, raiz: None };
         copia.apunta()?;
         Ok(copia)
+    }
+
+    /// Al reponer o deshacer, quita las carpetas de ahí que se queden vacías.
+    pub fn sin_dejar_vacias(self, raiz: &Path) -> Self {
+        Self { raiz: Some(raiz.into()), ..self }
     }
 
     pub fn abre(carpeta: &Path) -> Option<Self> {
@@ -88,10 +96,20 @@ impl Copia {
         Some(matches!((lee(ruta), self.dentro(&suyo.despues)), (Ok(hay), Ok(quedo)) if hay == quedo))
     }
 
-    /// Deja ese archivo como estaba.
-    pub fn repone(&self, ruta: &Path) -> io::Result<()> {
-        let Some(suyo) = self.archivos.iter().find(|uno| uno.ruta == ruta) else { return Ok(()) };
-        deja(ruta, self.dentro(&suyo.antes)?.as_deref())
+    /// Los deja como estaban, y devuelve los que no se han dejado. Primero se quitan los que no estaban: puede haber uno
+    /// donde antes había una carpeta, o al revés.
+    pub fn repone(&self, rutas: &[PathBuf]) -> Vec<PathBuf> {
+        let mut suyos: Vec<&Copiado> = self.archivos.iter().filter(|uno| rutas.contains(&uno.ruta)).collect();
+        suyos.sort_by_key(|uno| uno.antes.is_some());
+        suyos.into_iter().filter(|uno| self.repone_uno(uno).is_err()).map(|uno| uno.ruta.clone()).collect()
+    }
+
+    fn repone_uno(&self, uno: &Copiado) -> io::Result<()> {
+        deja(&uno.ruta, self.dentro(&uno.antes)?.as_deref())?;
+        if let Some(raiz) = self.raiz.as_deref().filter(|_| uno.antes.is_none()) {
+            quita_las_vacias(&uno.ruta, raiz);
+        }
+        Ok(())
     }
 
     /// Ya han vuelto esos: se apunta cómo han quedado. De los demás no hay nada que deshacer.
@@ -113,11 +131,12 @@ impl Copia {
     /// Los devuelve a como estaban antes de volver, menos los que hayan cambiado desde entonces.
     pub fn deshace(&self) -> Deshecho {
         let mut fin = Deshecho::default();
-        for uno in &self.archivos {
-            if self.sigue_igual(&uno.ruta) != Some(true) {
-                fin.tocados.push(uno.ruta.clone());
-            } else if self.dentro(&uno.antes).and_then(|habia| deja(&uno.ruta, habia.as_deref())).is_ok() {
-                fin.archivos += 1;
+        let (igual, tocados): (Vec<_>, Vec<_>) = self.archivos.iter().partition(|uno| self.sigue_igual(&uno.ruta) == Some(true));
+        fin.tocados = tocados.into_iter().map(|uno| uno.ruta.clone()).collect();
+        let (quita, pone): (Vec<&Copiado>, Vec<&Copiado>) = igual.into_iter().partition(|uno| uno.antes.is_none());
+        for uno in quita.into_iter().chain(pone) {
+            if self.repone_uno(uno).is_ok() {
+                fin.hechos.push(uno.ruta.clone());
             } else {
                 fin.no.push(uno.ruta.clone());
             }
@@ -126,18 +145,29 @@ impl Copia {
     }
 }
 
-/// Nada, si no está.
+/// Las carpetas que se han quedado vacías al quitar ese archivo, hacia arriba y sin llegar a `raiz`.
+pub fn quita_las_vacias(ruta: &Path, raiz: &Path) {
+    for carpeta in ruta.ancestors().skip(1).take_while(|carpeta| *carpeta != raiz && carpeta.starts_with(raiz)) {
+        // Solo se deja quitar si no queda nada dentro. Un enlace a otra carpeta no es una carpeta vacía.
+        if carpeta.symlink_metadata().is_ok_and(|datos| datos.is_symlink()) || fs::remove_dir(carpeta).is_err() {
+            break;
+        }
+    }
+}
+
+/// Nada, si no está. Si lo que hay es una carpeta, ese archivo no está.
 pub fn lee(ruta: &Path) -> io::Result<Option<Vec<u8>>> {
     match insiste(5, || fs::read(ruta)) {
         Ok(bytes) => Ok(Some(bytes)),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound || ruta.is_dir() => Ok(None),
         Err(error) => Err(error),
     }
 }
 
-/// Lo deja así. Sin nada, lo quita.
+/// Lo deja así. Sin nada, lo quita. El que ya está así no se toca: otro programa puede tenerlo cogido.
 pub fn deja(ruta: &Path, como: Option<&[u8]>) -> io::Result<()> {
     match como {
+        Some(como) if fs::read(ruta).is_ok_and(|hay| hay == como) => Ok(()),
         Some(como) => {
             if let Some(carpeta) = ruta.parent() {
                 fs::create_dir_all(carpeta)?;
@@ -186,7 +216,7 @@ mod pruebas {
         deja(&nuevo, None).unwrap();
         pon(&borrado, "estaba");
         pon(&fuera, "pisado");
-        copia.repone(&fuera).unwrap();
+        assert_eq!(copia.repone(std::slice::from_ref(&fuera)), Vec::<PathBuf>::new());
         assert_eq!(dice(&fuera).as_deref(), Some("a mano"));
         copia.han_vuelto(&todos[..3]).unwrap();
         // Lo que ha cambiado después de volver no se pisa.
@@ -194,10 +224,34 @@ mod pruebas {
         let abierta = Copia::abre(copia.carpeta()).unwrap();
         assert_eq!(abierta, copia);
         assert_eq!([&carta, &borrado, &fuera].map(|uno| abierta.sigue_igual(uno)), [Some(true), Some(true), None]);
-        assert_eq!(abierta.deshace(), Deshecho { archivos: 3, ..Deshecho::default() });
+        assert_eq!(abierta.deshace(), Deshecho { hechos: vec![borrado.clone(), carta.clone(), nuevo.clone()], ..Deshecho::default() });
         assert_eq!([&carta, &nuevo, &borrado, &fuera].map(|uno| dice(uno)), [
             Some("uno\r\ndos".to_string()), Some("nuevo".into()), None, Some("otra cosa".into()),
         ]);
+    }
+
+    #[test]
+    fn un_archivo_donde_habia_una_carpeta_tambien_vuelve() {
+        let casa = Casa::nueva("copia-carpeta");
+        let [raiz, dentro, suelto] = ["obra", "obra/a/b/c.txt", "obra/a"].map(|uno| casa.sitio().join(uno));
+        deja(&dentro, Some(b"dentro")).unwrap();
+        let rutas = [dentro.clone(), suelto.clone()];
+        // «a» es una carpeta con cosas, y al volver es un archivo.
+        let mut copia = Copia::haz(casa.sitio().join("copia-2"), &rutas).unwrap().sin_dejar_vacias(&raiz);
+        deja(&dentro, None).unwrap();
+        quita_las_vacias(&dentro, &raiz);
+        assert!(!suelto.exists() && raiz.is_dir());
+        deja(&suelto, Some(b"suelto")).unwrap();
+        copia.han_vuelto(&rutas).unwrap();
+        assert_eq!(Copia::abre(copia.carpeta()).unwrap().deshace().hechos, [suelto.clone(), dentro.clone()]);
+        assert_eq!(fs::read_to_string(&dentro).unwrap(), "dentro");
+        // Y al revés: lo que no estaba se va con sus carpetas.
+        let nuevo = [raiz.join("x/y/nuevo.txt")];
+        let mut copia = Copia::haz(casa.sitio().join("copia-3"), &nuevo).unwrap().sin_dejar_vacias(&raiz);
+        deja(&nuevo[0], Some(b"nuevo")).unwrap();
+        copia.han_vuelto(&nuevo).unwrap();
+        assert_eq!(copia.deshace().hechos, nuevo);
+        assert!(!raiz.join("x").exists() && dentro.exists());
     }
 
     #[test]

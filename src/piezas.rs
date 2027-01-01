@@ -10,9 +10,10 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::*;
 
+use crate::idioma::{en_ingles, t};
 use crate::marcar::Marcado;
 use crate::motor::herramienta::{Cambio, Signo};
-use crate::tema::{ConTintes as _, FIJA, Tintes};
+use crate::tema::{ConTintes as _, Tintes, de_codigo};
 
 pub fn ahora() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
@@ -26,18 +27,38 @@ pub fn hace(cuando: u64) -> String {
 fn hace_desde(cuando: u64, ahora: u64) -> String {
     let segundos = ahora.saturating_sub(cuando);
     match segundos {
-        0..=59 => "ahora".into(),
+        0..=59 => t!("ahora").into(),
         60..=3_599 => format!("{} min", segundos / 60),
         3_600..=86_399 => format!("{} h", segundos / 3_600),
-        86_400..=172_799 => "ayer".into(),
-        _ => format!("{} días", segundos / 86_400),
+        86_400..=172_799 => t!("ayer").into(),
+        _ => t!("{} días", segundos / 86_400),
     }
+}
+
+/// Lo que ha dicho `hace` no lleva «hace» delante: es de este momento.
+pub fn es_ahora(rato: &str) -> bool {
+    rato == t!("ahora")
+}
+
+pub fn es_ayer(rato: &str) -> bool {
+    rato == t!("ayer")
+}
+
+/// «uno», «uno y otro», «uno, otro y otro más».
+pub fn seguido(mut cosas: Vec<String>) -> String {
+    let ultima = cosas.pop().unwrap_or_default();
+    if cosas.is_empty() { ultima } else { t!("{} y {ultima}", cosas.join(", ")) }
+}
+
+pub fn con_mayuscula(frase: &str) -> String {
+    let mut letras = frase.chars();
+    letras.next().map_or_else(String::new, |primera| primera.to_uppercase().chain(letras).collect())
 }
 
 pub fn duracion(segundos: u64) -> String {
     match segundos {
         0..=59 => format!("{segundos} s"),
-        60..=3_599 => format!("{} min {:02} s", segundos / 60, segundos % 60),
+        60..=3_599 => t!("{} min {:02} s", segundos / 60, segundos % 60),
         _ => format!("{} h {:02} min", segundos / 3_600, segundos / 60 % 60),
     }
 }
@@ -101,7 +122,6 @@ pub fn linea_de_cambio(signo: Signo, linea: impl IntoElement, t: &Tintes) -> Div
     let fila = div()
         .flex()
         .min_w_full()
-        .h(rems(1.25))
         .px_3()
         .text_color(letra)
         .child(div().w(px(16.)).flex_none().text_color(color_marca).child(marca))
@@ -119,21 +139,18 @@ pub fn lineas(cambio: &Cambio, marcado: &Marcado, cx: &App) -> Div {
     let sobran = cambio.lineas.len().saturating_sub(TOPE_LINEAS);
     let trozo = marcado.trozo(cambio.lineas.iter().map(|(_, linea)| linea.as_str()).collect::<Vec<_>>().join("\n"));
     let mut sigue = 0;
-    div()
+    de_codigo(div(), cx)
         .flex()
         .flex_col()
         .min_w_full()
         .py_1()
-        .font_family(FIJA)
-        .text_size(rems(0.8))
-        .line_height(rems(1.25))
         .children(cambio.lineas.iter().take(TOPE_LINEAS).map(|(signo, linea)| {
             let desde = sigue;
             sigue += linea.len() + 1;
             linea_de_cambio(*signo, trozo.pinta(desde, linea.clone(), cx), &t)
         }))
         .children((sobran > 0).then(|| {
-            div().px_3().py_1().text_color(t.lana_tenue()).child(format!("Y {sobran} líneas más."))
+            div().px_3().py_1().text_color(t.lana_tenue()).child(t!("Y {sobran} líneas más."))
         }))
 }
 
@@ -160,17 +177,22 @@ pub fn ruta_corta(ruta: &str, proyecto: &std::path::Path) -> String {
         .map_or_else(|_| ruta.to_string(), |corta| corta.to_string_lossy().replace('\\', "/"))
 }
 
-/// Con los puntos de los miles.
+/// Con los puntos de los miles. En inglés son comas.
 pub fn con_puntos(numero: u64) -> String {
     let cifras = numero.to_string();
     let mut dicho = String::new();
     for (ix, cifra) in cifras.chars().enumerate() {
         if ix > 0 && (cifras.len() - ix).is_multiple_of(3) {
-            dicho.push('.');
+            dicho.push(if en_ingles() { ',' } else { '.' });
         }
         dicho.push(cifra);
     }
     dicho
+}
+
+/// Los decimales, detrás de una coma. En inglés, de un punto.
+pub fn con_su_coma(numero: &str) -> String {
+    if en_ingles() { numero.into() } else { numero.replace('.', ",") }
 }
 
 /// «3,5 GB».
@@ -181,7 +203,7 @@ pub fn peso(ocupa: u64) -> String {
         pocos => (pocos / 1e3, "KB"),
     };
     let decimales = usize::from(cuanto < 9.95);
-    format!("{cuanto:.decimales$} {de}").replace('.', ",")
+    con_su_coma(&format!("{cuanto:.decimales$} {de}"))
 }
 
 pub fn nombre_de(proyecto: &std::path::Path) -> String {

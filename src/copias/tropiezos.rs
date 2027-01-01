@@ -380,6 +380,25 @@ fn lo_que_se_ve_por_un_acceso_se_lleva_como_archivos_normales() {
     assert_eq!(lee(&fuera, "fotos/pan.txt"), "de fuera\n");
 }
 
+/// Al revés: el enlace está en la carpeta de verdad. En la copia sus archivos son corrientes, y la IA puede cambiarlos;
+/// al llevarlos se escribiría en la carpeta de fuera.
+#[test]
+fn no_se_lleva_nada_al_otro_lado_de_un_enlace() {
+    let (base, sitio) = (repo_de_usar_y_tirar("tropiezo-enlace-tuyo"), otro_sitio("tropiezo-enlace-tuyo"));
+    let fuera = Carpeta::nueva("tropiezo-enlace-tuyo-fuera");
+    pon(&base, "pan.txt", "uno\n");
+    guarda_todo(&base, "primero");
+    pon(&fuera, "fotos.txt", "de fuera\n");
+    enlaza(&base.join("acceso"), &fuera);
+    let copia = &copias(&sitio, &base, &["Claude"])[0];
+    pon(&copia.raiz, "pan.txt", "dos\n");
+    pon(&copia.raiz, "acceso/fotos.txt", "cambiado\n");
+    let error = lleva(copia, None).unwrap_err();
+    assert!(matches!(&error, NoSePuede::Porque(pega) if pega.contains("es un enlace a otra carpeta")), "{error:?}");
+    // Ni a medias.
+    assert_eq!((lee(&base, "pan.txt"), lee(&fuera, "fotos.txt")), ("uno\n".into(), "de fuera\n".into()));
+}
+
 // ---------------------------------------------------------------------------------------------
 // Lo que hace la IA con git
 

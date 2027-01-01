@@ -10,6 +10,7 @@ use std::sync::Arc;
 use gpui_kit::SharedString;
 use serde_json::Value;
 
+use crate::idioma::t;
 use crate::motor::herramienta::{self, Cambio, Clase, Como, Signo, a_la_vista, recorta};
 use crate::motor::{Permiso, texto};
 use crate::piezas::ruta_corta;
@@ -163,7 +164,7 @@ impl Vista {
         let mut avisos = permiso.avisos.clone();
         let (archivo, cuerpo) = if let Some(orden) = &orden {
             if orden.trim().is_empty() && avisos.is_empty() {
-                avisos.push("No dice qué quiere ejecutar.".into());
+                avisos.push(t!("No dice qué quiere ejecutar.").into());
             }
             (None, en_texto(orden))
         } else if !cambios.is_empty() {
@@ -173,8 +174,8 @@ impl Vista {
                 let ruta = texto(entrada, "file_path");
                 let nada = herramienta::entera(entrada, &["archivos", "description", "razon", "file_path"]).is_empty();
                 match (nada, ruta.is_empty()) {
-                    (true, true) => avisos.push("No dice qué archivos cambia.".into()),
-                    (true, false) => avisos.push("No enseña qué cambia.".into()),
+                    (true, true) => avisos.push(t!("No dice qué archivos cambia.").into()),
+                    (true, false) => avisos.push(t!("No enseña qué cambia.").into()),
                     _ => {}
                 }
             }
@@ -190,25 +191,25 @@ impl Vista {
 fn quiere(nombre: &str, clase: Clase, entrada: &Value, cambios: &[Cambio]) -> String {
     let todos = |como| cambios.iter().all(|cambio| cambio.como == como);
     match clase {
-        Clase::Orden => "quiere ejecutar esto".into(),
+        Clase::Orden => t!("quiere ejecutar esto").into(),
         Clase::Edicion => {
             let que = match cambios {
-                [] => "cambiar",
-                _ if todos(Como::Nuevo) => "crear",
-                _ if todos(Como::Borra) => "borrar",
-                _ => "cambiar",
+                [] => t!("cambiar"),
+                _ if todos(Como::Nuevo) => t!("crear"),
+                _ if todos(Como::Borra) => t!("borrar"),
+                _ => t!("cambiar"),
             };
-            let cuantos = if cambios.len() > 1 { format!("{} archivos", cambios.len()) } else { "un archivo".into() };
-            format!("quiere {que} {cuantos}")
+            let cuantos = if cambios.len() > 1 { t!("{} archivos", cambios.len()) } else { t!("un archivo").into() };
+            t!("quiere {que} {cuantos}")
         }
-        Clase::Lectura => "quiere leer un archivo".into(),
-        Clase::Busqueda => "quiere buscar en tus archivos".into(),
-        Clase::Web if nombre == "WebSearch" => "quiere buscar en internet".into(),
-        Clase::Web => "quiere abrir una página".into(),
-        Clase::Encargo => "quiere encargar algo a un ayudante".into(),
-        _ if nombre == "Skill" => format!("quiere usar la habilidad {}", recorta(&a_la_vista(texto(entrada, "skill")), 60)),
-        _ if nombre.is_empty() => "pide permiso".into(),
-        _ => format!("quiere usar {}", recorta(&a_la_vista(&herramienta::nombre_de_herramienta(nombre)), 60)),
+        Clase::Lectura => t!("quiere leer un archivo").into(),
+        Clase::Busqueda => t!("quiere buscar en tus archivos").into(),
+        Clase::Web if nombre == "WebSearch" => t!("quiere buscar en internet").into(),
+        Clase::Web => t!("quiere abrir una página").into(),
+        Clase::Encargo => t!("quiere encargar algo a un ayudante").into(),
+        _ if nombre == "Skill" => t!("quiere usar la habilidad {}", recorta(&a_la_vista(texto(entrada, "skill")), 60)),
+        _ if nombre.is_empty() => t!("pide permiso").into(),
+        _ => t!("quiere usar {}", recorta(&a_la_vista(&herramienta::nombre_de_herramienta(nombre)), 60)),
     }
 }
 

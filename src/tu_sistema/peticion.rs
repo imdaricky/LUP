@@ -5,6 +5,7 @@
 use super::cosas::{self, Clase};
 use super::{Donde, Sitios};
 use crate::ias::Ia;
+use crate::idioma::t;
 
 /// Dónde cuenta cada IA cómo se escriben: así quien lo haga lo mira, y no se lo inventa.
 fn su_guia(clase: Clase, ia: Ia) -> &'static str {
@@ -36,26 +37,26 @@ fn su_guia(clase: Clase, ia: Ia) -> &'static str {
 }
 
 /// Qué tiene que cumplir, además de hacer lo que se pide.
-fn que_cumpla(clase: Clase) -> &'static [&'static str] {
+fn que_cumpla(clase: Clase) -> Vec<&'static str> {
     match clase {
-        Clase::Habilidad => &[
-            "La descripción dice qué hace y cuándo usarla, con las palabras que diría yo: con ella se decide si hace falta.",
-            "Corta: los pasos y lo que no hay que hacer. Lo largo, en otro archivo al lado.",
+        Clase::Habilidad => vec![
+            t!("La descripción dice qué hace y cuándo usarla, con las palabras que diría yo: con ella se decide si hace falta."),
+            t!("Corta: los pasos y lo que no hay que hacer. Lo largo, en otro archivo al lado."),
         ],
-        Clase::Orden => &["Dice qué hacer con lo que yo escriba detrás del nombre, y qué si no escribo nada."],
-        Clase::Agente => &[
-            "La descripción dice cuándo pasarle trabajo.",
-            "Solo puede usar lo que le haga falta. Si le basta con leer, no puede escribir.",
-            "Acaba diciendo qué ha encontrado y dónde.",
+        Clase::Orden => vec![t!("Dice qué hacer con lo que yo escriba detrás del nombre, y qué si no escribo nada.")],
+        Clase::Agente => vec![
+            t!("La descripción dice cuándo pasarle trabajo."),
+            t!("Solo puede usar lo que le haga falta. Si le basta con leer, no puede escribir."),
+            t!("Acaba diciendo qué ha encontrado y dónde."),
         ],
-        Clase::Gancho => &[
-            "Es rápido, y si falla no deja a medias lo que se estaba haciendo.",
-            "Déjalo escrito sin ponerlo. Enséñame qué línea hay que añadir en los ajustes y no la añadas hasta que te diga que sí.",
+        Clase::Gancho => vec![
+            t!("Es rápido, y si falla no deja a medias lo que se estaba haciendo."),
+            t!("Déjalo escrito sin ponerlo. Enséñame qué línea hay que añadir en los ajustes y no la añadas hasta que te diga que sí."),
         ],
-        Clase::Script => &[
-            "Funciona en Windows con lo que ya hay en este ordenador. Si hiciera falta instalar algo, dímelo antes.",
-            "Empieza con un comentario que diga qué hace y cómo se usa.",
-            "Si algo falla lo dice claro. No borra ni pisa nada sin preguntar.",
+        Clase::Script => vec![
+            t!("Funciona en Windows con lo que ya hay en este ordenador. Si hiciera falta instalar algo, dímelo antes."),
+            t!("Empieza con un comentario que diga qué hace y cómo se usa."),
+            t!("Si algo falla lo dice claro. No borra ni pisa nada sin preguntar."),
         ],
     }
 }
@@ -66,9 +67,9 @@ pub fn escribe(clase: Clase, ia: Option<Ia>, donde: Donde, sitios: &Sitios, quie
         Clase::Habilidad | Clase::Orden => ("una", clase.nombre().to_lowercase()),
         _ => ("un", clase.nombre().to_lowercase()),
     };
-    let para = ia.map(|ia| format!(" para {}", ia.nombre())).unwrap_or_default();
+    let para = ia.map(|ia| t!(" para {}", ia.nombre())).unwrap_or_default();
     let mut lineas = vec![
-        format!("Hazme {articulo} {nombre}{para} que haga esto:"),
+        t!("Hazme {articulo} {nombre}{para} que haga esto:"),
         String::new(),
         quiero.to_string(),
         String::new(),
@@ -76,19 +77,19 @@ pub fn escribe(clase: Clase, ia: Option<Ia>, donde: Donde, sitios: &Sitios, quie
     if let Some(ruta) = cosas::sitio(clase, ia, donde, sitios, "nombre") {
         let ruta = sitios.en_corto(&ruta);
         let alcance = match donde {
-            Donde::ParaTodo => "Es para todos mis proyectos",
-            Donde::Proyecto => "Es solo para este proyecto",
+            Donde::ParaTodo => t!("Es para todos mis proyectos"),
+            Donde::Proyecto => t!("Es solo para este proyecto"),
         };
         lineas
-            .push(format!("- {alcance}. Va en `{ruta}`: cambia «nombre» por uno corto, en minúsculas y con guiones."));
+            .push(t!("- {alcance}. Va en `{ruta}`: cambia «nombre» por uno corto, en minúsculas y con guiones."));
     }
     if let Some(ia) = ia {
-        lineas.push(format!("- El formato lo cuenta {}. Míralo antes de escribir.", su_guia(clase, ia)));
+        lineas.push(t!("- El formato lo cuenta {}. Míralo antes de escribir.", su_guia(clase, ia)));
     }
     lineas.extend(que_cumpla(clase).iter().map(|una| format!("- {una}")));
-    lineas.push("- Mira primero si ya hay algo parecido, para no hacerlo dos veces.".into());
-    lineas.push("- No escribas dentro ninguna clave. Si hace falta una, que la lea de una variable.".into());
-    lineas.push("- Pruébalo antes de decir que está, y cuéntame en dos frases cómo se usa.".into());
+    lineas.push(t!("- Mira primero si ya hay algo parecido, para no hacerlo dos veces.").into());
+    lineas.push(t!("- No escribas dentro ninguna clave. Si hace falta una, que la lea de una variable.").into());
+    lineas.push(t!("- Pruébalo antes de decir que está, y cuéntame en dos frases cómo se usa.").into());
     lineas.join("\n")
 }
 

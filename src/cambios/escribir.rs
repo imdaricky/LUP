@@ -13,8 +13,9 @@ use gpui_kit::*;
 use super::Cambios;
 use super::comentarios::{Comentario, Revision};
 use super::tocar::Dicho;
+use crate::idioma::t;
 use crate::motor::herramienta::Signo;
-use crate::piezas::{Pulsable as _, boton, hace};
+use crate::piezas::{Pulsable as _, boton, es_ahora, es_ayer, hace};
 use crate::tema::{ConTintes as _, FIJA};
 
 /// Unas líneas de un trozo, mientras se arrastra por sus números.
@@ -113,7 +114,7 @@ impl Cambios {
         self.deja_de_escribir(cx);
         let cuadro = cx.new(|cx| {
             let cuadro = TextareaState::new(window, cx).auto_grow(2, 10);
-            cuadro.placeholder("Qué quieres que cambie, o qué no entiendes").default_value(comentario.texto.clone())
+            cuadro.placeholder(t!("Qué quieres que cambie, o qué no entiendes")).default_value(comentario.texto.clone())
         });
         cuadro.focus_handle(cx).focus(window, cx);
         let _oye = cx.subscribe_in(&cuadro, window, |este, _, suceso: &InputEvent, window, cx| match suceso {
@@ -150,7 +151,7 @@ impl Cambios {
         escribe.comentario = cambiado.clone();
         match Revision::pon(cambiado, cx) {
             Ok(numero) => escribe.comentario.numero = numero,
-            Err(error) => self.dicho = Some(Dicho::mal(format!("Tu comentario no se ha podido guardar. {error}"))),
+            Err(error) => self.dicho = Some(Dicho::mal(t!("Tu comentario no se ha podido guardar. {error}"))),
         }
     }
 
@@ -204,7 +205,7 @@ impl Cambios {
         let t = cx.t();
         let Some(escribe) = &self.escribe else { return div() };
         let (nuevo, hay) = (escribe.antes.is_none(), !escribe.cuadro.read(cx).value().trim().is_empty());
-        let deja = if nuevo { "Descartar" } else { "Dejarlo como estaba" };
+        let deja = if nuevo { t!("Descartar") } else { t!("Dejarlo como estaba") };
         caja(true, cx)
             .key_context("Input")
             // Cerrar con el teclado no tira lo escrito.
@@ -239,8 +240,8 @@ impl Cambios {
                         Button::new("pon-el-comentario")
                             .primary()
                             .small()
-                            .label("Comentar")
-                            .tooltip("Ctrl+Intro. Aún no se manda a nadie")
+                            .label(t!("Comentar"))
+                            .tooltip(t!("Ctrl+Intro. Aún no se manda a nadie"))
                             .disabled(!hay)
                             .on_click(cx.listener(|este, _, window, cx| este.acaba_el_comentario(window, cx))),
                     ),
@@ -254,11 +255,11 @@ impl Cambios {
         let igual = sitio.is_some_and(|sitio| sitio.igual);
         let sale = self.tocados.iter().any(|tocado| tocado.ruta == uno.ruta);
         let estado = match (uno.mandado, igual) {
-            (Some(cuando), true) => Some(format!("Mandado {}", cuando_fue(cuando))),
-            (Some(cuando), false) => Some(format!("Mandado {}. Desde entonces ahí ha cambiado", cuando_fue(cuando))),
+            (Some(cuando), true) => Some(t!("Mandado {}", cuando_fue(cuando))),
+            (Some(cuando), false) => Some(t!("Mandado {}. Desde entonces ahí ha cambiado", cuando_fue(cuando))),
             (None, true) => None,
-            (None, false) if sale => Some("Lo que comentaste ya no está igual".into()),
-            (None, false) => Some(format!("En {}", uno.ruta)),
+            (None, false) if sale => Some(t!("Lo que comentaste ya no está igual").into()),
+            (None, false) => Some(t!("En {}", uno.ruta)),
         };
         let id = |que: &str| SharedString::from(format!("{que}-comentario-{numero}"));
         caja(uno.mandado.is_none(), cx)
@@ -271,7 +272,7 @@ impl Cambios {
                     .child(
                         div()
                             .id(id("cambia"))
-                            .pulsable("Cambiar el comentario")
+                            .pulsable(t!("Cambiar el comentario"))
                             .v_flex()
                             .flex_1()
                             .min_w_0()
@@ -296,7 +297,7 @@ impl Cambios {
                             .on_click(cx.listener(move |este, _, window, cx| este.cambia_el_comentario(numero, window, cx))),
                     )
                     .child(
-                        boton(id("quita"), IconName::X, "Quitar el comentario")
+                        boton(id("quita"), IconName::X, t!("Quitar el comentario"))
                             .xsmall()
                             .on_click(cx.listener(move |este, _, _, cx| este.quita_el_comentario(numero, cx))),
                     ),
@@ -306,9 +307,9 @@ impl Cambios {
 
 fn cuando_fue(cuando: u64) -> String {
     match hace(cuando) {
-        ya if ya == "ahora" => "ahora mismo".into(),
-        ayer if ayer == "ayer" => ayer,
-        rato => format!("hace {rato}"),
+        ya if es_ahora(&ya) => t!("ahora mismo").into(),
+        ayer if es_ayer(&ayer) => ayer,
+        rato => t!("hace {rato}"),
     }
 }
 

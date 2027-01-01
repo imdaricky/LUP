@@ -4,7 +4,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::idioma::t;
 use crate::motor::texto;
+use crate::piezas::con_su_coma;
 
 /// Un modelo de un proveedor.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -32,25 +34,25 @@ impl Suyo {
 /// «0,10 $ y 0,50 $ por millón de fichas».
 pub fn precio_dicho(precio: (f64, f64)) -> String {
     let corto = precio_corto(precio);
-    if precio == (0., 0.) { corto } else { format!("{corto} por millón de fichas") }
+    if precio == (0., 0.) { corto } else { t!("{corto} por millón de fichas") }
 }
 
 /// «0,10 $ y 0,50 $», donde ya se ha dicho de cuántas es.
 pub fn precio_corto((entra, sale): (f64, f64)) -> String {
     if entra == 0. && sale == 0. {
-        return "Gratis".into();
+        return t!("Gratis").into();
     }
-    format!("{} $ y {} $", con_coma(entra), con_coma(sale))
+    t!("{} $ y {} $", con_coma(entra), con_coma(sale))
 }
 
 /// Con los decimales que hagan falta para que no parezca gratis lo que no lo es.
 pub fn con_coma(dolares: f64) -> String {
     let con_tres = format!("{dolares:.3}");
     if dolares > 0. && con_tres == "0.000" {
-        return "menos de 0,001".into();
+        return t!("menos de 0,001").into();
     }
     let justo = if dolares < 0.1 && !con_tres.ends_with('0') { con_tres } else { format!("{dolares:.2}") };
-    justo.replace('.', ",")
+    con_su_coma(&justo)
 }
 
 /// Lo que no sirve para hablar: dibujar, oír, buscar parecidos…

@@ -23,6 +23,7 @@ use super::moviles::{Apuntado, Moviles};
 use super::red::Casa;
 use super::ws::{self, Llega};
 use super::pagina;
+use crate::idioma::t;
 use crate::piezas::ahora as hoy;
 
 /// El primero que se prueba. No es de nadie conocido.
@@ -150,7 +151,7 @@ pub struct Apunte {
 impl Servidor {
     pub fn enciende(casa: Casa, ordenador: String, mut moviles: Moviles) -> io::Result<(Self, Receiver<Aviso>)> {
         if !casa.vale() {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "No es una dirección de una red de casa."));
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, t!("No es una dirección de una red de casa.")));
         }
         let puertos = moviles.puerto.into_iter().chain(PUERTO..PUERTO + 10).chain([0]);
         let mut fallo = None;
@@ -541,7 +542,7 @@ impl Comun {
                     Ok(()) => {
                         let va = self.avisa.try_send(Aviso::Orden { movil: movil.into(), sena: sena.clone(), orden });
                         if let Err(TrySendError::Full(_) | TrySendError::Closed(_)) = va {
-                            let dicho = "Lup está ocupado. Prueba otra vez.".into();
+                            let dicho = t!("Lup está ocupado. Prueba otra vez.").into();
                             self.acusa(movil, Acuse { sena, bien: false, dicho, hilo: None });
                         }
                     }

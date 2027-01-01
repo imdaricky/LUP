@@ -17,6 +17,7 @@ use super::{Anterior, Hueco, Siguiente, Taller, VeCambios, enumera};
 use crate::cambios::{AvisoCambios, Cambios, archivos};
 use crate::copias::{Copia, Copias};
 use crate::hilo::{Estado, glifo};
+use crate::idioma::t;
 use crate::piezas::{cuantas, nombre_de};
 use crate::tema::ConTintes as _;
 
@@ -81,7 +82,7 @@ impl Taller {
                 }
             }
             // En una copia solo se mira.
-            AvisoCambios::Guardado | AvisoCambios::QueChats | AvisoCambios::Manda { .. } => {}
+            AvisoCambios::Guardado | AvisoCambios::QueChats | AvisoCambios::Manda { .. } | AvisoCambios::Arregla(_) => {}
         })
         .detach();
         (raiz, cambios)
@@ -96,6 +97,12 @@ impl Taller {
 
     /// El teclado de lo que hay encima de la mesa, si hay algo.
     pub(super) fn foco_de_encima(&self, cx: &App) -> Option<FocusHandle> {
+        if let Some((visor, _)) = &self.visor {
+            return Some(visor.focus_handle(cx));
+        }
+        if let Some((panel, _)) = &self.letra {
+            return Some(panel.focus_handle(cx));
+        }
         if !self.mesa.tapada() {
             return None;
         }
@@ -107,10 +114,10 @@ impl Taller {
     pub(super) fn dice_de(&mut self, copia: &Copia, dicho: Dicho, window: &mut Window, cx: &mut Context<Self>) {
         if !self.se_ve_su_columna(copia, window, cx) {
             let archivos = dicho.archivos.iter().take(6).cloned();
-            let y_mas = dicho.archivos.len().checked_sub(7).map(|mas| format!("y {} más", mas + 1));
+            let y_mas = dicho.archivos.len().checked_sub(7).map(|mas| t!("y {} más", mas + 1));
             let texto = [dicho.texto.clone()].into_iter().chain(archivos).chain(y_mas).collect::<Vec<_>>().join("\n");
             let aviso = if dicho.ha_fallado { Notification::error(texto) } else { Notification::info(texto) };
-            self.avisa(aviso.title(format!("La copia de {}", copia.de)).autohide(false), cx);
+            self.avisa(aviso.title(t!("La copia de {}", copia.de)).autohide(false), cx);
         }
         if let Some(comparar) = &mut self.comparando {
             comparar.dicho.insert(copia.raiz.clone(), dicho);
@@ -182,7 +189,7 @@ impl Taller {
                     .ghost()
                     .small()
                     .selected(puesta)
-                    .accessibility_label(format!("La copia de {}", copia.de))
+                    .accessibility_label(t!("La copia de {}", copia.de))
                     .child(
                         div()
                             .h_flex()
@@ -236,8 +243,8 @@ impl Taller {
         let de_que = copias.first().map(|copia| (copia.titulo.clone(), nombre_de(&copia.proyecto)));
         let (titulo, donde) = de_que.unwrap_or_default();
         let cuales = match copias {
-            [una] => format!("La copia de {} de «{donde}»", una.de),
-            varias => format!("{} copias de «{donde}»", varias.len()),
+            [una] => t!("La copia de {} de «{donde}»", una.de),
+            varias => t!("{} copias de «{donde}»", varias.len()),
         };
         let titulo = if titulo.is_empty() { cuales.clone() } else { titulo };
         let cuales = Some(cuales).filter(|cuales| *cuales != titulo);
@@ -252,13 +259,13 @@ impl Taller {
                     .ghost()
                     .small()
                     .icon(Icon::new(IconName::ArrowLeft))
-                    .accessibility_label("Volver a los chats")
+                    .accessibility_label(t!("Volver a los chats"))
                     .child(
                         div()
                             .h_flex()
                             .gap_3()
                             .text_color(t.lana_media())
-                            .child("Volver a los chats")
+                            .child(t!("Volver a los chats"))
                             .child(div().text_xs().text_color(t.lana_tenue()).child("Esc")),
                     )
                     .on_click(cx.listener(|este, _, window, cx| este.deja_el_principio(window, cx))),
@@ -272,11 +279,11 @@ impl Taller {
                     .small()
                     .icon(Icon::new(IconName::Trash))
                     .label(match (&self.moviendo, copias.len()) {
-                        (Some(EnMarcha { mueve: None, .. }), _) => "Quitando",
-                        (_, 1) => "Quitar la copia",
-                        _ => "Quitar las copias",
+                        (Some(EnMarcha { mueve: None, .. }), _) => t!("Quitando"),
+                        (_, 1) => t!("Quitar la copia"),
+                        _ => t!("Quitar las copias"),
                     })
-                    .tooltip("Antes de quitar nada te dice qué se pierde")
+                    .tooltip(t!("Antes de quitar nada te dice qué se pierde"))
                     .disabled(self.moviendo.is_some())
                     .on_click(cx.listener(move |este, _, window, cx| {
                         este.pregunta_por_las_copias(encargo, window, cx);
@@ -295,10 +302,10 @@ impl Taller {
             }
         }
         if suyos.is_empty() {
-            return (Estado::Duerme, "Su chat ya no está");
+            return (Estado::Duerme, t!("Su chat ya no está"));
         }
         let ha_hablado = suyos.iter().any(|hilo| hilo.sesion.is_some() || !hilo.titulo.is_empty());
-        if ha_hablado { (Estado::Lista, "Ha terminado") } else { (Estado::Quieta, "Sin empezar") }
+        if ha_hablado { (Estado::Lista, t!("Ha terminado")) } else { (Estado::Quieta, t!("Sin empezar")) }
     }
 
     fn una_copia(
@@ -314,8 +321,8 @@ impl Taller {
         let resumen = cambios.read(cx).resumen();
         let chat = self.hilos_de(copia).iter().find(|hilo| hilo.ia.conversa()).map(|hilo| hilo.id);
         let cuenta = match resumen {
-            None => div().when(cambios.read(cx).mirando(), |cuenta| cuenta.child("Mirando qué ha cambiado")),
-            Some((0, _)) => div().child("No ha cambiado nada"),
+            None => div().when(cambios.read(cx).mirando(), |cuenta| cuenta.child(t!("Mirando qué ha cambiado"))),
+            Some((0, _)) => div().child(t!("No ha cambiado nada")),
             Some((cuantos, lineas)) => div().h_flex().gap_2().child(archivos(cuantos)).child(cuantas(lineas, cx)),
         };
         let dicho = self.comparando.as_ref().and_then(|comparar| comparar.dicho.get(&copia.raiz));
@@ -345,14 +352,14 @@ impl Taller {
                             .child(div().flex_none().text_sm().text_color(estado.color(&t)).child(palabra))
                             .child(div().flex_1())
                             .children(chat.map(|id| {
-                                Button::new(("su-chat", ix)).ghost().xsmall().label("Ver el chat").on_click(
+                                Button::new(("su-chat", ix)).ghost().xsmall().label(t!("Ver el chat")).on_click(
                                     cx.listener(move |este, _, window, cx| este.abre_hilo(id, false, window, cx)),
                                 )
                             })),
                     )
                     .child(cuenta.min_h(px(20.)).text_sm().text_color(t.lana_media()))
                     .children(sin_leer.map(|unos| {
-                        let dicho = no_se_lee(unos, "si ha cambiado, aquí no sale y no se lleva");
+                        let dicho = no_se_lee(unos, t!("si ha cambiado, aquí no sale y no se lleva"));
                         div().text_sm().text_color(t.lana_media()).child(dicho)
                     }))
                     .child(self.que_hacer_con_ella(ix, copia, todas, ha_cambiado, cx))
@@ -373,7 +380,7 @@ impl Taller {
                                 div().pl(px(20.)).truncate().text_color(t.lana()).child(ruta.clone())
                             }))
                             .when(dicho.archivos.len() > 6, |caja| {
-                                caja.child(div().pl(px(20.)).child(format!("y {} más", dicho.archivos.len() - 6)))
+                                caja.child(div().pl(px(20.)).child(t!("y {} más", dicho.archivos.len() - 6)))
                             })
                     })),
             )
@@ -398,25 +405,28 @@ impl Taller {
         let pulsa = |los_quita: bool| {
             let (este, copia) = (este.clone(), copia.clone());
             move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                este.update(cx, |este, cx| este.mueve_los_cambios(copia.clone(), los_quita, window, cx));
+                este.update(cx, |este, cx| match los_quita {
+                    true => este.mueve_los_cambios(copia.clone(), true, window, cx),
+                    false => este.junta_si_nadie_mas(copia.clone(), window, cx),
+                });
             }
         };
         if let Some(llevada) = &copia.llevada {
             let proyecto = copia.proyecto.clone();
             let se_quedan = (!llevada.sin.is_empty()).then(|| {
-                let queda = if llevada.sin.len() == 1 { "se queda" } else { "se quedan" };
-                div().w_full().text_xs().text_color(t.lana_tenue()).child(format!(
+                let queda = if llevada.sin.len() == 1 { t!("se queda") } else { t!("se quedan") };
+                div().w_full().text_xs().text_color(t.lana_tenue()).child(t!(
                     "{} {queda} en la copia: git no sigue eso.",
                     enumera(&llevada.sin)
                 ))
             });
             let sin_leer = (!llevada.sin_leer.is_empty()).then(|| {
-                let dicho = no_se_lee(&llevada.sin_leer, "lo que tenga se queda en la copia");
+                let dicho = no_se_lee(&llevada.sin_leer, t!("lo que tenga se queda en la copia"));
                 div().w_full().text_xs().text_color(t.lana_tenue()).child(dicho)
             });
             let dicho = match todas.len() {
-                1 => format!("Te has quedado con sus cambios: están en «{donde}»."),
-                _ => format!("Te has quedado con esta: está en «{donde}»."),
+                1 => t!("Te has quedado con sus cambios: están en «{donde}»."),
+                _ => t!("Te has quedado con esta: está en «{donde}»."),
             };
             return fila
                 .child(
@@ -430,7 +440,7 @@ impl Taller {
                 )
                 .children(se_quedan)
                 .children(sin_leer)
-                .child(Button::new(("ve", ix)).small().outline().label("Verlo en tu carpeta").on_click(cx.listener(
+                .child(Button::new(("ve", ix)).small().outline().label(t!("Verlo en tu carpeta")).on_click(cx.listener(
                     move |este, _, window, cx| {
                         este.pasa_a_proyecto(proyecto.clone(), window, cx);
                         este.al_ver_cambios(&VeCambios, window, cx);
@@ -440,8 +450,8 @@ impl Taller {
                     Button::new(("deshaz", ix))
                         .small()
                         .ghost()
-                        .label(if en_ello { "Deshaciéndolo" } else { "Deshacerlo" })
-                        .tooltip("Saca sus cambios de tu carpeta. En la copia siguen. Lo que se hizo después se queda.")
+                        .label(if en_ello { t!("Deshaciéndolo") } else { t!("Deshacerlo") })
+                        .tooltip(t!("Saca sus cambios de tu carpeta. En la copia siguen. Lo que se hizo después se queda."))
                         .disabled(parado)
                         .on_click(pulsa(true)),
                 )
@@ -449,17 +459,17 @@ impl Taller {
         }
         let hay_otra = todas.iter().find(|otra| otra.llevada.is_some());
         let explica = match hay_otra {
-            _ if ocupada => "Cuando acabe".to_string(),
+            _ if ocupada => t!("Cuando acabe").to_string(),
             Some(otra) => {
-                format!("Quita de «{donde}» lo de {} y pone lo suyo. Lo que se hizo después se queda.", otra.de)
+                t!("Quita de «{donde}» lo de {} y pone lo suyo. Lo que se hizo después se queda.", otra.de)
             }
-            None => format!("Lleva sus cambios a «{donde}», sin guardarlos en git. Se puede deshacer."),
+            None => t!("Lleva sus cambios a «{donde}», sin guardarlos en git. Se puede deshacer."),
         };
         let nombre = match hay_otra {
-            _ if en_ello => "Llevando sus cambios",
-            Some(_) => "Cambiarla por esta",
-            None if todas.len() == 1 => "Quedarme con sus cambios",
-            None => "Quedarme con esta",
+            _ if en_ello => t!("Llevando sus cambios"),
+            Some(_) => t!("Cambiarla por esta"),
+            None if todas.len() == 1 => t!("Quedarme con sus cambios"),
+            None => t!("Quedarme con esta"),
         };
         let boton = Button::new(("me-quedo", ix)).small().label(nombre).tooltip(explica);
         let boton = if hay_otra.is_some() { boton.outline() } else { boton.primary() };

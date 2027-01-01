@@ -10,6 +10,7 @@ use gpui_kit::{App, Global};
 
 use super::Copia;
 use crate::guardado::{Lectura, escribe_json, lee_json};
+use crate::idioma::t;
 
 #[derive(Default)]
 pub struct Copias {
@@ -28,11 +29,11 @@ impl Copias {
             Lectura::Bien(copias) => (copias, None),
             Lectura::NoHay => (vec![], None),
             Lectura::Rota(apartada) => {
-                let dicho = "La lista de las copias del proyecto estaba estropeada. Las copias siguen en el disco, en";
-                (vec![], Some(format!("{dicho} {}. La lista está en {}", super::sitio().display(), apartada.display())))
+                let dicho = t!("La lista de las copias del proyecto estaba estropeada. Las copias siguen en el disco, en");
+                (vec![], Some(t!("{dicho} {}. La lista está en {}", super::sitio().display(), apartada.display())))
             }
             Lectura::Cogida(error) => {
-                (vec![], Some(format!("Windows no deja leer la lista de las copias del proyecto. El motivo: {error}")))
+                (vec![], Some(t!("Windows no deja leer la lista de las copias del proyecto. El motivo: {error}")))
             }
         };
         Self { ruta, copias, aviso }
@@ -66,7 +67,9 @@ impl Copias {
     }
 
     pub fn apunta(nuevas: &[Copia], cx: &mut App) -> anyhow::Result<()> {
-        cx.default_global::<Self>().con(|copias| copias.extend(nuevas.iter().cloned()))
+        let mut nuevas = nuevas.to_vec();
+        super::puerto::reparte(&mut nuevas, Self::todas(cx));
+        cx.default_global::<Self>().con(|copias| copias.extend(nuevas))
     }
 
     /// Pasa por todas, y se escribe una vez.

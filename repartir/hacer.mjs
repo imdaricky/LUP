@@ -1,10 +1,12 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-// Prepara lo que se descarga otra persona: repartir/Lup-<versión>.zip, con el programa, cómo se abre y las licencias.
+// Prepara lo que se descarga otra persona: Lup.zip y Mr-Lup.zip, cada uno con su programa, cómo se abre y las licencias,
+// y al lado la huella de cada uno, que es lo que mira instalar.ps1.
 //
 //   ./poner-al-dia.sh && node repartir/hacer.mjs
 //
 // Si dentro del programa sale el nombre de usuario de este ordenador, no hace nada: iría en todas las copias.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -15,12 +17,15 @@ const lup = dirname(aqui)
 const cargo = join(homedir(), '.cargo', 'bin', 'cargo.exe')
 const deCargo = (...orden) => execFileSync(cargo, orden, { cwd: lup, encoding: 'utf8', maxBuffer: 1 << 28 })
 
-const programa = readFileSync(join(lup, 'Lup.exe'))
+const EDICIONES = [['Lup', 'Lup'], ['Mr. Lup', 'Mr-Lup']]
 const usuario = userInfo().username
-for (const [como, letras] of [['utf8', 'latin1'], ['utf16', 'utf16le']]) {
-  if (programa.includes(Buffer.from(`\\${usuario}\\`, letras)) || programa.includes(Buffer.from(`/${usuario}/`, letras))) {
-    console.error(`Dentro de Lup.exe sale «${usuario}» (${como}). Hazlo con ./poner-al-dia.sh, que quita las rutas.`)
-    process.exit(1)
+for (const [nombre] of EDICIONES) {
+  const programa = readFileSync(join(lup, `${nombre}.exe`))
+  for (const [como, letras] of [['utf8', 'latin1'], ['utf16', 'utf16le']]) {
+    if (programa.includes(Buffer.from(`\\${usuario}\\`, letras)) || programa.includes(Buffer.from(`/${usuario}/`, letras))) {
+      console.error(`Dentro de ${nombre}.exe sale «${usuario}» (${como}). Hazlo con ./poner-al-dia.sh, que quita las rutas.`)
+      process.exit(1)
+    }
   }
 }
 
@@ -74,15 +79,21 @@ const licencias = [
 ].join(raya)
 
 const version = todas.find((pieza) => pieza.name === 'lup').version
-const carpeta = join(aqui, 'salida', `Lup-${version}`)
-mkdirSync(carpeta, { recursive: true })
-copyFileSync(join(lup, 'Lup.exe'), join(carpeta, 'Lup.exe'))
-copyFileSync(join(aqui, 'LEEME.txt'), join(carpeta, 'LEEME.txt'))
-// Lo que se puede hacer con Lup y lo que no va siempre con él.
-for (const suya of ['LICENSE', 'PERMISSIONS.md']) copyFileSync(join(lup, suya), join(carpeta, suya))
-writeFileSync(join(carpeta, 'LICENCIAS.txt'), '\ufeff' + licencias.replace(/\n/g, '\r\n'))
-const zip = join(aqui, 'salida', 'Lup.zip')
-execFileSync(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-c', '-f', zip, `Lup-${version}`], { cwd: join(aqui, 'salida') })
-if (!existsSync(zip)) throw new Error('no se ha hecho el zip')
-console.log(`${zip}: ${(statSync(zip).size / 1e6).toFixed(1)} MB, ${piezas.length} piezas, ${textos.size} textos de licencia, ${sin.length} sin texto`)
+for (const [nombre, corto] of EDICIONES) {
+  const dentro = `${corto}-${version}`
+  const carpeta = join(aqui, 'salida', dentro)
+  mkdirSync(carpeta, { recursive: true })
+  copyFileSync(join(lup, `${nombre}.exe`), join(carpeta, `${nombre}.exe`))
+  // Cada uno con su nombre: el texto habla de Lup y de %APPDATA%\Lup.
+  const con = (texto) => (nombre === 'Lup' ? texto : texto.replace(/%APPDATA%\\Lup/g, '%APPDATA%\\MrLup').replace(/\bLup\.exe/g, `${nombre}.exe`).replace(/^(\ufeff?)LUP$/m, '$1MR. LUP'))
+  for (const cual of ['README.txt', 'LEEME.txt']) writeFileSync(join(carpeta, cual), con(readFileSync(join(aqui, cual), 'utf8')).replace(/\r?\n/g, '\r\n'))
+  // Lo que se puede hacer con Lup y lo que no va siempre con él.
+  for (const suya of ['LICENSE', 'PERMISSIONS.md']) copyFileSync(join(lup, suya), join(carpeta, suya))
+  writeFileSync(join(carpeta, 'LICENCIAS.txt'), '\ufeff' + licencias.replace(/\n/g, '\r\n'))
+  const zip = join(aqui, 'salida', `${corto}.zip`)
+  execFileSync(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-c', '-f', zip, dentro], { cwd: join(aqui, 'salida') })
+  if (!existsSync(zip)) throw new Error('no se ha hecho el zip')
+  writeFileSync(`${zip}.sha256`, `${createHash('sha256').update(readFileSync(zip)).digest('hex')}  ${corto}.zip\n`)
+  console.log(`${zip}: ${(statSync(zip).size / 1e6).toFixed(1)} MB, ${piezas.length} piezas, ${textos.size} textos de licencia, ${sin.length} sin texto`)
+}
 for (const quien of sin) console.log(`  sin texto: ${quien}`)

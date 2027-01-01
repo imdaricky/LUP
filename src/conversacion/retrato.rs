@@ -10,6 +10,7 @@ use super::en_marcha::como_se_dibuja;
 use crate::agentes::{Agente, ComoVa};
 use crate::charla::{Charla, Pieza};
 use crate::hilo::Estado;
+use crate::idioma::t;
 use crate::logos::Casa;
 use crate::modelos;
 use crate::motor::herramienta::{Clase, describe};
@@ -63,13 +64,13 @@ pub struct Retrato {
 
 /// Qué tiene entre manos quien manda. Mientras los suyos trabajan, lo normal es que esté esperando.
 fn que_hace(charla: &Charla, estado: Estado, trabajan: usize) -> String {
-    let espera = if trabajan == 1 { "Espera a que acabe" } else { "Espera a que acaben" };
+    let espera = if trabajan == 1 { t!("Espera a que acabe") } else { t!("Espera a que acaben") };
     match estado {
-        Estado::Espera => return "Te pide permiso".into(),
-        Estado::Fallo => return "Ha fallado".into(),
+        Estado::Espera => return t!("Te pide permiso").into(),
+        Estado::Fallo => return t!("Ha fallado").into(),
         Estado::Trabaja => {}
         _ if trabajan > 0 => return espera.into(),
-        _ => return "Ha terminado".into(),
+        _ => return t!("Ha terminado").into(),
     }
     let ultima = charla.piezas.iter().rev().find(|pieza| !matches!(pieza, Pieza::Lista(_)));
     match ultima {
@@ -77,8 +78,8 @@ fn que_hace(charla: &Charla, estado: Estado, trabajan: usize) -> String {
             let que = describe(&paso.nombre, &paso.entrada);
             if que.clase == Clase::Encargo && trabajan > 0 { espera.into() } else { que.frase() }
         }
-        Some(Pieza::Respuesta { .. }) => "Te contesta".into(),
-        _ => "Piensa".into(),
+        Some(Pieza::Respuesta { .. }) => t!("Te contesta").into(),
+        _ => t!("Piensa").into(),
     }
 }
 
@@ -113,7 +114,7 @@ impl Conversacion {
                     id: uno.id.clone(),
                     tarea: uno.tarea.clone(),
                     tipo: uno.tipo.clone(),
-                    ahora: if te_espera { "Te pide permiso".into() } else { uno.ahora() },
+                    ahora: if te_espera { t!("Te pide permiso").into() } else { uno.ahora() },
                     estado: if te_espera { Estado::Espera } else { como_se_dibuja(uno.va) },
                     modelo: suyo.map(|suyo| (Casa::de(ia, Some(&suyo)), suyo)),
                     lleva: uno.lleva(),

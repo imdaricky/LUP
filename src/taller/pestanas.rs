@@ -17,6 +17,7 @@ use super::{Puesto, Taller, enumera, pregunta};
 use crate::archivo::{Archivo, Guardar};
 use crate::copias::Copias;
 use crate::disco;
+use crate::idioma::t;
 use crate::mesa::Donde;
 use crate::pestanas::{Juntos, Pestana, Pestanas, letreros};
 use crate::piezas::{boton, ruta_corta};
@@ -178,14 +179,14 @@ impl Taller {
     ) {
         let (titulo, detalle) = match nombres {
             [] => return cierra(self, window, cx),
-            [uno] => (format!("«{uno}» tiene cambios sin guardar"), "Si lo cierras ahora, se pierden.".to_string()),
+            [uno] => (t!("«{uno}» tiene cambios sin guardar"), t!("Si lo cierras ahora, se pierden.").to_string()),
             varios => (
-                format!("{} archivos tienen cambios sin guardar", varios.len()),
-                format!("Son {}. Si cierras el panel ahora, se pierden.", enumera(varios)),
+                t!("{} archivos tienen cambios sin guardar", varios.len()),
+                t!("Son {}. Si cierras el panel ahora, se pierden.", enumera(varios)),
             ),
         };
         let este = cx.entity().downgrade();
-        pregunta(titulo, detalle, "Cerrar sin guardar", window, cx, move |window, cx| {
+        pregunta(titulo, detalle, t!("Cerrar sin guardar"), window, cx, move |window, cx| {
             este.update(cx, |este, cx| cierra(este, window, cx)).ok();
         });
     }
@@ -286,7 +287,7 @@ impl Taller {
             )
             .children(boton_de_guardar(hueco, pestanas.activa(), cx))
             .child(
-                boton(("cierra", hueco), IconName::X, "Cerrar este panel y sus pestañas")
+                boton(("cierra", hueco), IconName::X, t!("Cerrar este panel y sus pestañas"))
                     .on_click(cx.listener(move |este, _, window, cx| este.cierra_hueco(hueco, window, cx))),
             )
             .into_any_element()
@@ -305,7 +306,7 @@ impl Taller {
         let id = archivo.entity_id();
         let (ruta, sin_guardar) = (archivo.read(cx).ruta.clone(), archivo.read(cx).sin_guardar);
         // Se llama igual que el de verdad: que no se confundan.
-        let en_copia = Copias::de(&ruta, cx).map(|copia| format!("en la copia de {}", copia.de));
+        let en_copia = Copias::de(&ruta, cx).map(|copia| t!("en la copia de {}", copia.de));
         let corta = self.donde_se_mira().map(|desde| ruta_corta(&ruta.to_string_lossy(), &desde));
         let entera = corta.unwrap_or_else(|| ruta.display().to_string());
         let dicho = en_copia.as_ref().map_or(entera.clone(), |en_copia| format!("{entera}, {en_copia}"));
@@ -314,7 +315,7 @@ impl Taller {
         div()
             .id(("pestana", id))
             .role(Role::Tab)
-            .aria_label(if sin_guardar { format!("{nombre}. Sin guardar") } else { nombre.clone() })
+            .aria_label(if sin_guardar { t!("{nombre}. Sin guardar") } else { nombre.clone() })
             .aria_selected(se_ve)
             .group(grupo.clone())
             .relative()
@@ -356,7 +357,7 @@ impl Taller {
                                 .ghost()
                                 .xsmall()
                                 .icon(Icon::new(IconName::X))
-                                .accessibility_label(format!("Cerrar {nombre}"))
+                                .accessibility_label(t!("Cerrar {nombre}"))
                                 .on_click(cx.listener(move |este, _, window, cx| {
                                     cx.stop_propagation();
                                     este.cierra_pestana(al_cerrar.clone(), window, cx);
@@ -396,8 +397,8 @@ pub(super) fn boton_de_guardar(hueco: u64, archivo: &Entity<Archivo>, cx: &App) 
         Button::new(("guarda", hueco))
             .primary()
             .xsmall()
-            .label("Guardar")
-            .tooltip("Ctrl S")
+            .label(t!("Guardar"))
+            .tooltip(t!("Ctrl S"))
             .on_click(move |_, window, cx| suyo.update(cx, |archivo, cx| archivo.guarda(&Guardar, window, cx)))
     })
 }

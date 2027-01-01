@@ -14,6 +14,8 @@ use crate::charla::{Charla, Pieza};
 use crate::guardado;
 use crate::historial;
 use crate::ias::Ia;
+use crate::idioma::t;
+use crate::resguardo::{self, Repuesto};
 use crate::tema::ConTintes as _;
 use crate::volver::antes::{Arriba, Traido, el_final, trae};
 
@@ -53,18 +55,20 @@ impl Conversacion {
         let lee = cx.background_spawn(async move {
             if hilo.ia != Ia::Claude {
                 let piezas = guardado::lee_charla(&guardado::sitio(), hilo.id);
-                return (Traido { piezas, ..Traido::default() }, None);
+                return (Traido { piezas, ..Traido::default() }, None, Repuesto::default());
             }
+            // Si Claude la ha borrado, primero vuelve de la copia de Lup.
+            let repuesto = resguardo::repone(&guardado::sitio(), &hilo);
             let sesion = hilo.sesion.unwrap_or_default();
             let donde = |sesion: &str| historial::archivo_de(&hilo.proyecto, sesion);
             let hasta = hilo.corte.as_ref().and_then(|corte| corte.antes_de.as_deref());
             let traido = el_final(&donde, &hilo.antes, &sesion, hasta);
             // Cortada por en medio, lo que ocupaba al final ya no es lo que ocupa.
             let lleva = if hilo.corte.is_none() { historial::lo_que_llevaba(&hilo.proyecto, &sesion) } else { None };
-            (traido, lleva)
+            (traido, lleva, repuesto)
         });
         cx.spawn(async move |este, cx| {
-            let (traido, lleva) = lee.await;
+            let (traido, lleva, repuesto) = lee.await;
             este.update(cx, |este, cx| {
                 este.cargando = false;
                 este.llevaba(lleva, cx);
@@ -81,6 +85,7 @@ impl Conversacion {
                 });
                 este.ida.arriba = arriba;
                 este.ha_llegado_lo_de_antes(desde, delante, cx);
+                este.ha_vuelto_la_copia(&repuesto, cx);
                 este.es_de_otro_dia(cx);
                 cx.notify();
             })
@@ -139,7 +144,7 @@ impl Conversacion {
         if ix > 0 || !self.se_ve_lo_hablado() || self.ida.arriba.is_none() {
             return None;
         }
-        let nombre = if self.ida.subiendo { "Trayendo lo de antes" } else { "Ver lo de antes" };
+        let nombre = if self.ida.subiendo { t!("Trayendo lo de antes") } else { t!("Ver lo de antes") };
         let boton = Button::new("lo-de-antes")
             .ghost()
             .small()
@@ -158,12 +163,12 @@ impl Conversacion {
     pub(super) fn resumido(&self, ix: usize, resumen: String, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.t();
         let abierto = self.las_abiertas().contains(&ix);
-        let dicho = "Aquí hizo un resumen: de lo de arriba recuerda poco más que eso";
+        let dicho = t!("Aquí hizo un resumen: de lo de arriba recuerda poco más que eso");
         let ver = (!resumen.is_empty()).then(|| {
             Button::new(("resumen", ix))
                 .ghost()
                 .xsmall()
-                .label(if abierto { "Plegar el resumen" } else { "Ver el resumen" })
+                .label(if abierto { t!("Plegar el resumen") } else { t!("Ver el resumen") })
                 .aria_expanded(abierto)
                 .on_click(cx.listener(move |este, _, _, cx| este.cambia_abierta(ix, cx)))
         });
@@ -197,7 +202,7 @@ mod pruebas {
 
     #[test]
     fn lo_olvidado_es_lo_de_encima_de_la_ultima_raya() {
-        let respuesta = || Pieza::Respuesta { texto: "Vale".into(), acabada: true };
+        let respuesta = || Pieza::Respuesta { texto: "Vale".into(), acabada: true, cuando: None };
         let de = |piezas: &[Pieza]| (0..piezas.len()).map(|ix| olvidado(piezas, ix)).collect::<Vec<_>>();
         assert_eq!(de(&[respuesta(), respuesta()]), [false, false]);
         let piezas = [respuesta(), Pieza::DeNuevo, respuesta(), Pieza::Resumido(String::new()), respuesta()];

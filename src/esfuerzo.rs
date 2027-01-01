@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::efectos::{Fibra, Trazo, frena};
+use crate::idioma::{di, t};
 use crate::modelos::Regla;
 use crate::piezas::Pulsable as _;
 use crate::tema::ConTintes as _;
@@ -281,7 +282,7 @@ impl Esfuerzo {
         // Hacia más, el que llega sube; hacia menos, baja.
         let sentido = if ahora > antes { 1. } else { -1. };
         let en_grande = |paso: Option<usize>, baja: f32, se_ve: f32| {
-            let nombre = paso.map_or("Sin elegir", |paso| self.regla.pasos[paso].nombre);
+            let nombre = paso.map_or(t!("Sin elegir"), |paso| self.regla.pasos[paso].nombre);
             let sitio = div().absolute().left_0().top(px(baja * LINEA)).opacity(se_ve).whitespace_nowrap();
             sitio.text_size(rems(1.45)).line_height(px(LINEA)).font_weight(FontWeight::SEMIBOLD).child(nombre)
         };
@@ -292,9 +293,9 @@ impl Esfuerzo {
             .when(parte < 1., |sitio| sitio.child(en_grande(antes, -sentido * parte * 0.7, 1. - parte)))
             .child(en_grande(ahora, sentido * (1. - parte) * 0.7, parte));
         let de_siempre = (!a_mano && ahora.is_some()).then(|| {
-            div().flex_none().text_sm().text_color(t.lana_tenue()).child("Lo suyo de siempre")
+            div().flex_none().text_sm().text_color(t.lana_tenue()).child(t!("Lo suyo de siempre"))
         });
-        let explica = ahora.map_or("Elige cuánto quieres que piense", |paso| self.regla.pasos[paso].explica);
+        let explica = ahora.map_or(t!("Elige cuánto quieres que piense"), |paso| di(self.regla.pasos[paso].explica));
         div()
             .v_flex()
             .child(div().h_flex().gap(px(12.)).child(grande).children(de_siempre))

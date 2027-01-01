@@ -11,8 +11,10 @@ use serde_json::Value;
 
 use crate::charla::{Charla, Pieza, Toque};
 use crate::conversacion::sitio_de;
+use crate::idioma::t;
 use crate::motor::herramienta::{Clase, cambios, describe, nombre_de_archivo};
 use crate::motor::{Aparte, Encargo, Final, Suceso};
+use crate::piezas::con_mayuscula;
 
 /// De cuántos se guarda todo lo que han hecho. Los que sobran se van por los más viejos ya acabados.
 const TOPE: usize = 80;
@@ -54,6 +56,8 @@ pub struct Agente {
     pub se_ve_por_dentro: bool,
     /// Sigue aunque ella acabe su turno.
     de_fondo: bool,
+    /// Ya no está entre lo que ella tiene en marcha, y no ha dicho cómo ha acabado.
+    sin_decir: bool,
 }
 
 #[derive(Default)]
@@ -80,10 +84,10 @@ impl Agente {
     pub fn ahora(&self) -> String {
         let ultima = self.charla.piezas.iter().rev().find(|pieza| matches!(pieza, Pieza::Paso(_) | Pieza::Respuesta { .. }));
         match (self.va, ultima) {
-            (ComoVa::Bien, _) => "Ha acabado".into(),
-            (ComoVa::Mal, _) => "Ha fallado".into(),
-            (ComoVa::Parado, _) => "Parado".into(),
-            _ if self.tipo.is_none() && self.se_ve_por_dentro => "Sigue de fondo".into(),
+            (ComoVa::Bien, _) => t!("Ha acabado").into(),
+            (ComoVa::Mal, _) => t!("Ha fallado").into(),
+            (ComoVa::Parado, _) => t!("Parado").into(),
+            _ if self.tipo.is_none() && self.se_ve_por_dentro => t!("Sigue de fondo").into(),
             (_, Some(Pieza::Paso(paso))) => {
                 let que = describe(&paso.nombre, &paso.entrada);
                 // De una página basta con de qué sitio es: la dirección entera no cabe ni se lee.
@@ -92,8 +96,8 @@ impl Agente {
                     None => que.frase(),
                 }
             }
-            (_, Some(_)) => "Cuenta lo que ha visto".into(),
-            (_, None) => "Se pone a ello".into(),
+            (_, Some(_)) => t!("Cuenta lo que ha visto").into(),
+            (_, None) => t!("Se pone a ello").into(),
         }
     }
 
@@ -113,7 +117,9 @@ impl Agente {
     }
 
     fn acaba(&mut self, va: ComoVa) {
-        if self.en_marcha() {
+        if std::mem::take(&mut self.sin_decir) {
+            self.va = va;
+        } else if self.en_marcha() {
             self.tardo = Some(self.desde.elapsed());
             self.va = va;
             self.charla.cierra();
@@ -195,6 +201,12 @@ impl Agentes {
                 let toque = self.el_mut(id)?.le_pasa(que);
                 Some((id.clone(), toque))
             }
+            Suceso::YaNoSigue(cual) => {
+                let uno = self.todos.iter_mut().find(|uno| uno.en_marcha() && uno.para.as_ref() == Some(cual))?;
+                uno.acaba(ComoVa::Bien);
+                uno.sin_decir = true;
+                Some((uno.id.clone(), Toque::Nada))
+            }
             Suceso::FinTurno { .. } => {
                 self.todos.iter_mut().filter(|uno| !uno.de_fondo).for_each(|uno| uno.acaba(ComoVa::Parado));
                 None
@@ -230,6 +242,7 @@ impl Agentes {
             tardo: None,
             se_ve_por_dentro: false,
             de_fondo: false,
+            sin_decir: false,
         });
     }
 
@@ -265,8 +278,8 @@ impl Agentes {
     /// Quién pide un permiso, dicho antes de contestarlo. `de` es como le llama el motor.
     pub fn quien_lo_pide(&self, de: &str) -> String {
         match self.todos.iter().find(|uno| uno.para.as_deref() == Some(de)) {
-            Some(uno) => format!("Lo pide un agente: {}.", uno.tarea),
-            None => "Lo pide un agente.".into(),
+            Some(uno) => t!("Lo pide un agente: {}.", uno.tarea),
+            None => t!("Lo pide un agente.").into(),
         }
     }
 
@@ -300,7 +313,7 @@ impl Agentes {
     /// Cuántos agentes siguen, para donde no cabe más: «3 agentes». Una orden de fondo no es alguien trabajando.
     pub fn en_corto(&self) -> Option<String> {
         let siguen = self.todos.iter().filter(|uno| uno.en_marcha() && uno.tipo.is_some()).count();
-        (siguen > 0).then(|| con_mayuscula(&cuenta(siguen, "un agente", "agentes")))
+        (siguen > 0).then(|| con_mayuscula(&cuenta(siguen, t!("un agente"), t!("agentes"))))
     }
 
     /// «2 agentes trabajando», «Un agente y una orden de fondo», «3 agentes han acabado».
@@ -314,21 +327,21 @@ impl Agentes {
         let mal = cuantos(&|uno| uno.va == ComoVa::Mal && uno.tipo.is_some() == hay_agentes);
         let acabados = cuantos(&|uno| !uno.en_marcha() && uno.tipo.is_some() == hay_agentes);
         let en_marcha = [
-            (agentes > 0).then(|| format!("{} trabajando", cuenta(agentes, "un agente", "agentes"))),
-            (ordenes > 0).then(|| format!("{} de fondo", cuenta(ordenes, "una orden", "órdenes"))),
+            (agentes > 0).then(|| t!("{} trabajando", cuenta(agentes, t!("un agente"), t!("agentes")))),
+            (ordenes > 0).then(|| t!("{} de fondo", cuenta(ordenes, t!("una orden"), t!("órdenes")))),
         ];
         let en_marcha: Vec<String> = en_marcha.into_iter().flatten().collect();
         let mut dicho = match (en_marcha.is_empty(), acabados) {
             (true, 0) => return None,
             (true, _) => {
-                let (una, varias) = if hay_agentes { ("un agente", "agentes") } else { ("una orden", "órdenes") };
-                format!("{} {} acabado", cuenta(acabados, una, varias), if acabados == 1 { "ha" } else { "han" })
+                let (una, varias) = if hay_agentes { (t!("un agente"), t!("agentes")) } else { (t!("una orden"), t!("órdenes")) };
+                t!("{} {} acabado", cuenta(acabados, una, varias), if acabados == 1 { t!("ha") } else { t!("han") })
             }
-            (_, 0) => en_marcha.join(" y "),
-            (_, _) => format!("{}, {acabados} {} acabado", en_marcha.join(" y "), if acabados == 1 { "ha" } else { "han" }),
+            (_, 0) => en_marcha.join(t!(" y ")),
+            (_, _) => t!("{}, {acabados} {} acabado", en_marcha.join(t!(" y ")), if acabados == 1 { t!("ha") } else { t!("han") }),
         };
         if mal > 0 {
-            dicho += &if mal == acabados && mal == 1 { ", con un fallo".into() } else { format!(", {mal} con un fallo") };
+            dicho += &if mal == acabados && mal == 1 { t!(", con un fallo").into() } else { t!(", {mal} con un fallo") };
         }
         Some(con_mayuscula(&dicho))
     }
@@ -356,11 +369,6 @@ pub fn lo_ultimo(ruta: &Path) -> Option<String> {
 
 fn cuenta(cuantos: usize, uno: &str, varios: &str) -> String {
     if cuantos == 1 { uno.into() } else { format!("{cuantos} {varios}") }
-}
-
-fn con_mayuscula(dicho: &str) -> String {
-    let mut letras = dicho.chars();
-    letras.next().map(|letra| letra.to_uppercase().chain(letras).collect()).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -405,6 +413,21 @@ mod pruebas {
             todos.aplica(suceso);
         });
         todos
+    }
+
+    #[test]
+    fn lo_que_ya_no_esta_en_su_lista_no_sigue_en_marcha() {
+        let empezados = [encarga("a", "Contar"), empieza("a", "Contar", Some("Explore"), true), empieza("b", "Compilar", None, true)];
+        let mut a = con(&empezados);
+        let va = |a: &Agentes, id: &str| a.el(id).unwrap().va;
+        a.aplica(&Suceso::YaNoSigue("t-a".into()));
+        assert_eq!((va(&a, "a"), va(&a, "b")), (ComoVa::Bien, ComoVa::EnMarcha));
+        // Cómo ha acabado puede decirlo después. Al acabar el turno ya no cambia.
+        a.aplica(&acaba("a", Final::Mal));
+        assert_eq!(va(&a, "a"), ComoVa::Mal);
+        a.aplica(&acaba("b", Final::Mal));
+        a.aplica(&Suceso::YaNoSigue("t-b".into()));
+        assert_eq!(va(&a, "b"), ComoVa::Mal);
     }
 
     #[test]

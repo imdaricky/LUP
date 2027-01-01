@@ -11,6 +11,7 @@ use super::parche::Trozo;
 use super::quitar::{self, Quitado};
 use super::{AvisoCambios, Cambios, Hoja, Mira, indice};
 use super::comentarios::Revision;
+use crate::idioma::t;
 use crate::repo::{Estado, Preparado, Tocado};
 use crate::{papelera, sistema};
 
@@ -98,7 +99,7 @@ impl Cambios {
     pub(super) fn prepara_el_trozo(&mut self, archivo: usize, trozo: usize, cx: &mut Context<Self>) {
         let Some((tocado, suyo)) = self.su_trozo(archivo, trozo) else { return };
         let Some(tocado) = self.de_git(&tocado.ruta).cloned() else {
-            self.dicho = Some(Dicho::mal("Eso está igual que en lo último guardado: no hay nada que preparar."));
+            self.dicho = Some(Dicho::mal(t!("Eso está igual que en lo último guardado: no hay nada que preparar.")));
             return cx.notify();
         };
         let ya = self.parches.get(&tocado.ruta).and_then(|parche| parche.preparados.get(trozo).copied().flatten());
@@ -179,14 +180,15 @@ impl Cambios {
                 // Si no se ha llegado a abrir, vale como esté: lo que se ha leído es la pregunta, con su nombre.
                 let vista = vista.unwrap_or_else(|| super::leer::huella_en(&raiz, &tocado.ruta));
                 let guardado = desde.as_deref().unwrap_or("HEAD");
-                quitar::quita_archivo(&raiz, &tocado, guardado, vista, |ruta, ocupa| papelera::manda(ruta, ocupa, ventana))
+                let tira = |ruta: &Path, ocupa| papelera::manda(&raiz, ruta, ocupa, ventana);
+                quitar::quita_archivo(&raiz, &tocado, guardado, vista, tira)
             }
         };
         self.toca(haz, |este, quitado, cx| este.se_ha_quitado(raiz, quitado, cx), cx);
     }
 
     fn se_ha_quitado(&mut self, raiz: PathBuf, quitado: Quitado, cx: &mut Context<Self>) {
-        self.dicho = Some(Dicho { con_vuelta: true, ..Dicho::bien(format!("Quitado {}.", quitado.que)) });
+        self.dicho = Some(Dicho { con_vuelta: true, ..Dicho::bien(t!("Quitado {}.", quitado.que)) });
         Pila::mete(raiz, quitado, cx);
     }
 
@@ -200,11 +202,11 @@ impl Cambios {
         let Some(ultimo) = Pila::ultimo(&raiz, cx).filter(|_| !self.tocando) else { return };
         let (quitado, ventana) = ((*ultimo).clone(), sistema::asa(window));
         let que = quitado.que.clone();
-        let haz = move || quitar::deshaz(&raiz, &quitado, |ruta, ocupa| papelera::manda(ruta, ocupa, ventana));
+        let haz = move || quitar::deshaz(&raiz, &quitado, |ruta, ocupa| papelera::manda(&raiz, ruta, ocupa, ventana));
         let luego = move |este: &mut Self, (), cx: &mut Context<Self>| {
             Pila::saca(&ultimo, cx);
             let con_vuelta = este.hay_que_deshacer(cx);
-            este.dicho = Some(Dicho { con_vuelta, ..Dicho::bien(format!("Ha vuelto {que}.")) });
+            este.dicho = Some(Dicho { con_vuelta, ..Dicho::bien(t!("Ha vuelto {que}.")) });
         };
         self.toca(haz, luego, cx);
     }

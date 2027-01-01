@@ -9,6 +9,7 @@ mod cosas;
 mod instrucciones;
 mod permisos;
 mod piezas;
+mod reglas;
 mod variables;
 
 use std::path::PathBuf;
@@ -22,6 +23,7 @@ use gpui_kit::*;
 use super::{Donde, Sitios};
 use crate::conversacion::Conversacion;
 use crate::ias::{Ia, Instaladas};
+use crate::idioma::t;
 use crate::piezas::{boton, nombre_de};
 use crate::tema::ConTintes as _;
 
@@ -48,11 +50,11 @@ impl Parte {
 
     fn nombre(self) -> &'static str {
         match self {
-            Parte::Instrucciones => "Instrucciones",
-            Parte::Variables => "Variables",
-            Parte::Permisos => "Permisos",
-            Parte::Conexiones => "Conexiones",
-            Parte::Cosas => "Lo que saben hacer",
+            Parte::Instrucciones => t!("Instrucciones"),
+            Parte::Variables => t!("Variables"),
+            Parte::Permisos => t!("Permisos"),
+            Parte::Conexiones => t!("Conexiones"),
+            Parte::Cosas => t!("Lo que saben hacer"),
         }
     }
 
@@ -69,13 +71,13 @@ impl Parte {
     /// Para qué sirve, en una frase.
     fn frase(self) -> &'static str {
         match self {
-            Parte::Instrucciones => "Lo que cada IA lee antes de empezar, siempre.",
+            Parte::Instrucciones => t!("Lo que cada IA lee antes de empezar, siempre."),
             Parte::Variables => {
-                "Las claves y los datos que usa tu proyecto. Lup no las guarda ni se las manda a ninguna IA."
+                t!("Las claves y los datos que usa tu proyecto. Lup no las guarda ni se las manda a ninguna IA.")
             }
-            Parte::Permisos => "Lo que Claude puede hacer sin preguntarte, y lo que no puede hacer nunca.",
-            Parte::Conexiones => "Otros programas y servicios que pueden usar tus IA. Ellas las llaman MCP.",
-            Parte::Cosas => "Lo que les has enseñado: habilidades, órdenes, agentes, ganchos y scripts.",
+            Parte::Permisos => t!("Lo que Claude puede hacer sin preguntarte, y lo que no puede hacer nunca."),
+            Parte::Conexiones => t!("Otros programas y servicios que pueden usar tus IA. Ellas las llaman MCP."),
+            Parte::Cosas => t!("Lo que les has enseñado: habilidades, órdenes, agentes, ganchos y scripts."),
         }
     }
 
@@ -119,7 +121,7 @@ impl Contexto {
 
     /// «En este proyecto» o «En todos».
     pub fn hasta_donde(&self) -> &'static str {
-        if self.donde == Donde::Proyecto { "en este proyecto" } else { "para todo" }
+        if self.donde == Donde::Proyecto { t!("en este proyecto") } else { t!("para todo") }
     }
 }
 
@@ -204,9 +206,9 @@ impl PanelSistema {
     fn cabecera(&self, cx: &mut Context<Self>) -> Div {
         let este = cx.entity().downgrade();
         let elige = self.proyecto.as_ref().map(|proyecto| {
-            let proyecto = format!("Solo {}", crate::motor::herramienta::recorta(&nombre_de(proyecto), 28));
+            let proyecto = t!("Solo {}", crate::motor::herramienta::recorta(&nombre_de(proyecto), 28));
             let donde = [Donde::ParaTodo, Donde::Proyecto];
-            let nombres = [SharedString::from("Para todo"), proyecto.into()];
+            let nombres = [SharedString::from(t!("Para todo")), proyecto.into()];
             piezas::segmentos(
                 "hasta-donde",
                 nombres.into_iter().zip(donde.map(|uno| uno == self.donde)).collect(),
@@ -238,12 +240,12 @@ impl PanelSistema {
                             .text_size(rems(1.25))
                             .line_height(rems(1.6))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Tu sistema"),
+                            .child(t!("Tu sistema")),
                     )
                     .children(elige),
             )
             .child(
-                boton("cierra-sistema", IconName::X, "Cerrar (Esc)")
+                boton("cierra-sistema", IconName::X, t!("Cerrar (Esc)"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoSistema::Cierra))),
             )
     }

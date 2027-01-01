@@ -13,6 +13,7 @@ use super::{AvisoHilo, Conversacion, Hoja};
 use crate::edicion;
 use crate::efectos::{Rama, Ramas};
 use crate::hilo::Estado;
+use crate::idioma::t;
 use crate::marca::{Cara, lobo};
 use crate::piezas::{Pulsable as _, duracion};
 use crate::tema::{ConTintes as _, titular};
@@ -70,12 +71,12 @@ impl Conversacion {
             base: ARRIBA + fila as f32 * CADA + BASE,
         });
         let hilos = Ramas::todas(&self.ramas, ramas.collect(), ARRIBA, cx);
-        let cuantos = if todos == 1 { "Un agente".to_string() } else { format!("{todos} agentes") };
+        let cuantos = if todos == 1 { t!("Un agente").to_string() } else { t!("{todos} agentes") };
         let dicho = match trabajan {
-            0 if todos == 1 => format!("{cuantos}, ha acabado"),
-            0 => format!("{cuantos}, han acabado"),
-            _ if todos == 1 => format!("{cuantos}, trabajando"),
-            _ => format!("{cuantos}, {trabajan} trabajando"),
+            0 if todos == 1 => t!("{cuantos}, ha acabado"),
+            0 => t!("{cuantos}, han acabado"),
+            _ if todos == 1 => t!("{cuantos}, trabajando"),
+            _ => t!("{cuantos}, {trabajan} trabajando"),
         };
         let para: Vec<String> =
             self.agentes.de_la_barra().filter(|uno| uno.en_marcha()).filter_map(|uno| uno.para.clone()).collect();
@@ -98,8 +99,8 @@ impl Conversacion {
                     Button::new("para-todos")
                         .ghost()
                         .xsmall()
-                        .child(div().text_sm().text_color(t.lana_media()).child("Parar todos"))
-                        .accessibility_label("Parar todos")
+                        .child(div().text_sm().text_color(t.lana_media()).child(t!("Parar todos")))
+                        .accessibility_label(t!("Parar todos"))
                         .on_click(cx.listener(move |este, _, _, cx| {
                             para.iter().for_each(|uno| este.para_a(uno.clone(), cx));
                         })),
@@ -120,7 +121,7 @@ impl Conversacion {
                         .child(manda)
                         .children(filas)
                         .when(faltan > 0, |caja| {
-                            let dicho = if faltan == 1 { "Ver el que falta".to_string() } else { format!("Ver los {faltan} que faltan") };
+                            let dicho = if faltan == 1 { t!("Ver el que falta").to_string() } else { t!("Ver los {faltan} que faltan") };
                             caja.child(
                                 Button::new("ver-el-esquema")
                                     .ghost()
@@ -128,7 +129,7 @@ impl Conversacion {
                                     .ml(px(30.))
                                     .child(div().text_color(t.lana_media()).child(dicho.clone()))
                                     .accessibility_label(dicho)
-                                    .tooltip("Ver a todos en el esquema (Ctrl Mayús E)")
+                                    .tooltip(t!("Ver a todos en el esquema (Ctrl Mayús E)"))
                                     .on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoHilo::Esquema))),
                             )
                         }),
@@ -159,7 +160,7 @@ impl Conversacion {
             .pl(px(40.))
             .pt(px(BASE + 8.))
             .when(suyo.se_ve, |caja| {
-                caja.pulsable(format!("Ver lo que hace: {}", suyo.tarea))
+                caja.pulsable(t!("Ver lo que hace: {}", suyo.tarea))
                     .cursor_pointer()
                     .on_click(cx.listener(move |este, _, _, cx| este.mira_a(&id, cx)))
             })
@@ -179,7 +180,7 @@ impl Conversacion {
                             .child(suyo.tarea.clone()),
                     )
                     .children(para.map(|para| {
-                        let nombre = format!("Parar solo esto: {}", suyo.tarea);
+                        let nombre = t!("Parar solo esto: {}", suyo.tarea);
                         Button::new(SharedString::from(format!("para-{}", suyo.id)))
                             .ghost()
                             .xsmall()
@@ -188,7 +189,7 @@ impl Conversacion {
                                     .text_sm()
                                     .text_color(t.lana_tenue())
                                     .group_hover(grupo.clone(), move |letra| letra.text_color(blanco))
-                                    .child("Parar"),
+                                    .child(t!("Parar")),
                             )
                             .accessibility_label(nombre.clone())
                             .tooltip(nombre)

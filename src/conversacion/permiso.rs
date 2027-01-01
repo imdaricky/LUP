@@ -19,11 +19,12 @@ use super::vista::{Archivo, Cuerpo, Fila, Lineas, Vista};
 use crate::efectos::Mantener;
 use crate::hilo::Estado;
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::marcar::{Texto, Trozo, Zona};
 use crate::motor::herramienta::{self, Clase, a_la_vista, recorta};
 use crate::motor::{ClaseOpcion, ClasePermiso, OpcionPermiso, Orden, Permiso, Pregunta, Respuesta};
 use crate::piezas::{Pulsable as _, cuantas, de_azul, linea_de_cambio};
-use crate::tema::{ConTintes as _, FIJA, titular};
+use crate::tema::{ConTintes as _, alto_de_codigo, de_codigo, titular};
 
 actions!(conversacion, [Permitir, Dejar]);
 
@@ -55,6 +56,8 @@ pub struct Borrador {
     /// De qué permiso es.
     id: String,
     desde: Option<Instant>,
+    /// Cuando salió ya había algo en el cuadro, que iba para otra cosa.
+    pub(super) habia: bool,
 
     /// Lo que pide, preparado. Falta mientras se compara con lo que hay en el disco.
     pub(super) vista: Option<Vista>,
@@ -80,8 +83,13 @@ impl Borrador {
     }
 
     /// Si ya ha dado tiempo a verla.
-    fn se_ha_visto(&self) -> bool {
+    pub(super) fn se_ha_visto(&self) -> bool {
         self.desde.is_some_and(|desde| desde.elapsed() >= RECIEN)
+    }
+
+    /// Si al contestar, lo escrito a mano sería una de las respuestas.
+    pub(super) fn contestaria_con(&self, preguntas: &[Pregunta], a_mano: &str) -> bool {
+        self.elegidas.iter().any(BTreeSet::is_empty) && self.respuestas(preguntas, a_mano).is_some()
     }
 
     fn elige(&mut self, pregunta: usize, opcion: usize, varias: bool) {
@@ -114,7 +122,11 @@ impl Borrador {
 
 /// Lo que se contesta sin molestar a la persona, si ha dicho que no se le pregunte nada. Claude Code sigue pidiendo
 /// permiso para algunas cosas aunque se le diga que no, y las que hablan el protocolo común, para todas.
-fn sin_molestar(modo: &str, permiso: &Permiso) -> Option<Respuesta> {
+pub(super) fn sin_molestar(modo: &str, permiso: &Permiso) -> Option<Respuesta> {
+    // No debería pedir nada, porque no tiene con qué. Si lo pide, que no.
+    if modo == crate::clase::MODO {
+        return Some(Respuesta::No(t!("En este chat solo explicas.").into()));
+    }
     let elige_la_persona = matches!(permiso.clase, ClasePermiso::Preguntas(_));
     // Las que ni así da por buenas: borrar el disco, o la carpeta de la persona entera.
     let orden_delicada = permiso.delicado && matches!(permiso.herramienta.as_str(), "Bash" | "PowerShell");
@@ -130,8 +142,14 @@ impl Conversacion {
         if let Some(de) = &permiso.de {
             permiso.avisos.insert(0, self.agentes.quien_lo_pide(de));
         }
-        match (sin_molestar(&self.hilo.modo, &permiso), &self.motor) {
-            (Some(respuesta), Some(motor)) => motor.dice(Orden::Responder { permiso, respuesta }),
+        // Con la persona fuera contesta quien cuida de todo; encerrada o no, lo mira él.
+        let Some(mut permiso) = self.contesta_por_ti(permiso, cx) else { return };
+        match (self.contesta_sola(&mut permiso), &self.motor) {
+            (Some(respuesta), Some(motor)) => {
+                let negado = matches!(respuesta, Respuesta::No(_)).then(|| permiso.clone());
+                motor.dice(Orden::Responder { permiso, respuesta });
+                negado.inspect(|permiso| self.cuenta_lo_negado(permiso, cx));
+            }
             _ => {
                 self.permisos.push_back(permiso);
                 self.prepara(cx);
@@ -142,8 +160,8 @@ impl Conversacion {
 
     /// Al decir que no pregunte más, lo que ya estaba preguntando también se contesta.
     pub(super) fn contesta_lo_pendiente(&mut self, cx: &mut Context<Self>) {
-        for permiso in std::mem::take(&mut self.permisos) {
-            match (sin_molestar(&self.hilo.modo, &permiso), &self.motor) {
+        for mut permiso in std::mem::take(&mut self.permisos) {
+            match (self.contesta_sola(&mut permiso), &self.motor) {
                 (Some(respuesta), Some(motor)) => motor.dice(Orden::Responder { permiso, respuesta }),
                 _ => self.permisos.push_back(permiso),
             }
@@ -161,7 +179,8 @@ impl Conversacion {
         if self.borrador.desde.is_some() && self.borrador.id == permiso.id {
             return;
         }
-        self.borrador = Borrador::para(permiso);
+        let habia = !self.entrada.read(cx).value().trim().is_empty();
+        self.borrador = Borrador { habia, ..Borrador::para(permiso) };
         if permiso.clase != ClasePermiso::Accion {
             return;
         }
@@ -209,6 +228,9 @@ impl Conversacion {
 
     pub(super) fn siguiente_permiso(&mut self, cx: &mut Context<Self>) {
         self.prepara(cx);
+        if self.permisos.is_empty() {
+            self.de_ahora.ya_no_espera(Instant::now());
+        }
         let estado = match (self.permisos.is_empty(), self.trabaja()) {
             (false, _) => Estado::Espera,
             (true, true) => Estado::Trabaja,
@@ -223,7 +245,7 @@ impl Conversacion {
         if !self.tecla.nueva(Instant::now()) {
             return;
         }
-        if self.permisos.is_empty() { self.da_prisa(cx) } else { self.da_permiso(window, cx) }
+        if self.permisos.is_empty() { self.da_prisa(cx) } else { self.contesta_con_el_teclado(window, cx) }
     }
 
     pub(super) fn da_permiso(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -276,15 +298,15 @@ impl Conversacion {
             ClasePermiso::Accion => match &self.borrador.vista {
                 Some(vista) => (self.marcado.llano(vista.titulo.clone(), cx), self.accion(vista, cx)),
                 None => (
-                    self.marcado.llano(format!("{nombre} quiere cambiar un archivo"), cx),
-                    div().text_sm().text_color(t.lana_tenue()).child("Mirando qué cambia").into_any_element(),
+                    self.marcado.llano(t!("{nombre} quiere cambiar un archivo"), cx),
+                    div().text_sm().text_color(t.lana_tenue()).child(t!("Mirando qué cambia")).into_any_element(),
                 ),
             },
             ClasePermiso::Preguntas(preguntas) => {
-                let titulo = if preguntas.len() == 1 { "Una pregunta" } else { "Unas preguntas" };
+                let titulo = if preguntas.len() == 1 { t!("Una pregunta") } else { t!("Unas preguntas") };
                 (self.marcado.llano(titulo, cx), self.preguntas(preguntas, cx))
             }
-            ClasePermiso::Plan(plan) => (self.marcado.llano(format!("El plan de {nombre}"), cx), self.plan(plan, cx)),
+            ClasePermiso::Plan(plan) => (self.marcado.llano(t!("El plan de {nombre}"), cx), self.plan(plan, cx)),
         };
         // Sin caja: se lee como lo demás, y que te toca a ti lo dicen la línea de abajo y la lista.
         let tarjeta = div()
@@ -310,7 +332,7 @@ impl Conversacion {
                                 .flex_none()
                                 .text_sm()
                                 .text_color(t.lana_tenue())
-                                .child(format!("Después, {quedan} más")),
+                                .child(t!("Después, {quedan} más")),
                         )
                     }),
             )
@@ -343,11 +365,11 @@ impl Conversacion {
                     .max_h(px(300.))
                     .overflow_y_scroll()
                     .track_scroll(&self.borrador.rueda)
-                    .child(fijo(texto(dicho), t.lana()).px_4()),
+                    .child(fijo(texto(dicho), t.lana(), cx).px_4()),
                 Scrollbar::vertical(&self.borrador.rueda).id("barra-detalle"),
             )),
             Cuerpo::Lineas(lineas) => Some(con_barras(
-                lista_de_lineas(lineas, self.marcado.trozo(lineas.texto.clone()), &self.borrador.rueda_lineas),
+                lista_de_lineas(lineas, self.marcado.trozo(lineas.texto.clone()), &self.borrador.rueda_lineas, cx),
                 Scrollbar::new(&self.borrador.rueda_lineas).id("barra-lineas"),
             )),
         };
@@ -392,7 +414,7 @@ impl Conversacion {
                     };
                     div()
                         .id(("opcion", p * 100 + o))
-                        .pulsable(if elegida { format!("{}, elegida", opcion.nombre) } else { opcion.nombre.clone() })
+                        .pulsable(if elegida { t!("{}, elegida", opcion.nombre) } else { opcion.nombre.clone() })
                         .flex()
                         .items_start()
                         .gap_3()
@@ -463,21 +485,21 @@ impl Conversacion {
             let escrito = self.entrada.read(cx).value();
             let listas = self.borrador.respuestas(preguntas, &escrito).is_some();
             return fila
-                .child(de_azul(Button::new("contesta")).small().label("Contestar").disabled(!listas).on_click(
+                .child(de_azul(Button::new("contesta")).small().label(t!("Contestar")).disabled(!listas).on_click(
                     cx.listener(|este, clic: &ClickEvent, window, cx| {
                         if clic.click_count() < 2 {
                             este.contesta_preguntas(window, cx);
                         }
                     }),
                 ))
-                .child(Button::new("no-contesta").ghost().small().label("Ahora no").on_click(cx.listener(
+                .child(Button::new("no-contesta").ghost().small().label(t!("Ahora no")).on_click(cx.listener(
                     |este, clic: &ClickEvent, window, cx| {
                         if clic.click_count() < 2 {
                             este.niega(window, cx);
                         }
                     },
                 )))
-                .child(pista("También puedes contestar abajo con tus palabras"))
+                .child(pista(t!("También puedes contestar abajo con tus palabras")))
                 .into_any_element();
         }
         let es_plan = matches!(permiso.clase, ClasePermiso::Plan(_));
@@ -488,7 +510,7 @@ impl Conversacion {
             let suyo = (SharedString::from(format!("permiso-{id}")), ix);
             if permiso.delicado && opcion.clase == ClaseOpcion::Permitir && !mirando {
                 let este = cx.entity().downgrade();
-                return Mantener::nuevo(suyo, "Mantén pulsado para permitir", move |window, cx| {
+                return Mantener::nuevo(suyo, t!("Mantén pulsado para permitir"), move |window, cx| {
                     let si = Respuesta::Opcion(elegida.clone());
                     este.update(cx, |este, cx| este.contesta(&id, si, window, cx)).ok();
                 })
@@ -519,7 +541,7 @@ impl Conversacion {
                 }))
                 .into_any_element()
         }))
-        .child(pista(if permiso.delicado { "Esc dice que no" } else { "Ctrl+Intro permite, Esc dice que no" }))
+        .child(pista(if permiso.delicado { t!("Esc dos veces dice que no") } else { t!("Ctrl+Intro permite, Esc dos veces dice que no") }))
         .into_any_element()
     }
 }
@@ -549,10 +571,11 @@ fn lista_de_lineas(
     lineas: &std::sync::Arc<Lineas>,
     entero: Trozo,
     rueda: &UniformListScrollHandle,
+    cx: &App,
 ) -> impl IntoElement + use<> {
     let lineas = lineas.clone();
     let (cuantas, mas_larga) = (lineas.filas.len(), lineas.mas_larga);
-    uniform_list("lineas-permiso", cuantas, move |cuales, _, cx| {
+    let lista = uniform_list("lineas-permiso", cuantas, move |cuales, _, cx| {
         let t = cx.t();
         cuales
             .map(|ix| match &lineas.filas[ix] {
@@ -562,7 +585,7 @@ fn lista_de_lineas(
                 Fila::Archivo(archivo) => {
                     let ruta = entero.pinta(lineas.desde[ix], archivo.ruta.clone(), cx);
                     cabecera(archivo, ruta, cx)
-                        .h(rems(1.25))
+                        .h(alto_de_codigo(cx))
                         .px_4()
                         .font_family(crate::tema::LETRA)
                         .whitespace_nowrap()
@@ -577,17 +600,15 @@ fn lista_de_lineas(
     .track_scroll(rueda)
     .max_h(px(300.))
     // Abajo va la barra de lado: sin este aire, tapa la última línea.
-    .py(px(8.))
-    .font_family(FIJA)
-    .text_size(rems(0.8))
-    .line_height(rems(1.25))
+    .py(px(8.));
+    de_codigo(lista, cx)
 }
 
 /// Lo que pone en el botón y lo que explica al pasar por encima.
 pub(super) fn en_el_boton(opcion: &OpcionPermiso, es_plan: bool, ia: &str) -> (String, String) {
     match (opcion.clase, es_plan) {
-        (ClaseOpcion::Permitir, true) => return ("Adelante".into(), String::new()),
-        (ClaseOpcion::Negar, true) => return ("Seguir dándole vueltas".into(), String::new()),
+        (ClaseOpcion::Permitir, true) => return (t!("Adelante").into(), String::new()),
+        (ClaseOpcion::Negar, true) => return (t!("Seguir dándole vueltas").into(), String::new()),
         _ => {}
     }
     let nombre = en_castellano(&opcion.nombre).map_or_else(|| a_la_vista(&opcion.nombre), String::from);
@@ -596,8 +617,8 @@ pub(super) fn en_el_boton(opcion: &OpcionPermiso, es_plan: bool, ia: &str) -> (S
         opcion.detalle.clone()
     } else if corto != nombre {
         nombre
-    } else if corto == "Permitir siempre" {
-        format!("{ia} no dice hasta dónde llega ese «siempre».")
+    } else if corto == t!("Permitir siempre") {
+        t!("{ia} no dice hasta dónde llega ese «siempre».")
     } else {
         String::new()
     };
@@ -609,13 +630,13 @@ pub(super) fn en_el_boton(opcion: &OpcionPermiso, es_plan: bool, ia: &str) -> (S
 fn en_castellano(nombre: &str) -> Option<&'static str> {
     Some(match nombre.trim().trim_end_matches(['.', '!']).to_lowercase().as_str() {
         "allow" | "allow once" | "yes" | "yes, allow once" | "accept" | "accept once" | "approve" | "approve once"
-        | "proceed" | "proceed once" | "run" | "run once" => "Permitir",
+        | "proceed" | "proceed once" | "run" | "run once" => t!("Permitir"),
         "always allow" | "allow always" | "yes, always" | "yes, allow always" | "yes, always allow" | "always approve"
-        | "approve always" | "always" | "proceed always" => "Permitir siempre",
+        | "approve always" | "always" | "proceed always" => t!("Permitir siempre"),
         "allow for session" | "allow for this session" | "allow this session" | "yes, allow for this session"
-        | "approve for session" | "approve for this session" => "Permitir en este hilo",
-        "no" | "reject" | "reject once" | "deny" | "deny once" | "decline" | "cancel" | "no, reject" | "no, thanks" => "No",
-        "never" | "never allow" | "always reject" | "reject always" | "always deny" | "deny always" => "No, nunca",
+        | "approve for session" | "approve for this session" => t!("Permitir en este hilo"),
+        "no" | "reject" | "reject once" | "deny" | "deny once" | "decline" | "cancel" | "no, reject" | "no, thanks" => t!("No"),
+        "never" | "never allow" | "always reject" | "reject always" | "always deny" | "deny always" => t!("No, nunca"),
         _ => return None,
     })
 }

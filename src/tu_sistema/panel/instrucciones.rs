@@ -10,17 +10,20 @@ use gpui_kit::*;
 use super::Contexto;
 use super::piezas::{SeMira, de_archivo, fallo, grupo, nombradas, tarjeta, tenue};
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::piezas::nombre_de;
 use crate::tema::ConTintes as _;
 use crate::tu_sistema::Donde;
 use crate::tu_sistema::escribe::{self, Pega};
 use crate::tu_sistema::instrucciones::{self as suyas, Hoja, Paso, Suyas};
+use crate::tu_sistema::reglas::{self, Regla};
 
 pub struct Vista {
     con: Contexto,
     /// Las de todas las IA que Lup conoce. Las que no hay en el ordenador salen si se piden.
     hay: Option<Vec<Suyas>>,
     mismas: Vec<Paso>,
+    reglas: Vec<Regla>,
     abierta: Option<Ia>,
     ensena_el_plan: bool,
     tambien_las_otras: bool,
@@ -34,12 +37,12 @@ impl SeMira for Vista {
         let (sitios, donde, ias) = (self.con.sitios.clone(), self.con.donde, self.con.ias.clone());
         let mira = cx.background_spawn(async move {
             let todas: Vec<Ia> = Ia::TODAS.into_iter().filter(|ia| ia.conversa()).collect();
-            (suyas::mira(&todas, donde, &sitios), suyas::las_mismas(&ias, donde, &sitios))
+            (suyas::mira(&todas, donde, &sitios), suyas::las_mismas(&ias, donde, &sitios), reglas::mira(&ias, donde, &sitios))
         });
         self._tarea = cx.spawn(async move |este, cx| {
-            let (hay, mismas) = mira.await;
+            let (hay, mismas, reglas) = mira.await;
             este.update(cx, |este, cx| {
-                este.hay = Some(hay);
+                (este.hay, este.reglas) = (Some(hay), reglas);
                 match mismas {
                     Ok(pasos) => este.mismas = pasos,
                     Err(pega) => este.pega = Some(pega.dicha().into()),
@@ -61,6 +64,7 @@ impl Vista {
             con,
             hay: None,
             mismas: vec![],
+            reglas: vec![],
             abierta: None,
             ensena_el_plan: false,
             tambien_las_otras: false,
@@ -105,11 +109,11 @@ impl Vista {
                     .flex_1()
                     .min_w(px(220.))
                     .v_flex()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("No todas tus IA leen lo mismo"))
-                    .child(tenue("Puedes darles las mismas instrucciones y escribirlas una sola vez.", cx)),
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("No todas tus IA leen lo mismo")))
+                    .child(tenue(t!("Puedes darles las mismas instrucciones y escribirlas una sola vez."), cx)),
             )
             .when(!abierto, |fila| {
-                fila.child(Button::new("ver-el-plan").small().outline().label("Usar las mismas").on_click(cx.listener(
+                fila.child(Button::new("ver-el-plan").small().outline().label(t!("Usar las mismas")).on_click(cx.listener(
                     |este, _, _, cx| {
                         este.ensena_el_plan = true;
                         cx.notify();
@@ -141,10 +145,10 @@ impl Vista {
                         Button::new("escribe-el-plan")
                             .small()
                             .primary()
-                            .label(if self.mismas.len() == 1 { "Escribirlo" } else { "Escribirlos" })
+                            .label(if self.mismas.len() == 1 { t!("Escribirlo") } else { t!("Escribirlos") })
                             .on_click(cx.listener(|este, _, _, cx| este.escribe_el_plan(cx))),
                     )
-                    .child(Button::new("deja-el-plan").small().ghost().label("Dejarlo").on_click(cx.listener(
+                    .child(Button::new("deja-el-plan").small().ghost().label(t!("Dejarlo")).on_click(cx.listener(
                         |este, _, _, cx| {
                             este.ensena_el_plan = false;
                             cx.notify();
@@ -159,7 +163,7 @@ impl Vista {
         let ia = una.ia;
         let (abierta, tiene) = (self.abierta == Some(ia), !una.hojas.is_empty());
         let dice = match una.hojas.as_slice() {
-            [] => "Aquí no tiene ninguna".to_string(),
+            [] => t!("Aquí no tiene ninguna").to_string(),
             [sola] => en_corto(sola),
             varias => varias.iter().map(|hoja| nombre_de(&hoja.ruta)).collect::<Vec<_>>().join(" + "),
         };
@@ -197,13 +201,13 @@ impl Vista {
             Some(hoja) => {
                 let ruta = hoja.ruta.clone();
                 Button::new(("abre-instrucciones", n))
-                    .label("Abrir")
-                    .accessibility_label(format!("Abrir las de {}", ia.nombre()))
+                    .label(t!("Abrir"))
+                    .accessibility_label(t!("Abrir las de {}", ia.nombre()))
                     .on_click(cx.listener(move |este, _, _, cx| este.con.abre(ruta.clone(), cx)))
             }
             None => Button::new(("crea-instrucciones", n))
-                .label("Crear")
-                .accessibility_label(format!("Crear las de {}", ia.nombre()))
+                .label(t!("Crear"))
+                .accessibility_label(t!("Crear las de {}", ia.nombre()))
                 .on_click(cx.listener(move |este, _, _, cx| este.crea(ia, cx))),
         };
         div()
@@ -222,7 +226,7 @@ impl Vista {
                 Button::new(("abre-esta", n))
                     .xsmall()
                     .ghost()
-                    .label("Abrir")
+                    .label(t!("Abrir"))
                     .on_click(cx.listener(move |este, _, _, cx| este.con.abre(ruta.clone(), cx)))
             });
             let cabeza = div()
@@ -236,12 +240,12 @@ impl Vista {
                 .when(!hoja.primeras.is_empty(), |caja| caja.child(de_archivo(&hoja.primeras.join("\n"), 3, cx)))
         });
         let crearia = una.hojas.is_empty().then(|| {
-            tenue(format!("Se crearía en {}, con unas líneas para empezar.", self.con.sitios.en_corto(&una.seria)), cx)
+            tenue(t!("Se crearía en {}, con unas líneas para empezar.", self.con.sitios.en_corto(&una.seria)), cx)
         });
         let ias: Vec<Ia> = suyas::quien_mas(una, todas).into_iter().filter(|ia| self.con.ias.contains(ia)).collect();
         let quien = (!ias.is_empty()).then(|| {
-            let verbo = if ias.len() == 1 { "lo lee" } else { "lo leen" };
-            tenue(format!("También {verbo} {}.", nombradas(&ias)), cx)
+            let verbo = if ias.len() == 1 { t!("lo lee") } else { t!("lo leen") };
+            tenue(t!("También {verbo} {}.", nombradas(&ias)), cx)
         });
         let saber = suyas::que_saber(una.ia, self.con.donde).map(|dicho| tenue(dicho, cx));
         div()
@@ -258,7 +262,7 @@ impl Vista {
 }
 
 fn cuantas(hoja: &Hoja) -> String {
-    if hoja.lineas == 1 { "1 línea".into() } else { format!("{} líneas", hoja.lineas) }
+    if hoja.lineas == 1 { t!("1 línea").into() } else { t!("{} líneas", hoja.lineas) }
 }
 
 /// «CLAUDE.md · 40 líneas · # Mi proyecto».
@@ -280,7 +284,7 @@ impl Render for Vista {
             let abre = Button::new("las-que-no-tienes")
                 .small()
                 .ghost()
-                .label(if se_ven { "Ocultar las que no tienes" } else { "Ver las que no tienes" })
+                .label(if se_ven { t!("Ocultar las que no tienes") } else { t!("Ver las que no tienes") })
                 .on_click(cx.listener(|este, _, _, cx| {
                     este.tambien_las_otras = !este.tambien_las_otras;
                     cx.notify();
@@ -293,11 +297,11 @@ impl Render for Vista {
         });
         let orden = match self.con.donde {
             Donde::Proyecto => {
-                "Las de «Para todo» y estas se suman, y estas las lee después. Si dos se contradicen puede hacer caso a cualquiera: \
-                 mejor que no choquen."
+                t!("Las de «Para todo» y estas se suman, y estas las lee después. Si dos se contradicen puede hacer caso a cualquiera: \
+                 mejor que no choquen.")
             }
             Donde::ParaTodo => {
-                "Valen en todas tus carpetas. Aquí va cómo quieres que trabajen; lo de cada proyecto, en el suyo."
+                t!("Valen en todas tus carpetas. Aquí va cómo quieres que trabajen; lo de cada proyecto, en el suyo.")
             }
         };
         div()
@@ -309,10 +313,11 @@ impl Render for Vista {
                 div()
                     .v_flex()
                     .gap(px(2.))
-                    .when(self.con.ias.is_empty(), |caja| caja.child(grupo("Aún no tienes ninguna IA")))
+                    .when(self.con.ias.is_empty(), |caja| caja.child(grupo(t!("Aún no tienes ninguna IA"))))
                     .children(filas),
             )
             .children(las_otras)
+            .children(super::reglas::reglas(&self.reglas, &self.con, cx))
             .child(tenue(orden, cx).pt(px(4.)))
     }
 }

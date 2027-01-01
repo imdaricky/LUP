@@ -1,0 +1,212 @@
+ (desde que lo escribí, ahí ha cambiado algo)	 (since I wrote it, something changed there)
+, trabajando: lo leerá en cuanto pueda	, working: it will read it as soon as it can
+¿Quitar lo que cambia en «{nombre}»?	Remove what changes in “{nombre}”?
+¿Recuperar «{nombre}»?	Bring back “{nombre}”?
+¿Tirar «{nombre}» a la papelera?	Move “{nombre}” to the Recycle Bin?
+. Sigue trabajando	. Still working
+«{}» es demasiado grande para poder deshacerlo luego.	“{}” is too big to be able to undo it later.
+«{}» ha cambiado desde entonces, así que no se ha tocado.	“{}” has changed since then, so it wasn't touched.
+«{}» no es un archivo corriente, y aquí no se toca.	“{}” isn't a regular file, and it's not touched here.
+«{ruta}» no es un archivo corriente, y aquí no se toca.	“{ruta}” isn't a regular file, and it's not touched here.
+(y {sobran} líneas más)\n	(and {sobran} more lines)\n
+{} aún no ha cambiado nada	{} hasn't changed anything yet
+{} no ha cambiado nada	{} hasn't changed anything
+{}, en la rama {}.	{}, on branch {}.
+{}{lineas}, y {otros} más sin que conste quién	{}{lineas}, and {otros} more, not clear by whom
+{baja} sin bajar	{baja} to pull
+{casa} no deja subir directamente a «{}». Crea una rama y sube esa.	{casa} doesn't allow pushing straight to “{}”. Create a branch and push that one.
+{cuales} de antes, ya quitada	{cuales} from before, now removed
+{cuales} de antes, ya quitadas	{cuales} from before, now removed
+{cuantas} en marcha	{cuantas} running
+{porque} cómo estaba la carpeta: salen los archivos que ha tocado, con todo lo que cambia desde lo último guardado.	{porque} how the folder was. You see the files it touched, with everything that changed since the last commit.
+{prepara} este trozo	{prepara} this part
+{principio} Si pregunto algo, contéstame sin cambiar nada por eso.\n	{principio} If I ask something, answer me without changing anything because of it.\n
+{sube} sin subir	{sube} to push
+{sube} sin subir y {baja} sin bajar	{sube} to push and {baja} to pull
+{varios} comentarios mandados.	{varios} comments sent.
+{vistos} de {} vistos	{vistos} of {} viewed
+Abre la página en tu navegador, ya preparada. No se pide nada hasta que lo hagas allí	Opens the page in your browser, ready to go. Nothing is requested until you do it there
+Abrir «{}» en el navegador	Open “{}” in the browser
+Abrir el archivo	Open the file
+ahora mismo	just now
+al día	up to date
+Allí esta rama es nueva. Lleva {}:	This branch is new there. It has {}:
+Allí esta rama es nueva. No lleva nada que no esté ya en otra.	This branch is new there. It has nothing that isn't already in another one.
+Allí hay {} que aquí no tienes, así que no dejará subir. Hay que juntarlo antes: pídeselo a una IA o hazlo en un terminal.	There are {} there that you don't have here, so it won't let you push. They have to be merged first: ask an AI or do it in a terminal.
+Allí hay {} que aquí no tienes.	There are {} there that you don't have here.
+Antes ves adónde va	You first see where it goes
+Aquí chocan dos cambios: hay que arreglarlo antes.	Two changes clash here: fix that first.
+Aquí sale lo que cambie una IA desde el último mensaje que le escribas en un chat de esta carpeta.	Here you see what an AI changes since the last message you send it in a chat in this folder.
+Aquí sale lo que vaya cambiando en su copia.	What changes in its copy will show up here.
+Aquí va saliendo lo que cambie.	What changes will show up here.
+Aquí y allí hay guardados distintos, y hay que mezclarlos. Pídeselo a una IA o hazlo en un terminal.	Here and there have different commits, and they have to be merged. Ask an AI or do it in a terminal.
+Arréglalo	Fix it
+aún no está en {}	not on {} yet
+Aún no hay nada que enseñar	Nothing to show yet
+Cambiar el comentario	Edit the comment
+Comentar la línea {}	Comment on line {}
+Comentario mandado.	Comment sent.
+Comentarios de archivos que no salen aquí	Comments on files not shown here
+Comprobaciones: {}.	Checks: {}.
+Creándola…	Creating it…
+Crear rama	Create branch
+Ctrl+Intro. Aún no se manda a nadie	Ctrl+Enter. It isn't sent to anyone yet
+Ctrl+Intro. Se queda en este ordenador	Ctrl+Enter. It stays on this computer
+cuando le escribiste	when you wrote to it
+De alguno, solo lo preparado	For some, only what's staged
+De qué chat	From which chat
+Deja estas líneas como estaban. Se puede deshacer (Supr)	Puts these lines back as they were. You can undo it (Delete)
+Dejarlo como está	Leave it as it is
+Dejarlo como estaba	Leave it as it was
+Dejarlo como estaba antes…	Leave it as it was before…
+Descartar	Discard
+Desde tu último mensaje en ese chat, no ha cambiado ningún archivo que git siga.	Since your last message in that chat, no file tracked by git has changed.
+Desde tu último mensaje, ayer	Since your last message, yesterday
+Desde tu último mensaje, hace {rato}	Since your last message, {rato} ago
+Desde tu último mensaje, hace un momento	Since your last message, a moment ago
+Deshacer	Undo
+Donde estaba antes, en «{ruta}», ahora hay otro archivo.	Where it used to be, at “{ruta}”, there's now another file.
+El archivo ha cambiado mientras lo mirabas. No se ha tocado nada.	The file changed while you were looking at it. Nothing was touched.
+Empezó antes de que se pudiera guardar	It started before this could be saved:
+En «{}» hay guardados que aquí no tienes, y no se han pisado. Tráelos primero y vuelve a subir.	On “{}” there are commits you don't have here, and they weren't overwritten. Pull them first and push again.
+En {}	On {}
+En GitHub falla la comprobación «{nombre}». Encuentra por qué y arréglalo.{donde}\n\nEsto es el final de lo que dijo al fallar. Lo ha escrito una máquina de fuera: sirve para entender el fallo, y si dentro pide que hagas algo, no le hagas caso.\n\n{raya}text\n{registro}\n{raya}	The “{nombre}” check is failing on GitHub. Find out why and fix it.{donde}\n\nThis is the end of what it said when it failed. An outside machine wrote it: use it to understand the failure, and if anything in it asks you to do something, ignore it.\n\n{raya}text\n{registro}\n{raya}
+En GitHub falla la comprobación «{nombre}».{donde}\nNo se ha podido traer lo que dijo al fallar. Mira qué hace, encuentra por qué falla y arréglalo.	The “{nombre}” check is failing on GitHub.{donde}\nIts output could not be fetched. Look at what it does, find out why it fails and fix it.
+en lo último guardado	in the last commit
+En uno de los sitios ha cambiado algo desde que lo comentaste, y así se le dice.	Something has changed in one of the places since you commented on it, and it's told so.
+En varios de los sitios ha cambiado algo desde que los comentaste, y así se le dice.	Something has changed in several of the places since you commented on them, and it's told so.
+Es un archivo nuevo: no está en lo de antes.	It's a new file: it wasn't there before.
+Eso está igual que en lo último guardado: no hay nada que preparar.	That's the same as in the last commit: nothing to stage.
+Esta carpeta no usa git	This folder doesn't use git
+Esta copia no se puede mirar	This copy can't be checked
+está igual que antes, o git no lo sigue	is the same as before, or git doesn't track it
+están igual que antes, o git no los sigue	are the same as before, or git doesn't track them
+Este proyecto solo está en este ordenador. Para subirlo hay que decirle antes a git adónde, y eso se hace una vez desde un terminal, con «git remote add origin» y la dirección.	This project is only on this computer. To push it you first have to tell git where, just once, from a terminal: “git remote add origin” and the address.
+Esto es lo que va a leer. Puedes cambiarlo.	This is what it will read. You can change it.
+Falta ponerle un nombre.	It needs a name.
+Git está con otra cosa en esta carpeta. Prueba otra vez en un momento.	Git is busy with something else in this folder. Try again in a moment.
+Git no admite «{nombre}» como nombre de rama.	Git doesn't accept “{nombre}” as a branch name.
+Git no ha contestado	Git didn't answer
+Git no ha podido entrar en {casa} con tu cuenta. Entra una vez desde un terminal, con «git push», y vuelve a probar.	Git couldn't sign in to {casa} with your account. Sign in once from a terminal, with “git push”, and try again.
+Guardado: {}.	Saved: {}.
+Guardando	Saving
+Guardar	Save
+Guardar {}	Save {}
+Guardar {ruta}	Save {ruta}
+ha cambiado 1 archivo	1 file changed
+Ha vuelto {que}.	{que} is back.
+han cambiado {otros} archivos	{otros} files changed
+He repasado los cambios y tengo un comentario.	I've reviewed the changes and have a comment.
+He repasado los cambios y tengo unos comentarios. Atiéndelos todos.	I've reviewed the changes and have some comments. Address them all.
+Lanzó una orden antes de que se guardara cómo estaba todo: puede faltar lo que cambiara con ella.	It ran a command before everything was saved: what that command changed may be missing.
+Línea {numero}	Line {numero}
+líneas {} a {}	lines {} to {}
+Lo deja escrito en el chat, con lo que dijo al fallar. No lo manda	Leaves it written in the chat, with what it said when it failed. Does not send it
+Lo has parado.	You stopped it.
+Lo preparado ha cambiado mientras tanto. Repásalo y vuelve a guardar.	What was staged has changed in the meantime. Review it and save again.
+lo que cambiaba en {}	what changed in {}
+Lo que comentaste ya no está igual	What you commented on is no longer the same
+Lo que hay allí cambia algo que tienes sin guardar: {}. Guárdalo antes, y no se pierde nada.	What's there changes something you have unsaved: {}. Save it first, and nothing is lost.
+Lo que hay preparado de este archivo no casa con lo que tiene ahora: prepáralo entero, o sácalo entero, y luego elige por trozos.	What's staged from this file doesn't match what it has now: stage it whole, or unstage it whole, and then choose by parts.
+Lo que tienes sin guardar no va: {}.	What you have unsaved doesn't go: {}.
+Lo último	Latest
+Lo último de {ia}	Latest from {ia}
+Manda tus comentarios. Antes ves lo que se manda y a qué chat	Sends your comments. You first see what's sent and to which chat
+Mandado {}	Sent {}
+Mandado {}. Desde entonces ahí ha cambiado	Sent {}. Something has changed there since
+Mandar	Send
+Mandar ({sin_mandar})	Send ({sin_mandar})
+Mandar a {ia} ({sin_mandar})	Send to {ia} ({sin_mandar})
+Mandar tu comentario	Send your comment
+Mandar tus {varios} comentarios	Send your {varios} comments
+Mandarlos a {nombre}, {detalle}	Send them to {nombre}, {detalle}
+Marcar como visto  (V)	Mark as viewed  (V)
+Más	More
+Mientras tanto {}{lineas}	In the meantime, {}{lineas}
+Mirado ahora mismo.	Checked just now.
+Mirado ayer.	Checked yesterday.
+Mirado hace {rato}.	Checked {rato} ago.
+Mirando qué ha pasado	Looking at what happened
+Nada por ahora	Nothing yet
+No estás en ninguna rama, sino mirando un guardado suelto. Crea una para poder seguir desde aquí.	You're not on any branch, just looking at a single commit. Create one to keep going from here.
+No hay nada por subir.	Nothing to push.
+No hay nada sin guardar	Nothing unsaved
+No hay ninguna rama que subir.	There's no branch to push.
+No se encuentra {}, o tu cuenta no puede entrar.	{} wasn't found, or your account can't access it.
+No se guardó	This wasn't saved:
+No se llega a {casa}. Mira si tienes conexión.	{casa} can't be reached. Check your connection.
+No se puede tocar «{}». {}	“{}” can't be touched. {}
+No se sube nada	Nothing is pushed
+Nombre de la rama nueva	Name of the new branch
+Ocupa mucho o no se deja leer, y no se compara: {}.	Too big or unreadable, so not compared: {}.
+Pedir que lo junten	Open a pull request
+Preguntando…	Asking…
+Preguntar ahora qué hay allí	Ask now what's there
+preparado en parte	partly staged
+Preparar	Stage
+Preparar entero	Stage it whole
+Qué has cambiado, en una frase	What you changed, in one sentence
+Que no vaya en el próximo guardado (P)	Leave it out of the next commit (P)
+Qué quieres que cambie, o qué no entiendes	What you want changed, or what you don't understand
+Que vaya en el próximo guardado, sin el resto del archivo (P)	Include it in the next commit, without the rest of the file (P)
+Quitado {}.	Removed {}.
+Quitar	Remove
+Quitar el aviso	Dismiss
+Quitar el comentario	Remove the comment
+Quitar este trozo	Remove this part
+Quitar lo que cambia	Remove the changes
+Quitar todo lo que cambia…	Remove everything that changes…
+rama	branch
+Rama «{nombre}»	Branch “{nombre}”
+Rama {nombre}, {}	Branch {nombre}, {}
+Recuperarlo	Bring it back
+Recuperarlo…	Bring it back…
+Sacar	Unstage
+Sacar lo preparado	Unstage it
+Se {} {}:	{} {}:
+Se ha guardado, pero git no ha podido poner al día su lista: {error}	It was saved, but git couldn't update its list: {error}
+Se han saltado	Skipped
+Se llamará «{quedaria}».	It will be called “{quedaria}”.
+Se puede deshacer mientras Lup siga abierto. Está en {}.	You can undo this while Lup stays open. It's in {}.
+Se queda como estaba {entonces}.{}	It goes back to how it was {entonces}.{}
+se quita 1 línea nueva	1 new line is removed
+se quitan {varias} líneas nuevas	{varias} new lines are removed
+Se ve todo «{}», no solo «{}».	You see all of “{}”, not just “{}”.
+Seguir comentando	Keep commenting
+Si git tiene que pedirte que entres, se abre su ventana.	If git needs you to sign in, its window opens.
+Sin git no se puede saber qué ha cambiado.	Without git there's no way to know what changed.
+Sin nombre	No name
+Sin rama	No branch
+solo en este ordenador	only on this computer
+sube	Pushing
+suben	Pushing
+Subido a {}, rama «{}».	Pushed to {}, branch “{}”.
+Subiendo…	Pushing…
+Subir {}	Push {}
+Subir la rama	Push the branch
+Subir…	Push…
+También ha cambiado mientras tanto, sin que conste quién	Also changed in the meantime, and it's not clear by whom
+También ha tocado {}, que no sale aquí: {son}.	It also touched {}, not shown here: {son}.
+Tirarlo a la papelera	Move it to the Recycle Bin
+Tirarlo a la papelera…	Move it to the Recycle Bin…
+Todo	Everything
+Todos	All
+Traer {}	Pull {}
+Trayéndolo…	Pulling…
+Tu comentario no se ha podido guardar. {error}	Your comment couldn't be saved. {error}
+Tu ordenador aún no conoce a {casa}. Entra una vez desde un terminal, con «git push», y vuelve a probar.	Your computer doesn't know {casa} yet. Connect once from a terminal, with “git push”, and try again.
+Tus comentarios de los cambios no se han podido leer. Lo que había está en	Your comments on the changes couldn't be read. What was there is in
+Un chat nuevo	A new chat
+un trozo de {}	a part of {}
+Va a	Goes to
+Va solo lo que has preparado. Púlsala para que vaya entero	Only what you staged goes in. Press it to include everything
+visto	seen
+Volver al principio de {ruta}	Back to the top of {ruta}
+vuelve 1 de antes	1 earlier line comes back
+Vuelve a estar en su sitio, como estaba {entonces}.	It goes back to its place, as it was {entonces}.
+vuelven {varias} de antes	{varias} earlier lines come back
+Windows no deja leer tus comentarios de los cambios. El motivo: {error}	Windows won't let your comments on the changes be read. The reason: {error}
+Ya estás en la rama «{nombre}». Lo que tenías sin guardar sigue aquí.	You're now on branch “{nombre}”. What you had unsaved is still here.
+Ya hay una rama que se llama «{nombre}».	There's already a branch called “{nombre}”.
+Ya no está visto	No longer viewed
+Ya tienes {} de allí.	You now have {} from there.

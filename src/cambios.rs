@@ -4,6 +4,7 @@
 //!
 //! Aquí está lo que sabe la vista y cómo se entera. Cómo se ve cada parte y lo que se puede hacer con ella, en su archivo.
 
+mod arreglalo;
 mod cabecera;
 mod colores;
 mod comentarios;
@@ -33,6 +34,7 @@ use gpui_kit::*;
 
 use crate::copias::{self, Comparada, Copia};
 use crate::ias::Ia;
+use crate::idioma::{di, t};
 use crate::marcar::Marcado;
 use crate::repo::{self, Foto, Tocado};
 pub use comentarios::Revision;
@@ -43,8 +45,7 @@ use leer::Parche;
 use mandar::Manda;
 use rama::Subida;
 use tocar::Dicho;
-use turno::Turno;
-pub use turno::{Cuenta, Turnos};
+pub use turno::{Cuenta, Turno, Turnos};
 
 pub enum AvisoCambios {
     Archivo(PathBuf),
@@ -56,6 +57,8 @@ pub enum AvisoCambios {
     QueChats,
     /// Mandar esto a ese chat, o a uno nuevo. Si llega, se contesta con `se_han_mandado`.
     Manda { hilo: Option<u64>, recado: String, numeros: Vec<u64> },
+    /// Dejar esto escrito en el chat que toque, sin mandarlo.
+    Arregla(String),
 }
 
 /// Un chat que trabaja en esta carpeta.
@@ -146,6 +149,8 @@ pub struct Cambios {
     tocando: bool,
     /// Lo último que se ha hecho o que no ha salido.
     dicho: Option<Dicho>,
+    /// La comprobación de la que se está trayendo el fallo.
+    arreglando: Option<(String, Task<()>)>,
     marcado: Marcado,
     /// Al bajar el botón había algo marcado: ese clic es para desmarcarlo.
     habia_marcado: bool,
@@ -194,7 +199,7 @@ impl Cambios {
 
     fn con(proyecto: PathBuf, copia: Option<Copia>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mensaje = cx.new(|cx| {
-            TextareaState::new(window, cx).auto_grow(1, 5).placeholder("Qué has cambiado, en una frase")
+            TextareaState::new(window, cx).auto_grow(1, 5).placeholder(t!("Qué has cambiado, en una frase"))
         });
         let oye = cx.subscribe_in(&mensaje, window, |este, _, suceso: &InputEvent, window, cx| match suceso {
             InputEvent::PressEnter { secondary: true, .. } => este.guarda(window, cx),
@@ -240,6 +245,7 @@ impl Cambios {
             guardando: false,
             tocando: false,
             dicho: None,
+            arreglando: None,
             marcado: Marcado::nuevo(cx, |este: &mut Self, piezas, _, cx| este.dice_sus_textos(piezas, cx)),
             habia_marcado: false,
             foco: cx.focus_handle(),
@@ -247,6 +253,11 @@ impl Cambios {
         };
         este.repasa(cx);
         este
+    }
+
+    /// La carpeta de arriba del repositorio.
+    pub fn raiz(&self) -> &std::path::Path {
+        &self.foto.raiz
     }
 
     pub fn pon_chats(&mut self, chats: Vec<Chat>, nuevo: Ia, cx: &mut Context<Self>) {
@@ -482,7 +493,7 @@ impl Cambios {
             .enumerate()
             .map(|(ix, tocado)| Uno {
                 tocado,
-                grupo: (ix == self.suyos && ix < self.tocados.len()).then_some(SIN_CONSTAR),
+                grupo: (ix == self.suyos && ix < self.tocados.len()).then_some(di(SIN_CONSTAR)),
                 abierto: self.abiertos.contains(&tocado.ruta),
                 parche: self.parches.get(&tocado.ruta),
             })
@@ -549,7 +560,7 @@ impl Cambios {
                 este.guardando = false;
                 match hecho {
                     Ok(()) => {
-                        este.dicho = Some(Dicho::bien(format!("Guardado: {}.", archivos(cuantos))));
+                        este.dicho = Some(Dicho::bien(t!("Guardado: {}.", archivos(cuantos))));
                         este.mensaje.update(cx, |mensaje, cx| mensaje.set_value("", window, cx));
                         este.ya_han_servido(&rutas, cx);
                         cx.emit(AvisoCambios::Guardado);
@@ -568,7 +579,7 @@ impl Cambios {
 const SIN_CONSTAR: &str = "También ha cambiado mientras tanto, sin que conste quién";
 
 pub fn archivos(cuantos: usize) -> String {
-    if cuantos == 1 { "1 archivo".into() } else { format!("{cuantos} archivos") }
+    if cuantos == 1 { "1 archivo".into() } else { t!("{cuantos} archivos") }
 }
 
 impl Render for Cambios {

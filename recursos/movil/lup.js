@@ -2,18 +2,21 @@
 // solo se copia para enseñarlo.
 import { Canal } from './canal.js';
 import { crea } from './escrito.js';
+import { pon_la_pagina, t } from './idioma.js';
 import { bloques, boton, glifo, hace, icono, pinta_bloque, pinta_tarjeta } from './pinta.js';
 
 const el = Object.fromEntries([...document.querySelectorAll('[id]')].map((uno) => [uno.id, uno]));
+pon_la_pagina();
+
 const ESTANTE = 'donde-estaba';
 
 const SIN_ENTRAR = {
-  sin_codigo: ['Falta el código', 'En Lup, en el ordenador: Ctrl K, «Lup en el móvil». Enfoca con la cámara el código que sale.'],
-  codigo: ['Ese código ya no vale', 'Cada uno vale para un móvil y cinco minutos. Saca otro en Lup, en «Lup en el móvil».'],
-  quitado: ['Este móvil ya no puede entrar', 'Se ha quitado en Lup, o lleva un mes sin usarse. Para volver, enfoca un código nuevo.'],
-  version: ['Lup ha cambiado', 'Cierra esta página y vuelve a abrirla.'],
-  apagado: ['Se ha apagado en el ordenador', 'Cuando lo enciendas allí otra vez, prueba de nuevo.'],
-  repetido: ['Lo tienes abierto en otra pestaña', 'Sigue allí, o vuelve a entrar aquí.'],
+  sin_codigo: [t('Falta el código'), t('En Lup, en el ordenador: Ctrl K, «Lup en el móvil». Enfoca con la cámara el código que sale.')],
+  codigo: [t('Ese código ya no vale'), t('Cada uno vale para un móvil y cinco minutos. Saca otro en Lup, en «Lup en el móvil».')],
+  quitado: [t('Este móvil ya no puede entrar'), t('Se ha quitado en Lup, o lleva un mes sin usarse. Para volver, enfoca un código nuevo.')],
+  version: [t('Lup ha cambiado'), t('Cierra esta página y vuelve a abrirla.')],
+  apagado: [t('Se ha apagado en el ordenador'), t('Cuando lo enciendas allí otra vez, prueba de nuevo.')],
+  repetido: [t('Lo tienes abierto en otra pestaña'), t('Sigue allí, o vuelve a entrar aquí.')],
 };
 const CON_REINTENTO = ['apagado', 'repetido', 'version'];
 
@@ -46,12 +49,12 @@ function cambia(como, dicho) {
     if (hay.hilo) canal.dice({ que: 'mira', hilo: hay.hilo, desde: hay.chat?.desde ?? null });
   }
   if (como === 'cortado') {
-    el.corte.textContent = dicho === 'espera' ? 'Demasiados intentos. Lup pide esperar un poco.' : 'Se ha cortado. Volviendo';
+    el.corte.textContent = dicho === 'espera' ? t('Demasiados intentos. Lup pide esperar un poco.') : t('Se ha cortado. Volviendo');
     // Un parpadeo de la wifi no merece un letrero.
     setTimeout(() => (el.corte.hidden = canal.como !== 'cortado'), dicho ? 0 : 1_200);
     if (!el.entrada.hidden) {
-      el['entrada-titulo'].textContent = 'Entrando';
-      el['entrada-dicho'].textContent = 'Si no entra, mira que el móvil esté en la misma wifi y que Lup siga encendido en el ordenador.';
+      el['entrada-titulo'].textContent = t('Entrando');
+      el['entrada-dicho'].textContent = t('Si no entra, mira que el móvil esté en la misma wifi y que Lup siga encendido en el ordenador.');
     }
   }
   pinta_abajo();
@@ -68,7 +71,7 @@ function llega(mensaje) {
       break;
     case 'no_esta':
       if (hay.hilo) {
-        dice('Ese chat ya no está en Lup.');
+        dice(t('Ese chat ya no está en Lup.'));
         vuelve_a_la_lista();
       }
       break;
@@ -144,15 +147,15 @@ function pinta_la_lista() {
   el.nuevo.hidden = !carpetas.length || !ias.length;
   const en = (...estados) => hilos.filter((hilo) => estados.includes(hilo.estado));
   const grupos = [
-    ['Te esperan', en('espera')],
-    ['Trabajando', en('trabaja')],
-    ['Han acabado', en('lista', 'fallo')],
-    [hilos.every(({ estado }) => ['quieta', 'duerme'].includes(estado)) ? 'Tus hilos' : 'Los demás', en('quieta', 'duerme')],
+    [t('Te esperan'), en('espera')],
+    [t('Trabajando'), en('trabaja')],
+    [t('Han acabado'), en('lista', 'fallo')],
+    [hilos.every(({ estado }) => ['quieta', 'duerme'].includes(estado)) ? t('Tus hilos') : t('Los demás'), en('quieta', 'duerme')],
   ].filter(([, suyos]) => suyos.length);
   const foco = document.activeElement?.dataset?.hilo;
   el.hilos.replaceChildren(
     ...grupos.flatMap(([nombre, suyos]) => [crea('h2', '', nombre), ...suyos.map(pinta_un_hilo)]),
-    ...(hilos.length ? [] : [crea('p', 'vacio', 'Aún no hay ningún chat. Empieza uno con el botón de arriba.')]),
+    ...(hilos.length ? [] : [crea('p', 'vacio', t('Aún no hay ningún chat. Empieza uno con el botón de arriba.'))]),
   );
   if (foco) el.hilos.querySelector(`[data-hilo="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
 }
@@ -191,13 +194,13 @@ function pinta_el_chat() {
   const { chat } = hay;
   el.mas.hidden = !chat?.desde;
   if (!chat) {
-    el.piezas.replaceChildren(crea('p', 'aviso', 'Trayéndolo'));
+    el.piezas.replaceChildren(crea('p', 'aviso', t('Trayéndolo')));
     return;
   }
   const { titulo, ia, carpeta, dicho, estado, cargando, por_uso } = chat.cabecera;
   el['chat-titulo'].textContent = titulo;
-  el['chat-dicho'].replaceChildren(`${ia} · ${carpeta}${por_uso ? ' · Por uso' : ''}`, ...(dicho ? [' · ', estado === 'espera' ? crea('b', '', dicho) : dicho] : []));
-  document.title = estado === 'espera' ? `Te espera · ${titulo}` : titulo;
+  el['chat-dicho'].replaceChildren(`${ia} · ${carpeta}${por_uso ? t(' · Por uso') : ''}`, ...(dicho ? [' · ', estado === 'espera' ? crea('b', '', dicho) : dicho] : []));
+  document.title = estado === 'espera' ? t`Te espera · ${titulo}` : titulo;
 
   // Cada bloque se queda como está mientras no cambien sus piezas: si no, se perdería lo que se esté seleccionando.
   const nuevos = new Map();
@@ -212,7 +215,7 @@ function pinta_el_chat() {
     return caja;
   });
   pintados = nuevos;
-  if (!cajas.length) cajas.push(crea('p', 'aviso', cargando ? 'Trayendo lo que ya se habló' : `Escribe a ${ia} para empezar.`));
+  if (!cajas.length) cajas.push(crea('p', 'aviso', cargando ? t('Trayendo lo que ya se habló') : t`Escribe a ${ia} para empezar.`));
   coloca(el.piezas, cajas);
   pinta_abajo();
 }
@@ -252,7 +255,7 @@ function pinta_abajo() {
   el['no-se-puede'].hidden = !cabecera?.no_se_puede;
   el['no-se-puede'].textContent = cabecera?.no_se_puede ?? '';
   el.escribe.hidden = Boolean(cabecera?.no_se_puede);
-  el.texto.placeholder = cabecera ? `Escribe a ${cabecera.ia}` : '';
+  el.texto.placeholder = cabecera ? t`Escribe a ${cabecera.ia}` : '';
   el.manda.disabled = !escrito || !cabecera;
   el.para.hidden = !cabecera?.trabaja;
   el.para.disabled = !dentro;
@@ -269,7 +272,7 @@ function pinta_la_tarjeta(permiso, dentro) {
       const hilo = hay.hilo;
       const { cosas } = pinta_tarjeta(permiso, (orden) => {
         if (canal.como !== 'dentro') {
-          dice('Ahora no hay conexión con Lup.');
+          dice(t('Ahora no hay conexión con Lup.'));
           return false;
         }
         tarjeta.sena = ordena({ ...orden, hilo });
@@ -291,16 +294,16 @@ function pinta_la_tarjeta(permiso, dentro) {
 }
 
 function pinta_la_cola(cabecera, dentro) {
-  const filas = (cabecera?.cola ?? []).map((texto) => crea('p', '', `Aún no lo ha leído: ${texto}`));
+  const filas = (cabecera?.cola ?? []).map((texto) => crea('p', '', t`Aún no lo ha leído: ${texto}`));
   for (const [sena, { orden, duda }] of canal.van) {
     if (orden.hace !== 'escribe' || orden.hilo !== hay.hilo) continue;
     if (!duda) {
-      filas.push(crea('p', '', `${dentro ? 'Mandando' : 'Sale al volver'}: ${orden.texto}`));
+      filas.push(crea('p', '', `${dentro ? t('Mandando') : t('Sale al volver')}: ${orden.texto}`));
       continue;
     }
-    filas.push(crea('div', 'duda', `No sé si esto llegó: «${orden.texto.slice(0, 120)}»`, crea('div', '',
-      boton('hueco', 'Dejarlo', () => { canal.olvida(sena); pinta_abajo(); }),
-      boton('lleno', 'Mandarlo otra vez', () => { canal.otra_vez(sena); pinta_abajo(); }))));
+    filas.push(crea('div', 'duda', t`No sé si esto llegó: «${orden.texto.slice(0, 120)}»`, crea('div', '',
+      boton('hueco', t('Dejarlo'), () => { canal.olvida(sena); pinta_abajo(); }),
+      boton('lleno', t('Mandarlo otra vez'), () => { canal.otra_vez(sena); pinta_abajo(); }))));
   }
   el.cola.replaceChildren(...filas);
 }
@@ -422,13 +425,13 @@ el['empieza-con'].addEventListener('submit', (envio) => {
   envio.preventDefault();
   const con = new FormData(el['empieza-con']);
   const texto = el['empieza-texto'].value.trim();
-  if (canal.como !== 'dentro') return dice('Ahora no hay conexión con Lup.');
+  if (canal.como !== 'dentro') return dice(t('Ahora no hay conexión con Lup.'));
   if (!texto) return;
   el['empieza-ya'].disabled = true;
   ordena({ hace: 'empieza', carpeta: con.get('carpeta'), ia: con.get('ia'), texto });
 });
 el['entrada-otra'].addEventListener('click', () => {
-  el['entrada-titulo'].textContent = 'Entrando';
+  el['entrada-titulo'].textContent = t('Entrando');
   el['entrada-dicho'].textContent = '';
   canal.conecta();
 });

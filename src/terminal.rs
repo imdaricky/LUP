@@ -1,7 +1,8 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Un terminal de verdad: el motor es el de Alacritty y aquí se dibuja y se le habla.
 
-use std::collections::HashMap;
+mod apunta;
+
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -20,14 +21,18 @@ use alacritty_terminal::tty;
 use alacritty_terminal::vte::ansi::{Color, CursorShape, NamedColor, Rgb};
 use gpui_kit::*;
 
+use crate::idioma::t;
 use crate::marcar::al_portapapeles;
 use crate::sistema::hijos;
 use crate::tema::{ConTintes as _, FIJA, Tintes};
 
 actions!(terminal, [Copiar, Pegar]);
 
+/// Las líneas que se guardan de las que ya han pasado.
+const MEMORIA: usize = 10_000;
+
 pub fn teclas_de_la_app() -> Vec<KeyBinding> {
-    let aqui = Some("Terminal");
+    let aqui = Some(t!("Terminal"));
     let mut teclas = vec![
         KeyBinding::new("ctrl-shift-c", Copiar, aqui),
         KeyBinding::new("ctrl-shift-v", Pegar, aqui),
@@ -93,6 +98,8 @@ pub struct Terminal {
     rueda: f32,
     /// Letras a medio componer (acentos, otros alfabetos).
     a_medias: String,
+    /// Lo que se va apuntando de él, en Mr. Lup.
+    apunta: apunta::Apuntador,
 }
 
 impl EventEmitter<AvisoTerminal> for Terminal {}
@@ -111,12 +118,18 @@ impl Drop for Terminal {
 
 impl Terminal {
     pub fn abre(carpeta: PathBuf, cx: &mut App) -> anyhow::Result<Entity<Self>> {
+        Self::abre_con(carpeta, vec![], cx)
+    }
+
+    /// Y nada más abrirse hace esa orden. Cuando acabe, la consola se queda.
+    pub fn abre_con(carpeta: PathBuf, orden: Vec<String>, cx: &mut App) -> anyhow::Result<Entity<Self>> {
         let (avisa, sucesos) = smol::channel::unbounded();
         let ventana = WindowSize { num_lines: 30, num_cols: 100, cell_width: 8, cell_height: 18 };
-        let configuracion = Config { scrolling_history: 10_000, ..Default::default() };
+        let configuracion = Config { scrolling_history: MEMORIA, ..Default::default() };
         let medida = Medida { filas: 30, columnas: 100 };
         let term = Arc::new(FairMutex::new(Term::new(configuracion, &medida, Oreja(avisa.clone()))));
-        let pty = tty::new(&opciones(carpeta), ventana, 0)?;
+        let puerto = crate::copias::puerto::de(&carpeta, cx);
+        let pty = tty::new(&opciones(carpeta, orden, puerto), ventana, 0)?;
         let interprete = pty.child_watcher().pid().map(u32::from);
         let bucle = EventLoop::new(term.clone(), Oreja(avisa), pty, true, false)?;
         let canal = bucle.channel();
@@ -157,6 +170,7 @@ impl Terminal {
                 elige: false,
                 rueda: 0.,
                 a_medias: String::new(),
+                apunta: apunta::Apuntador::default(),
             }
         }))
     }
@@ -173,7 +187,7 @@ impl Terminal {
             }
             Suceso::PtyWrite(texto) => self.manda(texto.into_bytes()),
             Suceso::ClipboardStore(_, texto) => {
-                cx.write_to_clipboard(ClipboardItem::new_string(texto));
+                al_portapapeles(texto, cx);
             }
             Suceso::ColorRequest(ix, contesta) => {
                 let color = color_de_la_lista(ix, &cx.t());
@@ -183,7 +197,10 @@ impl Terminal {
                 self.manda(contesta(self.ventana).into_bytes());
             }
             Suceso::Bell => cx.emit(AvisoTerminal::Llama),
-            Suceso::Wakeup => cx.emit(AvisoTerminal::Habla),
+            Suceso::Wakeup => {
+                self.ha_salido_algo(cx);
+                cx.emit(AvisoTerminal::Habla);
+            }
             Suceso::Exit | Suceso::ChildExit(_) if !self.acabado => {
                 self.acabado = true;
                 cx.emit(AvisoTerminal::Acaba);
@@ -201,6 +218,7 @@ impl Terminal {
 
     /// Lo que escribe la persona: vuelve abajo y quita lo que hubiera elegido.
     fn escribe(&mut self, bruto: Vec<u8>, cx: &mut Context<Self>) {
+        self.mira_lo_que_se_escribe(&bruto, cx);
         {
             let mut term = self.term.lock();
             term.scroll_display(Scroll::Bottom);
@@ -438,16 +456,15 @@ fn es_de_internet(enlace: &str) -> bool {
     ["http://", "https://"].iter().any(|clase| enlace.strip_prefix(clase).is_some_and(|resto| !resto.is_empty()))
 }
 
-fn opciones(carpeta: PathBuf) -> tty::Options {
+fn opciones(carpeta: PathBuf, orden: Vec<String>, puerto: Option<u16>) -> tty::Options {
+    let args = ["-NoLogo".to_string()].into_iter().chain(orden).collect();
+    let suyas = [("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("TERM_PROGRAM", "Lup")];
+    let suyas = suyas.map(|(nombre, vale)| (nombre.to_string(), vale.to_string()));
     tty::Options {
-        shell: Some(tty::Shell::new(consola(), vec!["-NoLogo".to_string()])),
+        shell: Some(tty::Shell::new(consola(), args)),
         working_directory: Some(carpeta),
         drain_on_exit: true,
-        env: HashMap::from([
-            ("TERM".into(), "xterm-256color".into()),
-            ("COLORTERM".into(), "truecolor".into()),
-            ("TERM_PROGRAM".into(), "Lup".into()),
-        ]),
+        env: suyas.into_iter().chain(crate::copias::puerto::entorno(puerto)).collect(),
         escape_args: true,
     }
 }
@@ -722,7 +739,7 @@ fn legible(letra: u32, fondo: u32, t: &Tintes) -> u32 {
     let mezcla = |parte: u32| {
         [16, 8, 0].iter().fold(0, |suma, donde| {
             let (a, b) = (letra >> donde & 0xFF, destino >> donde & 0xFF);
-            suma | (a * (4 - parte) + b * parte) / 4 << donde
+            suma | ((a * (4 - parte) + b * parte) / 4) << donde
         })
     };
     (1..=4).map(mezcla).find(|c| contraste(*c) >= 3.).unwrap_or(destino)
@@ -925,9 +942,9 @@ fn dibuja(zona: Bounds<Pixels>, lamina: Lamina, window: &mut Window, cx: &mut Ap
 }
 
 impl Render for Terminal {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let este = cx.entity();
-        let letra = window.rem_size() * 0.9;
+        let letra = crate::tema::letra_de_codigo(cx);
         div()
             .id("terminal")
             .size_full()

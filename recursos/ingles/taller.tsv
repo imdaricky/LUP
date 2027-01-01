@@ -1,0 +1,360 @@
+ Las copias que tenga se quedan en el disco: las encuentras con Ctrl K.	 Any copies they have stay on the disk: find them with Ctrl K.
+ Lo que se cambió allí después de llevarlos, también lo tuyo, no se ha sacado y no está en tu copia: {cuales}{y_mas}.	 What changed there after they were taken, yours included, wasn't removed and isn't in your copy: {cuales}{y_mas}.
+ Lo que se cambió allí después sigue: {}.	 What changed there afterwards is still there: {}.
+, en la copia de {}	, in {}'s copy
+, en la copia de {}{}	, in the copy for {}{}
+, en su copia	, in its copy
+, en su copia{}	, in its copy{}
+¿Cerrar {}?	Close {}?
+¿Dónde estás?	Where are you?
+¿Quitar la copia de {}?	Remove {}'s copy?
+¿Quitar las {} copias?	Remove the {} copies?
+¿Salir de {}?	Quit {}?
+¿Títulos que se entiendan?	Titles that make sense?
+«{}» está a medias	“{}” is halfway through
+«{}» trabaja en una copia del proyecto	“{}” works in a copy of the project
+«{nombre}» es una de tus carpetas de Lup, con sus hilos. Antes, quítala de esa lista.	“{nombre}” is one of your Lup folders, with its chats. Remove it from that list first.
+«{nombre}» tenía cambios sin guardar y se ha guardado: la IA lo lee del disco.	“{nombre}” had unsaved changes and has been saved: the AI reads it from the disk.
+«{nombre}» tiene cambios sin guardar en esta copia. Guárdalo antes.	“{nombre}” has unsaved changes in this copy. Save it first.
+«{suyo}» y «{}» han cambiado {}.	“{suyo}” and “{}” have changed {}.
+«{titulo}» ya no está en la lista, pero su copia sigue en el disco. {porque}	“{titulo}” is no longer on the list, but its copy is still on the disk. {porque}
+«{uno}» está a medias: se para donde esté.	“{uno}” is halfway through: it stops wherever it is.
+«{uno}» está a medias.	“{uno}” is half done.
+«{uno}» está a medias. Puede seguir	“{uno}” is half done. It can carry on
+«{uno}» tiene cambios sin guardar	“{uno}” has unsaved changes
+«{uno}» tiene cambios sin guardar: se pierden.	“{uno}” has unsaved changes: they're lost.
+{} {queda} en la copia: git no sigue eso.	{} {queda} in the copy: git doesn't track that.
+{} archivos tienen cambios sin guardar	{} files have unsaved changes
+{} archivos tienen cambios sin guardar ({}): se pierden.	{} files have unsaved changes ({}): they're lost.
+{} aún está en ello. Espera a que acabe, o páralo en su chat.	{} is still on it. Wait for it to finish, or stop it in its chat.
+{} chats están a medias.	{} chats are half done.
+{} chats están a medias. Pueden seguir	{} chats are half done. They can carry on
+{} chats tocan los mismos archivos	{} chats touch the same files
+{} copias de «{donde}»	{} copies of “{donde}”
+{} hilos están a medias ({}): se paran donde estén.	{} chats are halfway through ({}): they stop wherever they are.
+{} te espera	{} is waiting for you
+{}\n\nSi cada uno ha tocado una parte, se juntan. Si han cambiado lo mismo, Lup no toca nada en «{donde}» y te lo dice.	{}\n\nIf each one touched a different part, they are merged. If they changed the same thing, Lup touches nothing in “{donde}” and tells you.
+{de}: no ha cambiado nada.	{de}: nothing changed.
+{de}: quedan restos de su copia, que no se pudo quitar entera.	{de}: there are remains of its copy, which couldn't be removed entirely.
+{de}: se pierde lo que guardó en git {veces} veces en su copia y ya no se ve en ella.	{de}: what it saved in git {veces} times in its copy and no longer shows there is lost.
+{de}: se pierde lo que guardó en git en su copia y ya no se ve en ella.	{de}: what it saved in git in its copy and no longer shows there is lost.
+{de}: se pierde lo que ha cambiado en {}.	{de}: what changed in {} is lost.
+{de}: su copia ya no está en el disco, o git no la reconoce.	{de}: its copy is no longer on the disk, or git doesn't recognize it.
+{de}: sus cambios ya están en «{}».	{de}: its changes are already in “{}”.
+{entero}. Aquí se cambia	{entero}. Change it here
+{nombre} (Alt {}). {como}.	{nombre} (Alt {}). {como}.
+{nombre}. Sin guardar	{nombre}. Unsaved
+{quienes} Pueden seguir sin la ventana: {} se queda junto al reloj de Windows.\nSe recuerda lo que elijas, y se cambia en Ajustes, «Cuando no estás».{pierde}	{quienes} They can carry on without the window: {} stays next to the Windows clock.\nYour choice is remembered, and you change it in Settings, “When you are away”.{pierde}
+{quienes} sin la ventana: {} se queda junto al reloj de Windows.\nSe recuerda lo que elijas. Se cambia en Ajustes, «Cuando no estás».{pierde}	{quienes} without the window: {} stays next to the Windows clock.\nYour choice is remembered. You change it in Settings, “When you are away”.{pierde}
+{se_pierde}\nLo guardado va a la papelera de Windows, y de ahí se puede recuperar.	{se_pierde}\nWhat's saved goes to the Windows Recycle Bin, and can be recovered from there.
+\nSi cierras del todo: {ademas}	\nIf you close it completely: {ademas}
+Abrir al lado	Open alongside
+abrir proyecto	open project
+Abrirlo otra vez	Open it again
+Agentes: claves y modelos locales	Agents: keys and local models
+Agrandar este panel (Alt F)	Enlarge this panel (Alt F)
+Agrandar este panel, o volver a verlos todos	Enlarge this panel, or see them all again
+Ahí están trabajando	They're working there
+Ahí te espera alguien	Someone is waiting for you there
+Ajustes	Settings
+ajustes configurar instrucciones claude.md agents.md variables env claves permisos conexiones mcp habilidades skills ordenes agentes ganchos hooks scripts	settings configure instructions claude.md agents.md variables env keys permissions connections mcp skills commands agents hooks scripts
+Al cerrar con una IA trabajando	When closing with an AI at work
+Alt 1	Alt 1
+Alt 2	Alt 2
+Alt 3	Alt 3
+Alt F	Alt F
+Alt Inicio	Alt Home
+Alt Mayús 1	Alt Shift 1
+Alt Mayús 2	Alt Shift 2
+Alt Mayús 3	Alt Shift 3
+Antes de quitar nada te dice qué se pierde	Before removing anything it tells you what's lost
+apagar ia solo examen	turn off ai only exam
+Apagar Lup en el móvil	Turn off Lup on your phone
+api key propia openrouter vercel near openai anthropic google deepseek qwen ollama modelo pagar por uso	own api key openrouter vercel near openai anthropic google deepseek qwen ollama model pay per use
+Apuntando	Taking notes
+Apuntes de la clase	Class notes
+Aquí se quedan tus conversaciones, ordenadas por carpeta.	Your conversations stay here, sorted by folder.
+Archivo nuevo	New file
+aún está trabajando en su copia. Espera a que acabe, o páralo en su chat.	is still working in its copy. Wait for it to finish, or stop it in its chat.
+automatico sistema	automatic system
+barra lateral	sidebar
+Borrar	Delete
+Borrar {}	Delete {}
+Buscar	Search
+Buscar en todos los archivos	Search in all files
+Buscar o hacer algo	Search or do something
+Buscar o hacer algo (Ctrl K)	Search or do something (Ctrl K)
+Cada orden y lo que contesta van a tus apuntes, con las claves tapadas. No las pilla todas. Púlsalo para pararlo	Each command and what it answers go to your notes, with the keys hidden. It does not catch them all. Click to pause it
+Cambiar de carpeta	Switch folder
+Cambiar de sitio	Change where you are
+Cambiar el nombre	Rename
+Cambiarla por esta	Swap it for this one
+Cambios	Changes
+Carpeta nueva	New folder
+carpeta proyecto	folder project
+Cerrar {nombre}	Close {nombre}
+Cerrar de todas formas	Close anyway
+Cerrar del todo	Close completely
+Cerrar este panel	Close this panel
+Cerrar este panel (Ctrl W)	Close this panel (Ctrl W)
+Cerrar este panel y sus pestañas	Close this panel and its tabs
+Cerrar sin guardar	Close without saving
+Chat	Chat
+Choca con lo que hay ahora en tu carpeta, y no se ha tocado nada. Para llevarlo, deja esto como estaba al empezar o pasa lo suyo a mano:	It clashes with what's in your folder now, and nothing was touched. To take it, leave this as it was at the start or move its changes by hand:
+Chuleta de Linux	Linux cheat sheet
+claro dia	light day
+Clase	Class
+clase partes flags permisos	class parts flags permissions
+claves y proveedores api key propia ordenador lm studio openrouter vercel near openai anthropic google deepseek qwen ollama modelo pagar por uso	keys and providers api key own computer lm studio openrouter vercel near openai anthropic google deepseek qwen ollama model pay per use
+Color arch	Arch color
+Color brasa	Ember color
+Color fósforo	Phosphor color
+Comparar	Compare
+Comparar las copias de	Compare the copies of
+consola powershell	console powershell
+contexto limpio nota cache resumir lleno copia conversaciones claude 30 dias ajustes	clean context note cache summarise full copy conversations claude 30 days settings
+Copiar la ruta	Copy the path
+Copias	Copies
+Ctrl +	Ctrl +
+Ctrl −	Ctrl −
+Ctrl B	Ctrl B
+Ctrl J va al siguiente	Ctrl J goes to the next one
+Ctrl K	Ctrl K
+Ctrl Mayús E	Ctrl Shift E
+Ctrl Mayús F	Ctrl Shift F
+Ctrl S	Ctrl S
+Ctrl W	Ctrl W
+Cuando acabe	When it finishes
+Cuando no estás	When you are away
+cuenta conectar entrar instalar anadir actualizar poner al dia login modelos	account connect sign in install add update login models
+Deshacerlo	Undo it
+Deshaciéndolo	Undoing it
+diagrama mapa subagentes orquestador quien hace que en vivo	diagram map subagents orchestrator who does what live
+Dormir los chats parados	Put idle chats to sleep
+Dos chats tocan el mismo archivo	Two chats touch the same file
+Dos chats tocan los mismos archivos	Two chats touch the same files
+El chat no se quita: sigue en tu carpeta.	The chat isn't removed: it continues in your folder.
+El lobo junto al reloj de Windows	The wolf next to the Windows clock
+El lobo puede leer cada chat y ponerle un nombre claro, con {}.	The wolf can read each chat and give it a clear name, with {}.
+El tema que tenga Windows	Whichever theme Windows has
+Elige una carpeta para ver lo que tiene.	Choose a folder to see what's in it.
+empezar conversacion ia chat	start conversation ai chat
+En {} terminales sigue algo en marcha ({}): se corta.	Something is still running in {} terminals ({}): it's cut off.
+En esta carpeta no hay nada.	There's nothing in this folder.
+en la copia de {}	in {}'s copy
+en la copia de {}{}	in the copy for {}{}
+En la terminal sigue «{programa}»	“{programa}” is still running in the terminal
+En la terminal sigue «{uno}»: se corta.	“{uno}” is still running in the terminal: it's cut off.
+en su copia	in its copy
+en su copia{}	in its copy{}
+encontrar reemplazar cambiar texto codigo	find replace change text code
+Enseñar en el Explorador	Show in File Explorer
+Enseñar o esconder la lista	Show or hide the list
+Es el que ves	It's the one you're seeing
+Esa carpeta ya no está en Lup.	That folder is no longer in Lup.
+Esa IA no está conectada en Lup.	That AI isn't connected in Lup.
+Escritorio {}	Desktop {}
+Ese chat ya no está en Lup.	That chat is no longer in Lup.
+Ese chat ya no está. Elige otro.	That chat is gone. Choose another.
+espacio de trabajo workspace	workspace
+Está hecho, pero no se ha podido apuntar. Se vuelve a probar al abrir Lup otra vez.	It's done, but it couldn't be noted down. It will be tried again when Lup opens next time.
+Está trabajando en un chat: prueba cuando acabe.	It's working in a chat: try when it finishes.
+Este hilo vuelve a trabajar en su copia.	This chat works in its copy again.
+este ordenador	this computer
+Este ordenador ha cambiado de red o de dirección, y se ha apagado. Al encenderlo aquí, el móvil necesitará un código nuevo.	This computer changed network or address, and it was turned off. When you turn it on here, your phone will need a new code.
+Este terminal se ha cerrado.	This terminal has closed.
+Explicar una orden o un error	Explain a command or an error
+Falta el nombre, detrás de la barra.	The name is missing, after the slash.
+foco concentrarse centrado sin barras zen	focus concentrate centred no bars zen
+fuente grande pequeña codigo chat zoom	font big small code chat zoom
+Git ya no reconocía una copia, y Lup no borra carpetas a mano. Sigue en	Git no longer recognized one copy, and Lup doesn't delete folders by hand. It's still in
+Ha entrado «{nombre}» en Lup. Si no es tuyo, quítalo en «Lup en el móvil».	“{nombre}” has connected to Lup. If it isn't yours, remove it in “Lup on your phone”.
+ha fallado	has failed
+Ha fallado a mitad, y tu carpeta no ha quedado del todo como estaba. {porque}	It failed halfway, and your folder didn't end up exactly as it was. {porque}
+ha terminado	has finished
+Hacer	Do
+Haciendo la copia	Making the copy
+Haciendo la copia {} de {todas}	Making copy {} of {todas}
+Hay {otros} detrás	There are {otros} behind
+Hay {varias} imágenes sin mandar: se pierden.	There are {varias} images you haven't sent: they're lost.
+Hay otro detrás	There's another one behind
+Hay una imagen sin mandar: se pierde.	There's an image you haven't sent: it's lost.
+hilo conversacion	chat thread conversation
+Hilo nuevo	New chat
+Hilo nuevo en esta carpeta	New chat in this folder
+Hilos	Chats
+inicio casa lobo logo portada	start home wolf logo front
+Ir a quien lleva más tiempo esperando (Ctrl J)	Go to whoever has been waiting longest (Ctrl J)
+Ir al escritorio 1	Go to desktop 1
+Ir al escritorio 2	Go to desktop 2
+Ir al escritorio 3	Go to desktop 3
+Ir al siguiente que te necesita (Ctrl J)	Go to the next one that needs you (Ctrl J)
+Juntarlos igual	Merge them anyway
+La copia de {}	{}'s copy
+La copia de {} de «{donde}»	{}'s copy of “{donde}”
+La copia de {} no se ha quitado. {error:#}	{}'s copy wasn't removed. {error:#}
+La copia de {} ya no está.	{}'s copy is gone.
+Laboratorio: entrar en mi máquina	Lab: log into my machine
+Las {} copias ya no están.	The {} copies are gone.
+Las copias se han quitado, pero no se ha podido apuntar. {error}	The copies were removed, but it couldn't be noted down. {error}
+Letra a {letra}	Text at {letra}
+Letra más grande	Larger text
+Letra más pequeña	Smaller text
+Lleva {} sin decir nada	Has said nothing for {}
+Lleva sus cambios a «{donde}», sin guardarlos en git. Se puede deshacer.	Takes its changes to “{donde}”, without saving them in git. It can be undone.
+lleva un rato sin decir nada	has said nothing for a while
+llevando a	taken to
+Llevando sus cambios	Taking its changes
+Llevar este panel al escritorio 1	Move this panel to desktop 1
+Llevar este panel al escritorio 2	Move this panel to desktop 2
+Llevar este panel al escritorio 3	Move this panel to desktop 3
+llevar los cambios de {de} a «{donde}». Están ahí, y se pueden deshacer.	taking the changes from {de} to “{donde}”. They're there, and can be undone.
+Lo de {de} ya no está en «{donde}», pero lo que se cambió allí después sigue:	The work from {de} is no longer in “{donde}”, but what changed there afterwards is still there:
+Lo que ha cambiado desde lo último guardado en git (Ctrl Mayús G)	What changed since the last git save (Ctrl Shift G)
+Lo que ha cambiado en su copia del proyecto (Ctrl Mayús G)	What changed in its copy of the project (Ctrl Shift G)
+Lo que ocupan los chats abiertos	What the open chats take up
+lo que se apartó cuando Lup se cerró a mitad no se quita. Está en	what was set aside when Lup closed halfway isn't removed. It's in
+Lo que te quedaste sigue en tu carpeta, pero ya no se podrá deshacer.	What you kept is still in your folder, but it can no longer be undone.
+lo que tenga ahora no va en la copia	what it has now doesn't go in the copy
+lo que tenga se queda en la copia	whatever it has stays in the copy
+Los cambios que hiciste en tu copia del proyecto ({de}) ya están en la carpeta de verdad, {a}, sin guardar en git. Desde ahora trabajas en {a}: no cambies nada más en la copia.	The changes you made in your copy of the project ({de}) are now in the real folder, {a}, not saved in git. From now on you work in {a}: don't change anything else in the copy.
+Los cambios que se llevaron de tu copia se han sacado de {de}.{y_a_la_ia} Vuelves a trabajar en tu copia del proyecto, {a}, donde siguen como estaban al llevarlos.	The changes that were taken from your copy have been removed from {de}.{y_a_la_ia} You're back to working in your copy of the project, {a}, where they're still as they were when they were taken.
+Los chats no se quitan: siguen en tu carpeta.	The chats aren't removed: they continue in your folder.
+Los de la copia de {}	The ones in {}'s copy
+Lup en el móvil: encendido, y no hay ninguno dentro	Lup on your phone: on, and nobody is connected
+Lup en el móvil: hay {n} dentro	Lup on your phone: {n} connected
+Lup en el móvil: hay uno dentro	Lup on your phone: one connected
+Lup en el móvil. {porque}	Lup on your phone. {porque}
+Lup no ha podido repasar las copias de «{nombre}». {error}	Lup couldn't go over the copies of “{nombre}”. {error}
+Lup se cerró justo al acabar de {dicho}	Lup closed right after {dicho}
+Lup se cerró mientras llevaba los cambios de una copia a «{nombre}». La carpeta vuelve a estar como estaba. Si entre medias tocaste algo ahí, búscalo en {}	Lup closed while it was taking a copy's changes to “{nombre}”. The folder is back to how it was. If you touched something there in between, look for it in {}
+Más cosas de este hilo	More about this chat
+Mirando qué ha cambiado	Checking what changed
+Mover a la derecha	Move right
+Mover a la izquierda	Move left
+Mover a la papelera	Move to the Recycle Bin
+mover workspace	move workspace
+No cerrar	Don’t close
+No encuentro una red de casa. Conecta este ordenador a la wifi o al cable y prueba otra vez.	I can't find a home network. Connect this computer to the Wi-Fi or a cable and try again.
+No ha cambiado nada	Nothing changed
+no se deja leer	can't be read
+no se dejan leer	can't be read
+No se guarda nada de lo que haces aquí. Púlsalo para que se apunte	Nothing you do here is saved. Click to have it written down
+No se ha borrado «{}», y sigue en su sitio. {porque}	“{}” wasn't deleted, and it's still in place. {porque}
+No se ha podido abrir el terminal: {error}	The terminal couldn't be opened: {error}
+No se ha podido abrir ningún chat para dejárselo.	No chat could be opened to leave it in.
+No se ha podido abrir otro hilo. {error}	Another chat couldn't be opened. {error}
+No se ha podido empezar.	It couldn't be started.
+No se ha podido encender: {error}	It couldn't be turned on: {error}
+No se ha podido llegar a ese mensaje: ya no está donde se encontró. Búscalo otra vez.	Couldn't get to that message: it's no longer where it was found. Search for it again.
+no se ha podido mirar qué hay en su copia, y así no se quita	what's in its copy couldn't be checked, and it isn't removed like that
+No se ha tocado nada. {porque}	Nothing was touched. {porque}
+No se han podido apuntar las copias	The copies couldn't be noted down
+No se puede deshacer, porque después ha cambiado lo mismo en tu carpeta. No se ha tocado nada:	It can't be undone, because the same thing changed in your folder afterwards. Nothing was touched:
+Nombre de la carpeta	Folder name
+nota ordenes terminal marcar	note commands terminal mark
+ordenes comandos ayuda ls grep chmod	commands orders help ls grep chmod
+oscuro negro duna	dark black dune
+pantalla completa maximizar solo	full screen maximize alone
+Pararlo y quitarla	Stop it and remove it
+Pararlo y quitarlo	Stop it and remove it
+por uso	per use
+Preguntar	Ask
+Que se vea en Discord	Show it on Discord
+Que siga sin la ventana	Carry on without the window
+Que sigan sin la ventana	Carry on without the window
+Quedan libres {} más en el disco.	It frees up {} more on the disk.
+Quedarme con esta	Keep this one
+Quedarme con sus cambios	Keep its changes
+Quita de «{donde}» lo de {} y pone lo suyo. Lo que se hizo después se queda.	Takes {}'s work out of “{donde}” and puts its own in. What was done afterwards stays.
+Quitando	Removing
+Quitar «{}» de la lista	Remove “{}” from the list
+Quitar de la lista	Remove from the list
+Quitar el chat	Remove the chat
+quitar hueco columna mesa	remove slot column table
+Quitar la copia	Remove the copy
+Quitar las copias	Remove the copies
+Quitarlas	Remove them
+recordar notas recuerdos apuntar saber ajustes	remember notes memories write down know settings
+Repasar mis órdenes	Review my commands
+Saca sus cambios de tu carpeta. En la copia siguen. Lo que se hizo después se queda.	Takes its changes out of your folder. They're still in the copy. What was done afterwards stays.
+sacando de	taken out of
+sacar de «{donde}» los cambios de {de}. Ya no están ahí.	taking the changes from {de} out of “{donde}”. They're no longer there.
+Salir de todas formas	Quit anyway
+Se está guardando. Prueba otra vez.	It's being saved. Try again.
+Se están {hace} «{donde}» los cambios de {de}. {si_se_corta}	The changes from {de} are being {hace} “{donde}”. {si_se_corta}
+Se están quitando copias. Lo que falte se puede quitar después.	Copies are being removed. The rest can be removed later.
+Se ha cortado y se ha apagado. Puedes volver a encenderlo.	It was cut off and has been turned off. You can turn it on again.
+Se ha quitado la copia del proyecto en la que trabajabas. Ahora estás en la carpeta de verdad, {}, y los cambios que hiciste en la copia no están.	The copy of the project you were working in has been removed. You're now in the real folder, {}, and the changes you made in the copy aren't there.
+Se ha quitado su copia, con los cambios que hizo en ella. Desde ahora este hilo trabaja en	Its copy was removed, with the changes it made there. From now on this chat works in
+se queda	stays
+se quedan	stay
+se quedó a medias	was left half done
+Se quedó a medias al cerrarse Lup	It was left half done when Lup closed
+Se van sus hilos de aquí. La carpeta y sus archivos no se tocan.	Its chats leave this list. The folder and its files aren't touched.
+Seguir al abrir con lo que se cortó	On opening, carry on with what was cut off
+Seguir al reiniciarse el plan	Carry on when the plan resets
+Seguir como estaba	Carry on as it was
+si ha cambiado, aquí no sale y no se lleva	if it changed, it doesn't show here and isn't taken
+Si la quitas de la lista, se corta.	If you remove it from the list, it's cut off.
+Si lo cierras ahora, se pierden.	If you close it now, they're lost.
+Si lo quitas, se para donde esté. Lo que ya haya cambiado en los archivos se queda.	If you remove it, it stops wherever it is. Whatever it already changed in the files stays.
+Si quitas el chat de la lista, su copia y sus cambios se quedan en el disco. Para verla o quitarla, búscala con Ctrl K.	If you remove the chat from the list, its copy and its changes stay on the disk. To see or remove it, search for it with Ctrl K.
+Si se corta a mitad, al volver a abrir Lup esa carpeta queda como estaba.	If it's cut off halfway, that folder goes back to how it was when you open Lup again.
+Sin apuntar	Not taking notes
+Sin cambios	No changes
+Sin empezar	Not started
+Sin guardar	Unsaved
+Sin hilos todavía	No chats yet
+sin red, {quedan} min	no net, {quedan} min
+Son {}. Si cierras el panel ahora, se pierden.	They are {}. If you close the panel now, they're lost.
+ssh virtual ip debian kali	ssh virtual ip debian kali
+Su chat ya no está	Its chat is gone
+su copia de 	its copy of 
+Sus cambios ya están en «{donde}», sin guardar en git. Desde ahora este hilo trabaja ahí.	Its changes are now in “{donde}”, not saved in git. From now on this chat works there.
+Sus cambios ya no están en «{donde}».{sigue_ahi} {y_vuelve}	Its changes are no longer in “{donde}”.{sigue_ahi} {y_vuelve}
+tamaño zoom	size zoom
+También se va lo que hay en ellas y git no sigue: {}.	What's in them that git doesn't track goes too: {}.
+También se va lo que no se deja leer: {}.	What can't be read goes too: {}.
+tarjetas dias memoria	cards days memory
+te espera	is waiting for you
+Te esperan {}	{} are waiting for you
+Te has quedado con esta: está en «{donde}».	You kept this one: it's in “{donde}”.
+Te has quedado con sus cambios: están en «{donde}».	You kept its changes: they're in “{donde}”.
+Te necesita	Needs you
+Te necesitan {}	{} need you
+telefono iphone android wifi codigo qr seguir distancia lejos enlazar vincular remoto	phone iphone android wifi qr code follow distance away link pair remote
+tema azul linux	blue linux theme
+Tema Blanco	White theme
+tema naranja duna	orange dune theme
+Tema Noche	Night theme
+tema verde	green theme
+Terminal nuevo	New terminal
+Tiene cosas abiertas	It has things open
+titulos claros nombres chats pasos lista modelo barato haiku automatico ajustes	clear titles names chats steps list cheap model haiku automatic settings
+Trabajar aquí	Work here
+Trabajar en otra carpeta	Work in another folder
+Tu sistema	Your system
+tus ia cuenta conectar entrar instalar anadir actualizar poner al dia login modelos	your ais account connect sign in install add update bring up to date login models
+Un sonido cuando alguien te necesita	A sound when someone needs you
+Una conversación de Claude no ha podido cambiar de carpeta: al volver puede salir vacía.	One Claude conversation couldn't change folders: it may be empty when you go back to it.
+Va a la papelera de Windows, y de ahí se puede recuperar.	It goes to the Windows Recycle Bin, and can be recovered from there.
+Ver {sobran} más	See {sobran} more
+Ver cómo	See how
+Ver el chat	See the chat
+Ver el esquema de los agentes	See the agents' diagram
+Ver el esquema de sus agentes (Ctrl Mayús E)	See the diagram of its agents (Ctrl Shift E)
+Ver juntas las copias del proyecto y quedarte con una	See the project's copies together and keep one
+Ver la copia de	See the copy of
+Ver lo que ha cambiado en su copia y quedarte con ello	See what changed in its copy and keep it
+Ver los cambios	See the changes
+Ver solo este chat, o volver a verlo todo	See just this chat, or see everything again
+Ver su copia	See its copy
+Verlo en tu carpeta	See it in your folder
+Volver a lo que tenías	Back to what you had
+Volver a los chats	Back to the chats
+Volver a verlo todo	See everything again
+Volver a verlo todo (Alt C, o Esc con el cuadro vacío)	See everything again (Alt C, or Esc with an empty box)
+Volver a verlos todos (Alt F)	See them all again (Alt F)
+Volver al principio	Back to the start
+Volver al principio (Alt+Inicio)	Back to the start (Alt+Home)

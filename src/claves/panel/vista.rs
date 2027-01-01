@@ -1,5 +1,5 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! Lo que se ve de «Claves y proveedores».
+//! Lo que se ve de las claves y los modelos de tu ordenador.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -11,6 +11,7 @@ use gpui_kit::*;
 use super::super::Puesto;
 use super::super::direccion::Direccion;
 use super::{Catalogo, Claves, Como, Contenido, Enter, Fila, MoveDown, MoveUp, Proveedor, Sitio};
+use crate::idioma::{di, t};
 use crate::piezas::Pulsable as _;
 use crate::tema::{ConTintes as _, FIJA};
 
@@ -19,15 +20,15 @@ fn para_que_vale(uno: &Proveedor) -> String {
     let conocido = uno.conocido();
     let claude = conocido.is_some_and(|uno| uno.claude.is_some()).then_some("Claude Code");
     let codex = conocido.is_some_and(|uno| uno.codex.is_some()).then_some("Codex");
-    let lobo = uno.direccion().map(|_| "lo que hace el lobo");
+    let lobo = uno.direccion().map(|_| t!("lo que hace el lobo"));
     let valen: Vec<&str> = [Some("OpenCode"), claude, codex, lobo].into_iter().flatten().collect();
     let (ultimo, otros) = valen.split_last().expect("OpenCode está siempre");
-    if otros.is_empty() { format!("Vale para {ultimo}.") } else { format!("Vale para {} y {ultimo}.", otros.join(", ")) }
+    if otros.is_empty() { t!("Vale para {ultimo}.") } else { t!("Vale para {} y {ultimo}.", otros.join(", ")) }
 }
 
 /// «openrouter.ai», de su página.
 fn servidor(pagina: &str) -> String {
-    Direccion::de(pagina).map_or_else(|_| "su página".into(), |una| una.servidor.trim_start_matches("www.").to_string())
+    Direccion::de(pagina).map_or_else(|_| t!("su página").into(), |una| una.servidor.trim_start_matches("www.").to_string())
 }
 
 fn pequeno(cx: &App) -> Div {
@@ -99,17 +100,17 @@ impl Contenido {
         let t = cx.t();
         let donde = datos.donde;
         Some(
-            pequeno(cx).child(datos.dice).child(
+            pequeno(cx).child(di(datos.dice)).child(
                 div().flex().child(
                     div()
                         .id("donde-lo-dice")
-                        .pulsable("Dónde lo dice")
+                        .pulsable(t!("Dónde lo dice"))
                         .cursor_pointer()
                         .text_xs()
                         .text_color(t.lana_tenue())
                         .underline()
                         .hover(|enlace| enlace.text_color(t.lana()))
-                        .child(format!("Lo dice {}, {}", servidor(donde), datos.cuando))
+                        .child(t!("Lo dice {}, {}", servidor(donde), di(datos.cuando)))
                         .on_click(move |_, _, cx| cx.open_url(donde)),
                 ),
             ),
@@ -130,7 +131,7 @@ impl Contenido {
         };
         Some(match &self.como {
             Como::Nada => return None,
-            Como::Probando => linea(IconName::CircleDot, t.azul_letra(), "Preguntándole qué modelos tiene…".into()),
+            Como::Probando => linea(IconName::CircleDot, t.azul_letra(), t!("Preguntándole qué modelos tiene…").into()),
             Como::Bien(dicho) => linea(IconName::Check, t.lana(), dicho.clone()),
             Como::Mal(dicho) => linea(IconName::CircleAlert, t.grana(), dicho.clone()),
         })
@@ -144,18 +145,18 @@ impl Contenido {
             .small()
             .primary()
             .disabled(probando)
-            .label(if probando { "Probando…" } else { "Probar y guardar" })
+            .label(if probando { t!("Probando…") } else { t!("Probar y guardar") })
             .on_click(cx.listener(|este, _, window, cx| este.prueba_y_guarda(false, window, cx)));
         let igual = matches!(self.como, Como::Mal(_)).then(|| {
             Button::new("guarda-sin-probar")
                 .small()
                 .ghost()
-                .label("Guardar sin probar")
+                .label(t!("Guardar sin probar"))
                 .on_click(cx.listener(|este, _, window, cx| este.prueba_y_guarda(true, window, cx)))
         });
         let saca = uno.and_then(Proveedor::pagina).map(|pagina| {
             let (pagina, donde) = (pagina.to_string(), servidor(pagina));
-            let que = if hace_falta { "Sacar una clave en" } else { "Bajarlo de" };
+            let que = if hace_falta { t!("Sacar una clave en") } else { t!("Bajarlo de") };
             Button::new("saca-la-clave")
                 .small()
                 .outline()
@@ -177,18 +178,18 @@ impl Contenido {
             .v_flex()
             .gap(px(10.))
             .child(pequeno(cx).child(uno.para().to_string()))
-            .child(pequeno(cx).child(format!("{} Se elige al empezar un hilo, donde pone el modelo.", para_que_vale(uno))))
+            .child(pequeno(cx).child(t!("{} Se elige al empezar un hilo, donde pone el modelo.", para_que_vale(uno))))
             .children(self.lo_que_guarda(uno, cx));
         if self.cambia || !puesto.listo() {
             return dentro.child(self.pon_la_clave(Some(uno), cx)).into_any_element();
         }
         if self.quitando {
             let aviso = match puesto.tapada {
-                Some(_) => format!("Se borra de este ordenador la clave de {}. En su página sigue valiendo hasta que la quites allí.", uno.nombre),
-                None => format!("{} deja de salir en Lup. No se borra nada más.", uno.nombre),
+                Some(_) => t!("Se borra de este ordenador la clave de {}. En su página sigue valiendo hasta que la quites allí.", uno.nombre),
+                None => t!("{} deja de salir en Lup. No se borra nada más.", uno.nombre),
             };
-            let quita = Button::new("quita-de-verdad").small().primary().label("Quitarla de aquí");
-            let deja = Button::new("no-la-quites").small().ghost().label("Dejarla");
+            let quita = Button::new("quita-de-verdad").small().primary().label(t!("Quitarla de aquí"));
+            let deja = Button::new("no-la-quites").small().ghost().label(t!("Dejarla"));
             return dentro
                 .child(div().text_sm().line_height(rems(1.35)).child(aviso))
                 .child(
@@ -204,9 +205,9 @@ impl Contenido {
                 .into_any_element();
         }
         let probando = self.como == Como::Probando;
-        let prueba = Button::new("prueba").small().outline().disabled(probando).label(if probando { "Probando…" } else { "Probar" });
-        let otra = Button::new("otra-clave").small().ghost().label(if puesto.tapada.is_some() { "Cambiar la clave" } else { "Ponerle clave" });
-        let quita = Button::new("quita").small().ghost().label("Quitar");
+        let prueba = Button::new("prueba").small().outline().disabled(probando).label(if probando { t!("Probando…") } else { t!("Probar") });
+        let otra = Button::new("otra-clave").small().ghost().label(if puesto.tapada.is_some() { t!("Cambiar la clave") } else { t!("Ponerle clave") });
+        let quita = Button::new("quita").small().ghost().label(t!("Quitar"));
         dentro
             .children(self.lo_que_ha_salido(cx))
             .child(
@@ -234,14 +235,14 @@ impl Contenido {
                 let uno = &puesto.proveedor;
                 let detalle = match puesto.modelos.len() {
                     0 => uno.para().to_string(),
-                    1 => "Un modelo".into(),
-                    cuantos => format!("{} modelos", crate::piezas::con_puntos(cuantos as u64)),
+                    1 => t!("Un modelo").into(),
+                    cuantos => t!("{} modelos", crate::piezas::con_puntos(cuantos as u64)),
                 };
                 let lado = div().flex_none().text_sm();
                 let lado = match &puesto.tapada {
                     Some(tapada) => lado.font_family(FIJA).text_color(t.lana_tenue()).child(tapada.clone()),
-                    None if puesto.listo() => lado.text_color(t.lana_tenue()).child("Sin clave"),
-                    None => lado.text_color(t.azul_letra()).child("Falta la clave"),
+                    None if puesto.listo() => lado.text_color(t.lana_tenue()).child(t!("Sin clave")),
+                    None => lado.text_color(t.azul_letra()).child(t!("Falta la clave")),
                 };
                 let abierto = self.abierto.as_ref().is_some_and(|abierto| abierto.id == uno.id);
                 let dentro = abierto.then(|| self.detalle_de_uno_puesto(puesto, cx));
@@ -249,7 +250,7 @@ impl Contenido {
             })
             .collect();
         let mas = Icon::new(IconName::Plus).text_color(cx.t().lana_media());
-        filas.push(self.fila(puestos.len(), Some(mas), "Añadir otro".into(), "OpenRouter, OpenAI, Google, DeepSeek…".into(), None, None, cx));
+        filas.push(self.fila(puestos.len(), Some(mas), t!("Añadir otro").into(), t!("OpenRouter, OpenAI, Google, DeepSeek…").into(), None, None, cx));
         filas
     }
 
@@ -257,7 +258,7 @@ impl Contenido {
         let conocido = uno.conocido();
         let ajeno = conocido.is_some_and(|uno| uno.claude.is_some() && uno.id != "anthropic");
         // Lo que se manda, y a quién, antes de pegar nada.
-        let a_quien = uno.direccion().filter(|_| conocido.is_none()).map(|una| format!("La clave solo se le manda a {}.", una.servidor));
+        let a_quien = uno.direccion().filter(|_| conocido.is_none()).map(|una| t!("La clave solo se le manda a {}.", una.servidor));
         div()
             .v_flex()
             .gap(px(10.))
@@ -265,7 +266,7 @@ impl Contenido {
             .children(a_quien.map(|dicho| pequeno(cx).child(dicho)))
             .children(self.lo_que_guarda(uno, cx))
             .when(ajeno, |caja| {
-                let dicho = "Claude Code está hecho para los modelos de Claude: con otros funciona, pero Anthropic no responde de cómo.";
+                let dicho = t!("Claude Code está hecho para los modelos de Claude: con otros funciona, pero Anthropic no responde de cómo.");
                 caja.child(pequeno(cx).child(dicho))
             })
             .child(self.pon_la_clave(Some(uno), cx))
@@ -283,12 +284,12 @@ impl Contenido {
                     self.fila(n, None, proveedor.nombre.clone(), detalle.clone(), None, dentro, cx)
                 }
                 Fila::PideMas { proveedor } => {
-                    let detalle = "Pide más que una clave: ponlo a mano, con la dirección que te den";
+                    let detalle = t!("Pide más que una clave: ponlo a mano, con la dirección que te den");
                     self.fila(n, None, proveedor.nombre.clone(), detalle.into(), None, None, cx)
                 }
                 Fila::Otro => {
-                    let detalle = "Cualquiera que hable como OpenAI, también en tu casa o en tu empresa";
-                    self.fila(n, None, "Otro, con su dirección".into(), detalle.into(), None, None, cx)
+                    let detalle = t!("Cualquiera que hable como OpenAI, también en tu casa o en tu empresa");
+                    self.fila(n, None, t!("Otro, con su dirección").into(), detalle.into(), None, None, cx)
                 }
             }
         };
@@ -298,9 +299,9 @@ impl Contenido {
     /// Lo que pasa con el catálogo, si no es que está.
     fn como_va_el_catalogo(&self, cx: &App) -> Option<Div> {
         let dicho = match &self.catalogo {
-            Catalogo::Pidiendo => "Trayendo la lista de models.dev…".to_string(),
-            Catalogo::NoLlega(porque) => format!("Solo salen los más usados. {porque}"),
-            Catalogo::Hay(_) if self.filas(cx).len() == 1 => "No hay ninguno que se llame así. Si sabes su dirección, ponlo a mano.".into(),
+            Catalogo::Pidiendo => t!("Trayendo la lista de models.dev…").to_string(),
+            Catalogo::NoLlega(porque) => t!("Solo salen los más usados. {porque}"),
+            Catalogo::Hay(_) if self.filas(cx).len() == 1 => t!("No hay ninguno que se llame así. Si sabes su dirección, ponlo a mano.").into(),
             _ => return None,
         };
         Some(pequeno(cx).px(px(20.)).pb(px(8.)).child(dicho))
@@ -320,15 +321,15 @@ impl Contenido {
             .gap(px(14.))
             .px(px(20.))
             .pb(px(20.))
-            .child(pequeno(cx).child("Vale cualquiera que hable como OpenAI. Lo usan OpenCode y lo que hace el lobo."))
-            .child(campo("Nombre", &self.nombre))
-            .child(campo("Dirección", &self.direccion))
-            .child(campo("Modelos", &self.modelos))
+            .child(pequeno(cx).child(t!("Vale cualquiera que hable como OpenAI. Lo usan OpenCode y lo que hace el lobo.")))
+            .child(campo(t!("Nombre"), &self.nombre))
+            .child(campo(t!("Dirección"), &self.direccion))
+            .child(campo(t!("Modelos"), &self.modelos))
             .child(
                 div()
                     .v_flex()
                     .gap(px(5.))
-                    .child(div().text_sm().text_color(t.lana_media()).child("Clave, si la pide"))
+                    .child(div().text_sm().text_color(t.lana_media()).child(t!("Clave, si la pide")))
                     .child(self.pon_la_clave(None, cx)),
             )
     }
@@ -379,7 +380,7 @@ impl Render for Contenido {
             }
             Sitio::Anade => {
                 let (filas, dicho) = (self.los_que_faltan(cx), self.como_va_el_catalogo(cx));
-                let vuelta = hay_puestos.then(|| self.vuelta("Los que tienes", cx));
+                let vuelta = hay_puestos.then(|| self.vuelta(t!("Los que tienes"), cx));
                 caja.children(vuelta)
                     .child(div().flex_none().px(px(20.)).pb(px(10.)).child(Input::new(&self.busca).prefix(
                         Icon::new(IconName::Search).size(px(15.)).text_color(cx.t().lana_tenue()),
@@ -388,7 +389,7 @@ impl Render for Contenido {
                     .child(lista(filas))
             }
             Sitio::Otro => {
-                let (vuelta, a_mano) = (self.vuelta("Todos", cx), self.a_mano(cx));
+                let (vuelta, a_mano) = (self.vuelta(t!("Todos"), cx), self.a_mano(cx));
                 caja.child(vuelta).child(div().id("a-mano").v_flex().min_h_0().overflow_y_scroll().child(a_mano))
             }
         }

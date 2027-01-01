@@ -1,0 +1,27 @@
+«{}» sale de git pero sigue en la carpeta. Eso solo se puede guardar junto con todo lo que ya esté preparado con «git add»: elígelo también, o deja ese sin elegir.	“{}” leaves git but stays in the folder. That can only be saved together with everything already staged with “git add”: select it too, or leave that one out.
+aplicar unos parches	applying some patches
+Aquí chocan dos cambios: hay que arreglarlo antes de guardar.	Two changes clash here: it has to be fixed before saving.
+Borrado	Deleted
+Cambiado	Changed
+Choca	Clashes
+deshacer un cambio	undoing a change
+en un terminal, o pídeselo a una IA. Luego podrás guardar aquí.	in a terminal, or ask an AI to. Then you can save here.
+En una parte se ha borrado o movido, y en la otra ha cambiado: hay que elegir.	One side deleted or moved it, and the other changed it: you have to choose.
+Es demasiado grande para enseñarlo aquí.	It's too large to show here.
+Es una carpeta con su propio git: lo de dentro se guarda allí.	It's a folder with its own git: what's inside is saved there.
+Está vacío.	It's empty.
+Estaba vacío.	It was empty.
+Falta decir qué has cambiado.	Say what you changed first.
+Git se ha quedado a medias de {que}, porque hay archivos que chocan. Arréglalos, dilo con «git add» y sigue con «git {orden} --continue» {y_luego}	Git stopped halfway through {que}, because some files clash. Fix them, say so with “git add” and continue with “git {orden} --continue” {y_luego}
+Git se ha quedado a medias de {que}. Termínalo con «git {orden} --continue» {y_luego}	Git stopped halfway through {que}. Finish it with “git {orden} --continue” {y_luego}
+Hay archivos que chocan: dos cambios distintos en el mismo sitio. Arréglalos y dilo con «git add» {y_luego}	Some files clash: two different changes in the same place. Fix them and say so with “git add” {y_luego}
+juntar dos ramas	merging two branches
+La lista ha cambiado mientras tanto: puede que una IA haya guardado o borrado algo. Repásala y vuelve a guardar.	The list changed in the meantime: an AI may have saved or deleted something. Look it over and save again.
+Movido	Moved
+No hay nada que guardar: se borró sin haberlo guardado nunca.	There's nothing to save: it was deleted without ever being saved.
+No hay ningún archivo elegido.	No file is selected.
+Nuevo	New
+recolocar los cambios de la rama	rebasing the branch
+Solo cambia de nombre o de carpeta: por dentro es igual.	Only its name or folder changes: inside it's the same.
+Solo cambian los finales de línea o los permisos.	Only the line endings or the permissions change.
+traer un cambio de otra rama	bringing a change from another branch

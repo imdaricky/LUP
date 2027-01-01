@@ -5,6 +5,7 @@
 use crate::copias::Copia;
 use crate::guardado::HiloGuardado;
 use crate::ias::Ia;
+use crate::idioma::t;
 
 /// Lo que hay que contarle está en `HiloGuardado::mudado`. Aquí, si el mensaje que se está contestando lo lleva: hasta
 /// que no acaba bien no se da por leído, porque su programa puede cerrarse antes, y entonces tiene que volver a ir.
@@ -34,7 +35,7 @@ fn con_la_nota(nota: Option<&str>, texto: &str, ia: Ia) -> String {
     match nota {
         None => texto.to_string(),
         Some(nota) if ia == Ia::Claude => format!("<system-reminder>\n{nota}\n</system-reminder>\n\n{texto}"),
-        Some(nota) => format!("(Nota de Lup: {nota})\n\n{texto}"),
+        Some(nota) => t!("(Nota de Lup: {nota})\n\n{texto}"),
     }
 }
 
@@ -42,14 +43,21 @@ fn con_la_nota(nota: Option<&str>, texto: &str, ia: Ia) -> String {
 /// «git stash» va a un montón común, y otra IA podría recogerlo en la suya.
 pub(super) fn al_empezar_en(copia: &Copia) -> String {
     let (suya, de_verdad) = (copia.carpeta(), &copia.proyecto);
-    format!(
+    let puerto = copia.puerto.map(|puerto| {
+        t!(
+            " Si pones en marcha un servidor para probar algo, usa el puerto {puerto}, que es solo tuyo: lo tienes en las \
+             variables LUP_PORT y PORT."
+        )
+    });
+    t!(
         "Trabajas en una copia del proyecto que Lup ha hecho para ti: {}, en la rama {}. La carpeta de verdad es {}, \
          y ahí no cambies nada: la persona decide luego si se lleva tus cambios. No uses «git stash»: es el mismo para \
          todas las copias y para la carpeta de verdad, y se mezclaría lo de unos con lo de otros. Si tienes que \
-         apartar algo, guárdalo en tu rama.",
+         apartar algo, guárdalo en tu rama.{}",
         suya.display(),
         copia.rama,
-        de_verdad.display()
+        de_verdad.display(),
+        puerto.unwrap_or_default()
     )
 }
 
@@ -58,6 +66,7 @@ mod pruebas {
     use serde_json::json;
 
     use super::{Nota, al_empezar_en};
+    use crate::copias::Copia;
     use crate::copias::pruebas::de_mentira;
     use crate::guardado::HiloGuardado;
     use crate::ias::Ia;
@@ -102,5 +111,8 @@ mod pruebas {
         for dato in [r"C:\copias\pan\claude-3", r"C:\pan", "lup/claude-3", "«git stash»"] {
             assert!(dicho.contains(dato), "{dato}: {dicho}");
         }
+        assert!(!dicho.contains("PORT"));
+        let dicho = al_empezar_en(&Copia { puerto: Some(4101), ..copia });
+        assert!(dicho.contains("el puerto 4101") && dicho.contains("LUP_PORT"), "{dicho}");
     }
 }

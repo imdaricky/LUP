@@ -1,6 +1,6 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Todos los proveedores que conoce models.dev (MIT), que son los mismos que conoce OpenCode. Se piden solo cuando la
-//! persona busca uno, sin mandar nada suyo, y se guardan unos días.
+//! persona busca uno o mira la lista de modelos, sin mandar nada suyo, y se guardan unos días.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -15,6 +15,7 @@ use super::lista::Suyo;
 use super::proveedor::Proveedor;
 use super::red::{Peticion, pide};
 use crate::guardado::{self, Lectura};
+use crate::idioma::t;
 use crate::motor::texto;
 use crate::piezas::ahora;
 
@@ -40,6 +41,16 @@ pub struct Hallado {
     /// Lo que cuestan, que casi ninguno lo dice al darlos.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub precios: BTreeMap<String, (f64, f64)>,
+    /// Cuántas fichas caben en cada uno.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub sitios: BTreeMap<String, u64>,
+}
+
+impl Hallado {
+    /// Si tiene ese modelo. De uno del que no se sabe ninguno no se puede decir que no.
+    pub fn conoce(&self, modelo: &str) -> bool {
+        (self.precios.is_empty() && self.sitios.is_empty()) || self.precios.contains_key(modelo) || self.sitios.contains_key(modelo)
+    }
 }
 
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -59,11 +70,18 @@ fn lee(sitio: &Path) -> Option<Guardado> {
     }
 }
 
+/// El último que se trajo, sea de cuando sea. No lo pide.
+pub fn el_guardado(sitio: &Path) -> Vec<Hallado> {
+    lee(sitio).map(|guardado| guardado.hay).unwrap_or_default()
+}
+
 /// El guardado si es de estos días y, si no, el de internet. Si no se puede llegar, vale el viejo.
 pub fn trae(sitio: &Path) -> Result<Vec<Hallado>, String> {
     let guardado = lee(sitio).filter(|guardado| !guardado.hay.is_empty());
     if let Some(guardado) = &guardado
         && ahora().checked_sub(guardado.cuando).is_some_and(|hace| hace < UNA_SEMANA)
+        // El que guardó un Lup de antes no decía cuánto cabe.
+        && guardado.hay.iter().any(|uno| !uno.sitios.is_empty())
     {
         return Ok(guardado.hay.clone());
     }
@@ -78,7 +96,7 @@ pub fn trae(sitio: &Path) -> Result<Vec<Hallado>, String> {
             Ok(guardado.hay)
         }
         (_, Some(viejo)) => Ok(viejo.hay),
-        (Ok(_), None) => Err("models.dev ha contestado algo que no se entiende. Prueba en un rato.".into()),
+        (Ok(_), None) => Err(t!("models.dev ha contestado algo que no se entiende. Prueba en un rato.").into()),
         (Err(dicho), None) => Err(dicho),
     }
 }
@@ -108,6 +126,7 @@ fn uno(id: &str, dice: &Value) -> Option<Hallado> {
     let pide_mas = con_huecos || !variables.iter().all(|una| parece_de_una_clave(una));
     let pagina = Some(texto(dice, "doc")).filter(|una| Direccion::de(una).is_ok()).map(String::from);
     let precio = |modelo: &Value| Some((modelo["cost"]["input"].as_f64()?, modelo["cost"]["output"].as_f64()?));
+    let cabe = |modelo: &Value| modelo["limit"]["context"].as_u64().filter(|cabe| *cabe > 0);
     let modelos = dice["models"].as_object();
     Some(Hallado {
         proveedor: Proveedor::del_catalogo(
@@ -120,6 +139,7 @@ fn uno(id: &str, dice: &Value) -> Option<Hallado> {
         modelos: modelos.map_or(0, serde_json::Map::len),
         pide_mas: pide_mas && conocido(id).is_none(),
         precios: modelos.into_iter().flatten().filter_map(|(id, modelo)| Some((id.clone(), precio(modelo)?))).collect(),
+        sitios: modelos.into_iter().flatten().filter_map(|(id, modelo)| Some((id.clone(), cabe(modelo)?))).collect(),
     })
 }
 
@@ -153,7 +173,7 @@ mod pruebas {
             "cerebras": {"name": "Cerebras", "env": ["CEREBRAS_API_KEY"], "models": {}},
             "infomaniak": {"name": "Infomaniak", "env": ["INFOMANIAK_API_KEY"], "api": "https://api.infomaniak.com/2/ai/${ID}/v1", "models": {}},
             "novita-ai": {"name": "NovitaAI", "env": ["NOVITA_API_KEY"], "api": "https://api.novita.ai/openai", "doc": "https://novita.ai/docs",
-                "models": {"pan": {"cost": {"input": 0.1, "output": 0.2}}, "gratis": {}}},
+                "models": {"pan": {"cost": {"input": 0.1, "output": 0.2}, "limit": {"context": 200_000, "output": 8_000}}, "gratis": {}}},
             "openrouter": {"name": "Otro nombre", "env": ["OTRA"], "api": "https://otro.sitio", "models": {}},
             "roto": {"env": 3},
         }))
@@ -168,6 +188,8 @@ mod pruebas {
         assert_eq!((novita.proveedor.variable(), novita.modelos, novita.pide_mas), (Some("NOVITA_API_KEY"), 2, false));
         assert_eq!(novita.proveedor.direccion().unwrap().entera(), "https://api.novita.ai/openai");
         assert_eq!(novita.precios.get("pan"), Some(&(0.1, 0.2)));
+        assert_eq!(novita.sitios.get("pan"), Some(&200_000));
+        assert!(novita.conoce("pan") && !novita.conoce("otro") && de("azure").conoce("otro"), "de quien no dice ninguno no se sabe");
         assert!(de("azure").pide_mas && de("infomaniak").pide_mas);
         assert_eq!(de("cerebras").proveedor.direccion().unwrap().servidor, "api.cerebras.ai");
         // De los de la lista corta manda lo que sabe Lup, diga lo que diga el catálogo.

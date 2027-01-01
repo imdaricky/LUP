@@ -8,7 +8,9 @@ use super::escribe::{self, Pega};
 use super::json::{self, Nodo};
 use super::{Donde, Sitios};
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::motor::permisos_claude;
+use crate::piezas::con_mayuscula;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Trato {
@@ -22,9 +24,9 @@ impl Trato {
 
     pub fn nombre(self) -> &'static str {
         match self {
-            Trato::Puede => "Puede sin preguntarte",
-            Trato::Pregunta => "Te pregunta siempre",
-            Trato::Nunca => "No puede nunca",
+            Trato::Puede => t!("Puede sin preguntarte"),
+            Trato::Pregunta => t!("Te pregunta siempre"),
+            Trato::Nunca => t!("No puede nunca"),
         }
     }
 }
@@ -62,18 +64,18 @@ impl Regla {
     /// Cómo se pregunta antes de quitarla.
     pub fn quitarla(&self) -> &'static str {
         match self.trato() {
-            Trato::Puede => "¿Quito este permiso?",
-            Trato::Pregunta => "¿Quito esta regla?",
-            Trato::Nunca => "¿Quito esta prohibición?",
+            Trato::Puede => t!("¿Quito este permiso?"),
+            Trato::Pregunta => t!("¿Quito esta regla?"),
+            Trato::Nunca => t!("¿Quito esta prohibición?"),
         }
     }
 
     /// Quitar un permiso hace que vuelva a preguntar; quitar una prohibición, que pueda.
     pub fn al_quitarla(&self) -> &'static str {
         match self.trato() {
-            Trato::Puede => "Volverá a preguntarte.",
-            Trato::Pregunta => "Seguirá la regla general, y puede que no te pregunte.",
-            Trato::Nunca => "Dejará de estar prohibido.",
+            Trato::Puede => t!("Volverá a preguntarte."),
+            Trato::Pregunta => t!("Seguirá la regla general, y puede que no te pregunte."),
+            Trato::Nunca => t!("Dejará de estar prohibido."),
         }
     }
 
@@ -98,16 +100,11 @@ impl Regla {
 
 fn modo_en_llano(modo: &str) -> Option<&'static str> {
     Some(match modo {
-        "acceptEdits" => "Crear y cambiar archivos, desde que empieza",
-        "auto" => "Lo que él mismo dé por seguro, desde que empieza",
-        "bypassPermissions" => "Todo, desde que empieza: también borrar y ejecutar cualquier orden",
+        "acceptEdits" => t!("Crear y cambiar archivos, desde que empieza"),
+        "auto" => t!("Lo que él mismo dé por seguro, desde que empieza"),
+        "bypassPermissions" => t!("Todo, desde que empieza: también borrar y ejecutar cualquier orden"),
         _ => return None,
     })
-}
-
-fn con_mayuscula(frase: &str) -> String {
-    let mut letras = frase.chars();
-    letras.next().map_or_else(String::new, |primera| primera.to_uppercase().chain(letras).collect())
 }
 
 /// Los archivos de reglas de Claude, y si son solo de la persona.
@@ -164,7 +161,7 @@ fn las_de(todo: &Nodo) -> Vec<(String, String, Clase)> {
             en(lista).into_iter().map(|una| (una.clone(), permisos_claude::en_llano(&una), Clase::Regla(trato))),
         );
     }
-    let entra = |carpeta: String| (carpeta.clone(), format!("Entrar en «{carpeta}»"), Clase::Carpeta);
+    let entra = |carpeta: String| (carpeta.clone(), t!("Entrar en «{carpeta}»"), Clase::Carpeta);
     hay.extend(en("additionalDirectories").into_iter().map(entra));
     hay
 }
@@ -198,6 +195,15 @@ pub fn opencode_ya_lo_tiene_dicho(sitios: &Sitios, suelto: Option<&str>) -> bool
     suelto.is_some_and(habla_de_fuera)
         // Uno que no se deja leer puede decirlo.
         || suyos.chain(otro).any(|ruta| escribe::lee(&ruta).map_or(true, |texto| texto.is_some_and(|texto| habla_de_fuera(&texto))))
+}
+
+/// El modelo que la persona le haya puesto a OpenCode en sus ajustes: manda el más cercano al proyecto.
+pub fn opencode_de_siempre(sitios: &Sitios, suelto: Option<&str>) -> Option<String> {
+    let dice = |texto: &str| json::lee(texto).ok()?.en(&["model"])?.texto().map(String::from);
+    let arriba = sitios.proyecto.ancestors().flat_map(|carpeta| [carpeta.join(".opencode"), carpeta.to_path_buf()]);
+    let carpetas = arriba.chain(std::iter::once(sitios.opencode.clone()));
+    let mut suyos = carpetas.flat_map(|carpeta| ["opencode.jsonc", "opencode.json"].map(|nombre| carpeta.join(nombre)));
+    suelto.and_then(dice).or_else(|| suyos.find_map(|ruta| dice(&escribe::lee(&ruta).ok()??)))
 }
 
 /// Vale escrito como ahora, en una lista, y como lo escribía la versión de antes.
@@ -242,6 +248,20 @@ mod pruebas {
         assert!(opencode_ya_lo_tiene_dicho(&sitios, None));
     }
     use crate::repo::pruebas::{Carpeta, pon};
+
+    #[test]
+    fn el_modelo_de_opencode_es_el_de_los_ajustes_mas_cercanos() {
+        let casa = Carpeta::nueva("su-modelo");
+        let sitios = Sitios::de(&casa, &casa.join("obra/web"));
+        std::fs::create_dir_all(&sitios.proyecto).unwrap();
+        assert_eq!(opencode_de_siempre(&sitios, None), None);
+        pon(&casa, ".config/opencode/opencode.json", r#"{"model": "groq/pan", // el de siempre
+        }"#);
+        assert_eq!(opencode_de_siempre(&sitios, None).as_deref(), Some("groq/pan"));
+        pon(&casa, "obra/opencode.json", r#"{"model": "zai/glm"}"#);
+        assert_eq!(opencode_de_siempre(&sitios, None).as_deref(), Some("zai/glm"));
+        assert_eq!(opencode_de_siempre(&sitios, Some(r#"{"model": "xai/grok"}"#)).as_deref(), Some("xai/grok"));
+    }
 
     const PRIVADAS: &str = r#"{
   "permissions": {

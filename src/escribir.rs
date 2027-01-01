@@ -2,6 +2,12 @@
 //! Donde se escribe, igual al empezar que en un chat: el texto se apoya en una línea de lado a lado, el lobo se asoma
 //! por detrás y es quien lo manda, y debajo van los ajustes, escritos y sin caja.
 
+mod dichos;
+mod etiquetas;
+mod paseo;
+mod pluma;
+mod sigue;
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{Disableable as _, StyledExt as _};
@@ -11,6 +17,12 @@ use gpui_kit::*;
 use crate::efectos::{LOBO, Linea, SITIO_DEL_LOBO};
 use crate::flotante::{LETRA_DEL_CUADRO, LINEA_DEL_CUADRO};
 use crate::tema::ConTintes as _;
+
+pub use dichos::Dichos;
+pub use etiquetas::el_suyo;
+pub use pluma::Pluma;
+
+actions!(escribir, [Ordena]);
 
 /// Lo más que ocupa de ancho lo que se dice junto al lobo.
 const DICHO: f32 = 150.;
@@ -25,7 +37,12 @@ const SANGRIA_DEL_KIT: f32 = 10.;
 
 /// El texto, sin su caja. Quien lo usa le añade lo que haga al pegar.
 pub fn texto(entrada: &Entity<TextareaState>) -> Textarea {
-    Textarea::new(entrada).appearance(false).text_size(LETRA_DEL_CUADRO).line_height(LINEA_DEL_CUADRO).px_0()
+    Textarea::new(entrada)
+        .appearance(false)
+        .text_size(LETRA_DEL_CUADRO)
+        .line_height(LINEA_DEL_CUADRO)
+        .px_0()
+        .token(etiquetas::pinta)
 }
 
 /// El lobo, para mandarlo. `nombre` es lo que hace; `dice`, lo que se lee a su lado cuando hay algo que mandar.

@@ -22,6 +22,7 @@ use crate::enlace::{Aviso, AvisoPanel, Clase, Enfoca, Moviles, PanelMovil, Pide,
 use crate::guardado::{self, Gusto};
 use crate::hilo::Estado;
 use crate::ias::Ia;
+use crate::idioma::{di, t};
 use crate::motor::herramienta::recorta;
 use crate::piezas::{ahora, boton, nombre_de};
 use crate::sistema::Despierto;
@@ -130,7 +131,7 @@ impl Taller {
             return;
         }
         let Some(red) = red else {
-            let porque = "No encuentro una red de casa. Conecta este ordenador a la wifi o al cable y prueba otra vez.";
+            let porque = t!("No encuentro una red de casa. Conecta este ordenador a la wifi o al cable y prueba otra vez.");
             return self.va_el_movil(Va::NoPuede(porque.into()), cx);
         };
         if red.clase != Clase::DeCasa && !aunque_sea_publica {
@@ -138,10 +139,10 @@ impl Taller {
         }
         let moviles = Moviles::abre(guardado::sitio(), ahora());
         let sin_ninguno = moviles.apuntados().is_empty();
-        let ordenador = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "este ordenador".into());
+        let ordenador = std::env::var("COMPUTERNAME").unwrap_or_else(|_| t!("este ordenador").into());
         let (servidor, avisos) = match Servidor::enciende(red.casa, ordenador, moviles) {
             Ok(va) => va,
-            Err(error) => return self.va_el_movil(Va::NoPuede(format!("No se ha podido encender: {error}")), cx),
+            Err(error) => return self.va_el_movil(Va::NoPuede(t!("No se ha podido encender: {error}")), cx),
         };
         self.movil.servidor = Some((servidor, red));
         let oye = cx.spawn_in(window, async move |este, cx| {
@@ -174,8 +175,8 @@ impl Taller {
     fn mira_si_es_la_misma(&mut self, ahora: Option<Red>, cx: &mut Context<Self>) {
         let (Some((_, antes)), Some(ahora)) = (&self.movil.servidor, ahora) else { return };
         if ahora != *antes {
-            let porque = "Este ordenador ha cambiado de red o de dirección, y se ha apagado. Al encenderlo aquí, el móvil necesitará un \
-                          código nuevo.";
+            let porque = t!("Este ordenador ha cambiado de red o de dirección, y se ha apagado. Al encenderlo aquí, el móvil necesitará un \
+                          código nuevo.");
             self.apaga_el_movil(Some(porque.into()), cx);
         }
     }
@@ -189,7 +190,7 @@ impl Taller {
         if let Some(porque) = &porque
             && self.movil.panel.is_none()
         {
-            self.avisa(Notification::warning(format!("Lup en el móvil. {porque}")).autohide(false), cx);
+            self.avisa(Notification::warning(t!("Lup en el móvil. {porque}")).autohide(false), cx);
         }
         self.va_el_movil(porque.map_or(Va::Apagado, Va::NoPuede), cx);
     }
@@ -335,7 +336,7 @@ impl Taller {
             Aviso::Nuevo(nombre) => {
                 self.repasa_los_moviles(cx);
                 if self.movil.panel.is_none() {
-                    self.avisa(Notification::info(format!("Ha entrado «{nombre}» en Lup. Si no es tuyo, quítalo en «Lup en el móvil».")), cx);
+                    self.avisa(Notification::info(t!("Ha entrado «{nombre}» en Lup. Si no es tuyo, quítalo en «Lup en el móvil».")), cx);
                 }
             }
             Aviso::Cambian => {
@@ -363,7 +364,7 @@ impl Taller {
                     servidor.detalla(conexion, detalle);
                 }
             }
-            Aviso::SeHaCaido => self.apaga_el_movil(Some("Se ha cortado y se ha apagado. Puedes volver a encenderlo.".into()), cx),
+            Aviso::SeHaCaido => self.apaga_el_movil(Some(t!("Se ha cortado y se ha apagado. Puedes volver a encenderlo.").into()), cx),
         }
     }
 
@@ -371,7 +372,7 @@ impl Taller {
     fn hace_lo_del_movil(&mut self, orden: Orden, window: &mut Window, cx: &mut Context<Self>) -> Result<Option<u64>, String> {
         const YA_NO_ESTA: &str = "Ese chat ya no está en Lup.";
         let mut con = |hilo: &str, hace: &mut dyn FnMut(&mut Conversacion, &mut Context<Conversacion>) -> Result<(), String>| {
-            let charla = hilo.parse().ok().and_then(|hilo| self.la_charla_de(hilo, window, cx)).ok_or(YA_NO_ESTA)?;
+            let charla = hilo.parse().ok().and_then(|hilo| self.la_charla_de(hilo, window, cx)).ok_or(di(YA_NO_ESTA))?;
             charla.update(cx, |charla, cx| hace(charla, cx)).map(|()| None)
         };
         match &orden {
@@ -390,13 +391,13 @@ impl Taller {
     /// Solo en una carpeta que ya esté en Lup y con una IA que ya esté conectada. No mueve nada de la mesa.
     fn empieza_desde_fuera(&mut self, carpeta: &str, ia: &str, texto: &str, window: &mut Window, cx: &mut Context<Self>) -> Result<u64, String> {
         let carpeta = self.memoria.proyectos.iter().find(|una| sena_de(una) == *carpeta).cloned();
-        let carpeta = carpeta.filter(|una| una.is_dir()).ok_or("Esa carpeta ya no está en Lup.")?;
-        let ia = self.las_conectadas(cx).into_iter().find(|una| format!("{una:?}") == ia).ok_or("Esa IA no está conectada en Lup.")?;
+        let carpeta = carpeta.filter(|una| una.is_dir()).ok_or(t!("Esa carpeta ya no está en Lup."))?;
+        let ia = self.las_conectadas(cx).into_iter().find(|una| format!("{una:?}") == ia).ok_or(t!("Esa IA no está conectada en Lup."))?;
         let modo = modo_desde_fuera(&self.memoria.modo).to_string();
         let id = self.apunta(Gusto::de(ia, &self.memoria.gustos), carpeta, modo);
         let Some(charla) = self.la_charla_de(id, window, cx) else {
             self.memoria.hilos.retain(|hilo| hilo.id != id);
-            return Err("No se ha podido empezar.".into());
+            return Err(t!("No se ha podido empezar.").into());
         };
         self.guarda(cx);
         charla.update(cx, |charla, cx| charla.le_escriben(texto, false, cx))?;
@@ -411,9 +412,9 @@ impl Taller {
         self.movil.servidor.as_ref()?;
         let (t, dentro) = (cx.t(), self.movil.dentro);
         let dicho = match dentro {
-            0 => "Lup en el móvil: encendido, y no hay ninguno dentro".to_string(),
-            1 => "Lup en el móvil: hay uno dentro".into(),
-            n => format!("Lup en el móvil: hay {n} dentro"),
+            0 => t!("Lup en el móvil: encendido, y no hay ninguno dentro").to_string(),
+            1 => t!("Lup en el móvil: hay uno dentro").into(),
+            n => t!("Lup en el móvil: hay {n} dentro"),
         };
         let icono = Icon::new(IconName::Smartphone).text_color(if dentro > 0 { t.azul_letra() } else { t.lana_media() });
         let abre = Button::new("movil-encendido")
@@ -424,7 +425,7 @@ impl Taller {
             .accessibility_label(dicho.clone())
             .tooltip(dicho)
             .on_click(cx.listener(|este, _, window, cx| este.abre_el_movil(window, cx)));
-        let apaga = boton("movil-fuera", IconName::Power, "Apagar Lup en el móvil")
+        let apaga = boton("movil-fuera", IconName::Power, t!("Apagar Lup en el móvil"))
             .on_click(cx.listener(|este, _, _, cx| este.apaga_el_movil(None, cx)));
         Some(div().h_flex().flex_none().child(abre).child(apaga))
     }

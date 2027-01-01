@@ -15,7 +15,9 @@ use gpui_kit::*;
 use super::Contexto;
 use super::piezas::{SeMira, fallo, nombradas, segmentos, tarjeta, tenue};
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::tema::ConTintes as _;
+use crate::tu_sistema::como_va;
 use crate::tu_sistema::cosas::{self as suyas, Clase, Cosa};
 use crate::tu_sistema::peticion;
 
@@ -34,6 +36,8 @@ pub struct Vista {
     con: Contexto,
     clase: Clase,
     hay: Option<HashMap<Clase, Vec<Cosa>>>,
+    /// De las habilidades, si van solas, cuando se piden o aparte.
+    van: HashMap<PathBuf, String>,
     ganchos: Vec<(Ia, PathBuf)>,
     cuadro: Option<Cuadro>,
     para: Option<Ia>,
@@ -50,13 +54,15 @@ impl SeMira for Vista {
     fn mira(&mut self, cx: &mut Context<Self>) {
         let (sitios, donde, ias) = (self.con.sitios.clone(), self.con.donde, self.con.ias.clone());
         let mira = cx.background_spawn(async move {
-            let hay = Clase::TODAS.into_iter().map(|clase| (clase, suyas::mira(clase, &ias, donde, &sitios))).collect();
-            (hay, suyas::ganchos_de_otras(&ias, donde, &sitios))
+            let hay: HashMap<_, _> =
+                Clase::TODAS.into_iter().map(|clase| (clase, suyas::mira(clase, &ias, donde, &sitios))).collect();
+            let van = hay.get(&Clase::Habilidad).map(|suyas| como_va::de_todas(suyas)).unwrap_or_default();
+            (hay, van, suyas::ganchos_de_otras(&ias, donde, &sitios))
         });
         self._tarea = cx.spawn(async move |este, cx| {
-            let (hay, ganchos) = mira.await;
+            let (hay, van, ganchos) = mira.await;
             este.update(cx, |este, cx| {
-                (este.hay, este.ganchos) = (Some(hay), ganchos);
+                (este.hay, este.van, este.ganchos) = (Some(hay), van, ganchos);
                 cx.notify();
             })
             .ok();
@@ -70,27 +76,27 @@ impl SeMira for Vista {
 
 fn una_nueva(clase: Clase) -> &'static str {
     match clase {
-        Clase::Habilidad => "Una habilidad nueva",
-        Clase::Orden => "Una orden nueva",
-        Clase::Agente => "Un agente nuevo",
-        Clase::Gancho => "Un gancho nuevo",
-        Clase::Script => "Un script nuevo",
+        Clase::Habilidad => t!("Una habilidad nueva"),
+        Clase::Orden => t!("Una orden nueva"),
+        Clase::Agente => t!("Un agente nuevo"),
+        Clase::Gancho => t!("Un gancho nuevo"),
+        Clase::Script => t!("Un script nuevo"),
     }
 }
 
 fn por_ejemplo(clase: Clase) -> &'static str {
     match clase {
-        Clase::Habilidad => "Por ejemplo: revisar un texto en español llano antes de publicarlo",
-        Clase::Orden => "Por ejemplo: que resuma lo que ha cambiado desde ayer",
-        Clase::Agente => "Por ejemplo: uno que repase las cuentas y diga qué no cuadra",
-        Clase::Gancho => "Por ejemplo: que suene un aviso cuando acabe de trabajar",
-        Clase::Script => "Por ejemplo: buscar en internet una lista de palabras y guardar los enlaces",
+        Clase::Habilidad => t!("Por ejemplo: revisar un texto en español llano antes de publicarlo"),
+        Clase::Orden => t!("Por ejemplo: que resuma lo que ha cambiado desde ayer"),
+        Clase::Agente => t!("Por ejemplo: uno que repase las cuentas y diga qué no cuadra"),
+        Clase::Gancho => t!("Por ejemplo: que suene un aviso cuando acabe de trabajar"),
+        Clase::Script => t!("Por ejemplo: buscar en internet una lista de palabras y guardar los enlaces"),
     }
 }
 
 impl Vista {
     pub fn nueva(con: Contexto, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let nombre = cx.new(|cx| InputState::new(window, cx).placeholder("Su nombre"));
+        let nombre = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Su nombre")));
         let quiero = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
         let _oyen = [
             cx.subscribe_in(&nombre, window, |este: &mut Self, _, suceso: &InputEvent, _, cx| match suceso {
@@ -108,6 +114,7 @@ impl Vista {
             con,
             clase: Clase::Habilidad,
             hay: None,
+            van: HashMap::new(),
             ganchos: vec![],
             cuadro: None,
             para: None,
@@ -163,7 +170,7 @@ impl Vista {
     fn encarga(&mut self, cx: &mut Context<Self>) {
         let quiero = self.quiero.read(cx).value().to_string();
         if quiero.trim().is_empty() {
-            self.pega = Some("Cuéntame antes qué quieres que haga.".into());
+            self.pega = Some(t!("Cuéntame antes qué quieres que haga.").into());
             return cx.notify();
         }
         self.con.encarga(peticion::escribe(self.clase, self.para(), self.con.donde, &self.con.sitios, &quiero), cx);
@@ -175,7 +182,10 @@ impl Vista {
         // Con una sola IA no hace falta decir de quién es.
         let quien: Vec<Ia> = una.de.iter().copied().filter(|ia| self.con.ias.contains(ia)).collect();
         let quien = (self.con.ias.len() > 1 && !quien.is_empty())
-            .then(|| if quien.len() == self.con.ias.len() { "Todas".to_string() } else { nombradas(&quien) });
+            .then(|| if quien.len() == self.con.ias.len() { t!("Todas").to_string() } else { nombradas(&quien) });
+        let como = self.van.get(&una.ruta).map(|como| {
+            div().flex_none().max_w(px(260.)).truncate().text_sm().text_color(t.lana_media()).child(como.clone())
+        });
         div()
             .h_flex()
             .flex_none()
@@ -190,7 +200,7 @@ impl Vista {
                     .v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(una.nombre.clone()))
+                    .child(div().h_flex().gap(px(10.)).child(div().min_w_0().truncate().child(una.nombre.clone())).children(como))
                     .when(!una.frase.is_empty(), |caja| caja.child(tenue(una.frase.clone(), cx).truncate())),
             )
             .children(quien.map(|quien| tenue(quien, cx).flex_none().max_w(px(200.)).truncate()))
@@ -199,8 +209,8 @@ impl Vista {
                     .small()
                     .outline()
                     .flex_none()
-                    .label("Abrir")
-                    .accessibility_label(format!("Abrir {}", una.nombre))
+                    .label(t!("Abrir"))
+                    .accessibility_label(t!("Abrir {}", una.nombre))
                     .on_click(cx.listener(move |este, _, _, cx| este.con.abre(ruta.clone(), cx))),
             )
     }
@@ -228,7 +238,7 @@ impl Vista {
             )))
             .children(elige);
         let deja =
-            Button::new("deja-cuadro").small().ghost().label("Dejarlo").on_click(cx.listener(|este, _, _, cx| {
+            Button::new("deja-cuadro").small().ghost().label(t!("Dejarlo")).on_click(cx.listener(|este, _, _, cx| {
                 este.cuadro = None;
                 este.pega = None;
                 cx.notify();
@@ -239,14 +249,14 @@ impl Vista {
                 let ruta = (!nombre.is_empty())
                     .then(|| suyas::sitio(self.clase, para, self.con.donde, &self.con.sitios, &nombre))
                     .flatten()
-                    .map(|ruta| format!("Se creará {}, con su plantilla.", self.con.sitios.en_corto(&ruta)));
-                let aparte = (self.clase == Clase::Gancho).then_some(" No se pone en marcha: dentro te dice cómo.").unwrap_or_default();
-                let dice = ruta.unwrap_or_else(|| "Se crea con una plantilla para rellenar.".into()) + aparte;
+                    .map(|ruta| t!("Se creará {}, con su plantilla.", self.con.sitios.en_corto(&ruta)));
+                let aparte = if self.clase == Clase::Gancho { t!(" No se pone en marcha: dentro te dice cómo.") } else { Default::default() };
+                let dice = ruta.unwrap_or_else(|| t!("Se crea con una plantilla para rellenar.").into()) + aparte;
                 caja.child(Input::new(&self.nombre).small()).child(tenue(dice, cx)).child(
                     div()
                         .h_flex()
                         .gap(px(6.))
-                        .child(Button::new("crea").small().primary().label("Crear y abrir").on_click(
+                        .child(Button::new("crea").small().primary().label(t!("Crear y abrir")).on_click(
                             cx.listener(|este, _, _, cx| este.crea(cx)),
                         ))
                         .child(deja),
@@ -255,15 +265,15 @@ impl Vista {
             Cuadro::ConUna => caja
                 .child(Textarea::new(&self.quiero).text_sm())
                 .child(tenue(
-                    "Te abro un hilo con la petición ya escrita: qué quieres, dónde va y qué tiene que cumplir. La repasas, eliges qué IA la \
-                     hace y la mandas tú.",
+                    t!("Te abro un hilo con la petición ya escrita: qué quieres, dónde va y qué tiene que cumplir. La repasas, eliges qué IA la \
+                     hace y la mandas tú."),
                     cx,
                 ))
                 .child(
                     div()
                         .h_flex()
                         .gap(px(6.))
-                        .child(Button::new("encarga").small().primary().label("Preparar la petición").on_click(
+                        .child(Button::new("encarga").small().primary().label(t!("Preparar la petición")).on_click(
                             cx.listener(|este, _, _, cx| este.encarga(cx)),
                         ))
                         .child(deja),
@@ -307,7 +317,7 @@ impl Render for Vista {
                     5_000 + n,
                     &Cosa {
                         clase: Clase::Gancho,
-                        nombre: format!("Los de {}", ia.nombre()),
+                        nombre: t!("Los de {}", ia.nombre()),
                         frase: self.con.sitios.en_corto(ruta),
                         ruta: ruta.clone(),
                         de: vec![],
@@ -318,7 +328,7 @@ impl Render for Vista {
             .collect();
         let vacio = filas.is_empty() && otras.is_empty();
         let hazla = match (self.cuadro, self.se_puede()) {
-            (_, false) => tenue("Ninguna de las IA que tienes usa de esas.", cx),
+            (_, false) => tenue(t!("Ninguna de las IA que tienes usa de esas."), cx),
             (Some(cual), _) => self.el_cuadro(cual, cx),
             (None, _) => div()
                 .h_flex()
@@ -328,7 +338,7 @@ impl Render for Vista {
                     Button::new("que-lo-haga")
                         .small()
                         .primary()
-                        .label("Que lo haga una IA")
+                        .label(t!("Que lo haga una IA"))
                         .on_click(cx.listener(|este, _, window, cx| este.abre_cuadro(Cuadro::ConUna, window, cx))),
                 )
                 .child(
@@ -336,7 +346,7 @@ impl Render for Vista {
                         .small()
                         .outline()
                         .icon(Icon::new(IconName::Plus))
-                        .label("Empezar yo")
+                        .label(t!("Empezar yo"))
                         .on_click(cx.listener(|este, _, window, cx| este.abre_cuadro(Cuadro::AMano, window, cx))),
                 ),
         };
@@ -353,12 +363,12 @@ impl Render for Vista {
                     .children(filas)
                     .children(otras)
                     .when(vacio, |caja| {
-                        let donde = if self.con.hasta_donde() == "para todo" {
-                            "Para todo no hay"
+                        let donde = if self.con.hasta_donde() == t!("para todo") {
+                            t!("Para todo no hay")
                         } else {
-                            "En este proyecto no hay"
+                            t!("En este proyecto no hay")
                         };
-                        caja.child(tenue(format!("{donde} todavía."), cx).px(px(8.)))
+                        caja.child(tenue(t!("{donde} todavía."), cx).px(px(8.)))
                     })
                     .when(quedan > 0, |caja| {
                         caja.child(
@@ -366,7 +376,7 @@ impl Render for Vista {
                                 Button::new("todas-las-cosas")
                                     .small()
                                     .ghost()
-                                    .label(format!("Ver las otras {quedan}"))
+                                    .label(t!("Ver las otras {quedan}"))
                                     .on_click(cx.listener(|este, _, _, cx| {
                                         este.todas = true;
                                         cx.notify();

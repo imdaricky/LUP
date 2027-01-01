@@ -1,0 +1,72 @@
+ {va} {}, que {esta} en «.worktreeinclude».	 {va} {}, which {esta} in “.worktreeinclude”.
+ Cada copia {sitio}.	 Each copy: {sitio}.
+ En la copia {esta} {}: git no sigue eso.	 In the copy {} {esta}: git doesn't track that.
+¿Dónde estás hoy?	Where are you today?
+¿Qué dicen las bases de este CTF?	What do this CTF’s rules say?
+¿Qué hacemos esta noche?	What are we doing tonight?
+¿Qué máquina toca hoy?	Which machine is it today?
+«{titulo}» se quedó sin contestar	“{titulo}” was left unanswered
+{} archivos: {}, {} y {mas} más	{} files: {}, {} and {mas} more
+{} con {modelo}	{} with {modelo}
+{} con el de siempre	{} with the usual one
+{que} a {} (Ctrl {})	{que} {} (Ctrl {})
+2 archivos: {} y {}	2 files: {} and {}
+Acabar lo que quedó a medias	Finish what was left half done
+Añadir	Add
+Aquí no se puede trabajar en una copia, porque {porque}.	You can't work in a copy here, because {porque}.
+cada una {sitio}	each one {sitio}
+Cada una en su copia del proyecto	Each one in its own copy of the project
+Cambiar el modelo y cuánto piensa	Change the model and how hard it thinks
+Claude usa ahora el programa que trae VS Code. Si quitas VS Code, se va con él.	Claude is using the program that comes with VS Code for now. If you remove VS Code, it goes too.
+Comparar con otro	Compare with another
+Con tus claves: {}	With your keys: {}
+Conecta una IA para empezar. Vale con la cuenta que ya tengas.	Connect an AI to start. The account you already have will do.
+Conectar una IA	Connect an AI
+De eso depende lo que puede hacer la IA. Arriba se cambia cuando quieras.	What the AI can do depends on that. Change it at the top whenever you like.
+Dejan que una IA me explique	They let an AI explain things to me
+Dejaste escrito sin mandar: «{}»	You left this written but not sent: “{}”
+Dónde lo dejaste	Where you left off
+El mismo encargo, a la vez, con otro modelo	The same job, at the same time, with another model
+Elegir carpeta	Choose folder
+Elige con quién empezar.	Choose who to start with.
+Elige una carpeta	Choose a folder
+Empezar	Start
+Empezar con {cuantas}	Start with {cuantas}
+Empezar de nuevo	Start fresh
+En «{titulo}» {faltan}{cual}	In “{titulo}” {faltan}{cual}
+En qué carpeta trabaja	Which folder it works in
+En una copia del proyecto	In a copy of the project
+Falta entrar en {} con tu cuenta.	You still need to sign in to {} with your account.
+falta un paso	one step left
+faltan {varios} pasos de {todas}	{varios} of {todas} steps left
+Has elegido «{que}», y {} {hacen}.	You chose “{que}”, and {} {hacen}.
+Instalarlo aparte	Install it separately
+La de Anthropic que tienes en las variables de Windows	The Anthropic one you have in the Windows variables
+Lanzador	Launcher
+Lo primero es decir en qué carpeta se trabaja.	First, say which folder to work in.
+Mirando la carpeta	Looking at the folder
+no está	is missing
+no están	are missing
+no sabe hacer eso: pregunta antes	can't do that: it asks first
+no saben hacer eso: preguntan antes	can't do that: they ask first
+No se ha empezado, y lo que has escrito sigue aquí. {porque}	It hasn't started, and what you wrote is still here. {porque}
+No se le puede dar una copia a cada una, porque {porque}. {A_LA_VEZ}	They can't each get a copy, because {porque}. {A_LA_VEZ}
+ocupa {} y en el disco quedan {}	it takes up {} and there's {} left on the disk
+Otra IA	Another AI
+Pide algo, o arrastra un archivo	Ask for something, or drop a file
+Pon la IP, o pega lo que te ha salido	Enter the IP, or paste what came up
+Preparando la copia	Getting the copy ready
+Preparando las copias	Getting the copies ready
+Quitar {ia} con {modelo}	Remove {ia} with {modelo}
+Seguir con «{}»	Carry on with “{}”
+Seguir una conversación de Claude	Continue a Claude conversation
+Si no lo ponen, es que no. Hasta que lo marques, la IA está apagada.	If they don’t say, it means no. Until you mark it, the AI is off.
+Sí va	Included:
+Sí van	Included:
+Sigue con lo que quedó pendiente.	Carry on with what was left to do.
+Trabajan a la vez, cada una en sus archivos. Tu carpeta no se toca hasta que te quedes con una.	They work at the same time, each on its own files. Your folder isn't touched until you keep one.
+Trabajan todas en ella a la vez: mejor que solo una cambie archivos.	They all work in it at once: better if only one changes files.
+Trabajan todas en tu carpeta a la vez: si dos cambian el mismo archivo, se pisan.	They all work in your folder at once: if two change the same file, they overwrite each other.
+Un chat limpio en esta carpeta	A clean chat in this folder
+Usar mi clave, por uso	Use my key, pay-per-use
+Ver lo que está sin guardar	See what has not been committed

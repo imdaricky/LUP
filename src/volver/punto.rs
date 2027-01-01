@@ -41,6 +41,21 @@ impl Hecho {
     pub fn nada(&self) -> bool {
         self.ordenes.is_empty() && self.agentes.is_empty() && self.fuera.is_empty()
     }
+
+    /// Apunta un paso, si es de los que pueden cambiar algo sin decir qué.
+    pub fn suma(&mut self, nombre: &str, entrada: &Value) {
+        let dicho = describe(nombre, entrada);
+        match nombre {
+            "Bash" | "PowerShell" => {
+                // La orden tal cual dice mejor qué ha tocado que la frase con la que la cuenta.
+                let orden = primera_linea(texto(entrada, "command"));
+                self.ordenes.push(if orden.is_empty() { dicho.objeto } else { orden });
+            }
+            "Agent" | "Task" | "Workflow" => self.agentes.push(dicho.objeto),
+            _ if nombre.starts_with("mcp__") => self.fuera.push(dicho.objeto),
+            _ => {}
+        }
+    }
 }
 
 /// Un archivo que ha cambiado Claude desde ese mensaje.
@@ -174,24 +189,10 @@ fn despues(fila: &Value, punto: &mut Punto, tocados: &mut Tocados) {
         "assistant" if es_de_la_charla(fila) => {
             for paso in fila["message"]["content"].as_array().into_iter().flatten() {
                 if texto(paso, "type") == "tool_use" {
-                    apunta(texto(paso, "name"), &paso["input"], &mut punto.hecho);
+                    punto.hecho.suma(texto(paso, "name"), &paso["input"]);
                 }
             }
         }
-        _ => {}
-    }
-}
-
-fn apunta(nombre: &str, entrada: &Value, hecho: &mut Hecho) {
-    let dicho = describe(nombre, entrada);
-    match nombre {
-        "Bash" | "PowerShell" => {
-            // La orden tal cual dice mejor qué ha tocado que la frase con la que la cuenta.
-            let orden = primera_linea(texto(entrada, "command"));
-            hecho.ordenes.push(if orden.is_empty() { dicho.objeto } else { orden });
-        }
-        "Agent" | "Task" | "Workflow" => hecho.agentes.push(dicho.objeto),
-        _ if nombre.starts_with("mcp__") => hecho.fuera.push(dicho.objeto),
         _ => {}
     }
 }

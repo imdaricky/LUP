@@ -14,17 +14,18 @@ pub enum Clase {
 }
 
 use Clase::*;
+use crate::idioma::t;
 
 impl Clase {
     pub fn nombre(self) -> &'static str {
         match self {
-            Investigar => "Investigar",
-            Planear => "Planear",
-            Programar => "Programar",
-            Dibujar => "Dibujar",
-            Escribir => "Escribir",
-            Probar => "Probar",
-            Revisar => "Revisar",
+            Investigar => t!("Investigar"),
+            Planear => t!("Planear"),
+            Programar => t!("Programar"),
+            Dibujar => t!("Dibujar"),
+            Escribir => t!("Escribir"),
+            Probar => t!("Probar"),
+            Revisar => t!("Revisar"),
         }
     }
 }

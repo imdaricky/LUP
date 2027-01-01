@@ -8,6 +8,7 @@
 use std::path::Path;
 
 use crate::copias::Indice;
+use crate::idioma::t;
 use crate::repo::{self, Elegido, Tocado, bien, lanza, literal};
 
 /// De los que están en `a_trozos` se guarda lo preparado; de los demás, lo que hay en el disco.
@@ -20,8 +21,8 @@ pub fn guarda(raiz: &Path, elegidos: &[Tocado], a_trozos: &[String], mensaje: &s
     let es_a_trozos = |ruta: &str| a_trozos.iter().any(|otra| otra == ruta);
     anyhow::ensure!(
         a_trozos.iter().all(|ruta| mios.iter().any(|r| r.ruta == ruta && !r.marca.starts_with([' ', '?']))),
-        "Lo preparado ha cambiado mientras tanto. Repásalo y vuelve a guardar."
-    );
+        t!("Lo preparado ha cambiado mientras tanto. Repásalo y vuelve a guardar."
+    ));
 
     let aparte = Indice::del_repositorio(raiz)?;
     let en = |indice: Option<&Indice>, orden: &[&str], rutas: &[&str]| -> anyhow::Result<()> {
@@ -57,7 +58,7 @@ pub fn guarda(raiz: &Path, elegidos: &[Tocado], a_trozos: &[String], mensaje: &s
     let mut orden = repo::orden(raiz, &["commit", "--quiet", "-m", mensaje]);
     bien(lanza(orden.env("GIT_INDEX_FILE", aparte.ruta()), b"")?)?;
     // Ya está guardado: el índice de verdad se pone al día con lo mismo. Lo que iba a trozos ya lo tenía.
-    pon(None).map_err(|error| anyhow::anyhow!("Se ha guardado, pero git no ha podido poner al día su lista: {error}"))
+    pon(None).map_err(|error| anyhow::anyhow!(t!("Se ha guardado, pero git no ha podido poner al día su lista: {error}")))
 }
 
 #[cfg(test)]

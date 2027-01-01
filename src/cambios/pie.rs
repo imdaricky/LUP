@@ -12,6 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Cambios, archivos};
+use crate::idioma::t;
 use crate::marcar::Zona;
 use crate::piezas::boton;
 use crate::repo::Tocado;
@@ -50,12 +51,12 @@ impl Cambios {
                         Button::new("deshaz")
                             .outline()
                             .xsmall()
-                            .label("Deshacer")
+                            .label(t!("Deshacer"))
                             .tooltip("Ctrl+Z")
                             .on_click(cx.listener(|este, _, window, cx| este.deshaz(window, cx))),
                     )
                 })
-                .child(boton("olvida-lo-dicho", IconName::X, "Quitar el aviso").xsmall().on_click(cx.listener(|este, _, _, cx| {
+                .child(boton("olvida-lo-dicho", IconName::X, t!("Quitar el aviso")).xsmall().on_click(cx.listener(|este, _, _, cx| {
                     este.dicho = None;
                     cx.notify();
                 })))
@@ -80,7 +81,7 @@ impl Cambios {
         let total = self.foto.tocados.iter().filter(|tocado| tocado.pega().is_none()).count();
         let hay_mensaje = !self.mensaje.read(cx).value().trim().is_empty();
         let puede = !elegidos.is_empty() && hay_mensaje && self.foto.traba.is_none() && !self.guardando && !self.tocando;
-        let nota = if a_medias { "De alguno, solo lo preparado" } else { "No se sube nada" };
+        let nota = if a_medias { t!("De alguno, solo lo preparado") } else { t!("No se sube nada") };
         let nota = div().min_w_0().truncate().text_xs().text_color(t.lana_tenue()).child(nota);
         // En una columna estrecha no cabe al lado del botón: si dice algo que no se espera, va encima.
         let (encima, al_lado) = match self.estrecha {
@@ -113,7 +114,7 @@ impl Cambios {
                     .gap_2()
                     .child(
                         Checkbox::new("todos")
-                            .label("Todos")
+                            .label(t!("Todos"))
                             .checked(total > 0 && elegidos.len() == total && !a_medias)
                             .indeterminate(a_medias || (!elegidos.is_empty() && elegidos.len() < total))
                             .disabled(total == 0)
@@ -131,7 +132,7 @@ impl Cambios {
                             .primary()
                             .small()
                             .label(letrero(self.guardando, elegidos.len()))
-                            .tooltip("Ctrl+Intro. Se queda en este ordenador")
+                            .tooltip(t!("Ctrl+Intro. Se queda en este ordenador"))
                             .disabled(!puede)
                             .on_click(cx.listener(|este, _, window, cx| este.guarda(window, cx))),
                     ),
@@ -141,9 +142,9 @@ impl Cambios {
 
 fn letrero(guardando: bool, elegidos: usize) -> String {
     match (guardando, elegidos) {
-        (true, _) => "Guardando".into(),
-        (false, 0) => "Guardar".into(),
-        (false, elegidos) => format!("Guardar {}", archivos(elegidos)),
+        (true, _) => t!("Guardando").into(),
+        (false, 0) => t!("Guardar").into(),
+        (false, elegidos) => t!("Guardar {}", archivos(elegidos)),
     }
 }
 

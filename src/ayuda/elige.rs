@@ -12,6 +12,7 @@ use gpui_kit::*;
 use super::{Ayuda, AvisoAyuda, LOS_DE_SIEMPRE, PanelAyuda};
 use crate::claves::{Claves, Elegido, Puesto, para_el_lobo, precio_corto};
 use crate::flotante::{Renglon, cabecera, llano};
+use crate::idioma::t;
 use crate::modelos;
 use crate::piezas::Pulsable as _;
 use crate::tema::ConTintes as _;
@@ -52,11 +53,11 @@ fn grupos(claude: &[(String, String)], puestos: &[Puesto], ayuda: &Ayuda, pide: 
     let pide = llano(pide.trim());
     let casa = |textos: [&str; 2]| textos.iter().any(|texto| llano(texto).contains(&pide));
     let suyos = claude.iter().filter(|(valor, nombre)| casa([valor, nombre])).map(|(valor, nombre)| {
-        let detalle = if valor == "haiku" { "El que menos gasta" } else { "" };
+        let detalle = if valor == "haiku" { t!("El que menos gasta") } else { "" };
         let puesto = ayuda.con.is_none() && *valor == ayuda.modelo;
         (renglon(IconName::Box, nombre, detalle, String::new(), Some(puesto)), Pone::DeClaude(valor.clone()))
     });
-    let mut grupos = vec![Grupo { nombre: "De Claude, con tu cuenta".into(), filas: suyos.collect() }];
+    let mut grupos = vec![Grupo { nombre: t!("De Claude, con tu cuenta").into(), filas: suyos.collect() }];
     // Con los que hablan a su manera no se sabe pedir nada.
     for puesto in puestos.iter().filter(|puesto| puesto.listo() && puesto.proveedor.direccion().is_some()) {
         let quien = &puesto.proveedor;
@@ -70,7 +71,7 @@ fn grupos(claude: &[(String, String)], puestos: &[Puesto], ayuda: &Ayuda, pide: 
             .take(tope)
             .map(|(_, uno)| {
                 let pone = Elegido { proveedor: quien.clone(), modelo: (*uno).clone() };
-                let detalle = if uno.no_guarda { "No guarda nada" } else { "" };
+                let detalle = if uno.no_guarda { t!("No guarda nada") } else { "" };
                 let precio = uno.precio.map(precio_corto).unwrap_or_default();
                 let fila = renglon(IconName::Box, &uno.nombre, detalle, precio, Some(elegido == Some(&uno.id)));
                 (fila, Pone::De(Box::new(pone)))
@@ -78,10 +79,10 @@ fn grupos(claude: &[(String, String)], puestos: &[Puesto], ayuda: &Ayuda, pide: 
             .collect();
         if pide.is_empty() && filas.len() < hay.len() {
             let quedan = (hay.len() - filas.len()).to_string();
-            let mas = renglon(IconName::Ellipsis, "Más modelos", "También se pueden buscar", quedan, None);
+            let mas = renglon(IconName::Ellipsis, t!("Más modelos"), t!("También se pueden buscar"), quedan, None);
             filas.push((mas, Pone::LosDemas(quien.id.clone())));
         }
-        let cobra = if puesto.tapada.is_some() { ", por uso" } else { "" };
+        let cobra = if puesto.tapada.is_some() { t!(", por uso") } else { "" };
         grupos.push(Grupo { nombre: format!("{}{cobra}", quien.nombre), filas });
     }
     grupos.retain(|grupo| !grupo.filas.is_empty());
@@ -102,7 +103,7 @@ fn donde_cae(en: usize, filas: &[usize]) -> usize {
 impl PanelAyuda {
     fn abre_los_modelos(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.eligiendo.take().is_none() {
-            let busca = cx.new(|cx| InputState::new(window, cx).placeholder("Busca un modelo"));
+            let busca = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Busca un modelo")));
             let _oye = cx.subscribe(&busca, |este, _, suceso: &InputEvent, cx| {
                 if matches!(suceso, InputEvent::Change) {
                     este.eligiendo.iter_mut().for_each(|una| una.en = 0);
@@ -167,32 +168,32 @@ impl PanelAyuda {
         let elige = Button::new("modelo-del-lobo")
             .small()
             .outline()
-            .accessibility_label(format!("Modelo del lobo: {nombre}"))
+            .accessibility_label(t!("Modelo del lobo: {nombre}"))
             .child(div().max_w(px(260.)).truncate().child(nombre))
             .child(Icon::new(if abierta { IconName::ChevronUp } else { IconName::ChevronDown }).size(px(13.)))
             .aria_expanded(abierta)
             .on_click(cx.listener(|este, _, window, cx| este.abre_los_modelos(window, cx)));
         let datos = ayuda.con.as_ref().and_then(|elegido| elegido.proveedor.lo_que_guarda());
-        self.una("Con qué modelo", elige, self.como_va(ayuda, cx), cx)
+        self.una(t!("Con qué modelo"), elige, self.como_va(ayuda, cx), cx)
             .children(datos.map(|dicho| div().max_w(px(470.)).text_sm().line_height(rems(1.35)).text_color(cx.t().lana_media()).child(dicho)))
             .children(self.la_lista(cx))
     }
 
     /// Quién lee lo que se le manda y de dónde se paga.
     fn como_va(&self, ayuda: &Ayuda, cx: &App) -> String {
-        let y_mas = "Lee solo lo que hace falta y no toca nada.";
+        let y_mas = t!("Lee solo lo que hace falta y no toca nada.");
         let Some(elegido) = &ayuda.con else {
             let paga = match self.sabe.cobra {
-                Some(true) => "Claude lleva una clave en sus ajustes: esto también se paga por uso.",
-                _ => "Va con tu cuenta de Claude, y Haiku es el que menos gasta.",
+                Some(true) => t!("Claude lleva una clave en sus ajustes: esto también se paga por uso."),
+                _ => t!("Va con tu cuenta de Claude, y Haiku es el que menos gasta."),
             };
-            return format!("{paga} {y_mas} No guarda la conversación.");
+            return t!("{paga} {y_mas} No guarda la conversación.");
         };
         let quien = &elegido.proveedor.nombre;
         match Claves::de(&elegido.proveedor.id, cx).map(|puesto| (puesto.listo(), &puesto.tapada)) {
-            Some((true, Some(tapada))) => format!("Con tu clave de {quien} ({tapada}): se paga por uso, no con tu plan. {y_mas}"),
-            Some((true, None)) => format!("Con {quien}, sin clave. {y_mas}"),
-            _ => format!("Falta tu clave de {quien}. Hasta que la pongas, o elijas otro, no hace nada."),
+            Some((true, Some(tapada))) => t!("Con tu clave de {quien} ({tapada}): se paga por uso, no con tu plan. {y_mas}"),
+            Some((true, None)) => t!("Con {quien}, sin clave. {y_mas}"),
+            _ => t!("Falta tu clave de {quien}. Hasta que la pongas, o elijas otro, no hace nada."),
         }
     }
 
@@ -256,7 +257,7 @@ impl PanelAyuda {
                 dentro = dentro.child(pinta.on_click(cx.listener(move |este, _, window, cx| este.pone(pone.clone(), window, cx))));
             }
         }
-        let anade = Button::new("anade-un-proveedor").small().ghost().icon(Icon::new(IconName::Plus)).label("Usar otra IA con tu clave");
+        let anade = Button::new("anade-un-proveedor").small().ghost().icon(Icon::new(IconName::Plus)).label(t!("Usar otra IA con tu clave"));
         let anade = anade.on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoAyuda::Claves)));
         Some(
             div()
@@ -272,9 +273,9 @@ impl PanelAyuda {
                     caja.child(Input::new(busca).appearance(false).prefix(lupa).cleanable(true))
                 })
                 .child(dentro)
-                .when(nada, |caja| caja.child(div().p(px(10.)).text_sm().text_color(t.lana_tenue()).child("Ninguno se llama así.")))
+                .when(nada, |caja| caja.child(div().p(px(10.)).text_sm().text_color(t.lana_tenue()).child(t!("Ninguno se llama así."))))
                 .when(con_claves, |caja| {
-                    let explica = "Lo que cuestan es por millón de fichas: lo que lee y lo que escribe.";
+                    let explica = t!("Lo que cuestan es por millón de fichas: lo que lee y lo que escribe.");
                     caja.child(div().px(px(10.)).pt(px(6.)).text_xs().text_color(t.lana_tenue()).child(explica))
                 })
                 .child(div().h_flex().pt(px(4.)).child(anade)),

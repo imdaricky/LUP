@@ -14,6 +14,7 @@ use crate::enlace::habla::{self, Cabecera, Elegido, Linea};
 use crate::enlace::{linea, secretos, signo};
 use crate::hilo::Estado;
 use crate::ias::Ia;
+use crate::idioma::{di, t};
 use crate::motor::herramienta::{Signo, recorta};
 use crate::motor::{ClaseOpcion, ClasePermiso, Orden, Permiso, Pregunta, Respuesta};
 
@@ -41,15 +42,15 @@ pub fn nombre_del_estado(estado: Estado) -> &'static str {
 /// Por qué a eso no se le puede decir que sí desde el móvil. `cabe`, si se le enseña entero.
 fn solo_en_el_ordenador(permiso: &Permiso, cabe: bool) -> Option<&'static str> {
     if permiso.delicado {
-        Some(DELICADO)
+        Some(di(DELICADO))
     } else if secretos::toca_un_env(&permiso.entrada) {
-        Some(DE_CLAVES)
+        Some(di(DE_CLAVES))
     } else if matches!(permiso.clase, ClasePermiso::Preguntas(_)) {
         None
     } else if !cabe {
-        Some(LARGO)
+        Some(di(LARGO))
     } else if !permiso.opciones.iter().any(|opcion| opcion.clase == ClaseOpcion::Permitir) {
-        Some(SIN_UNA_VEZ)
+        Some(di(SIN_UNA_VEZ))
     } else {
         None
     }
@@ -75,7 +76,7 @@ fn para_ver(ia: &str, permiso: &Permiso, vista: Option<&Vista>, quedan: usize, o
     let solo_aqui = solo_en_el_ordenador(permiso, cabe(permiso, vista));
     let mut sale = habla::Permiso {
         id: permiso.id.clone(),
-        titulo: format!("{ia} quiere cambiar un archivo"),
+        titulo: t!("{ia} quiere cambiar un archivo"),
         mirando: permiso.clase == ClasePermiso::Accion && vista.is_none(),
         explica: vec![],
         avisos: vec![],
@@ -86,18 +87,18 @@ fn para_ver(ia: &str, permiso: &Permiso, vista: Option<&Vista>, quedan: usize, o
         plan: None,
         preguntas: vec![],
         solo_en_el_ordenador: solo_aqui,
-        si: boton(ClaseOpcion::Permitir, "Permitir"),
-        no: boton(ClaseOpcion::Negar, "No"),
+        si: boton(ClaseOpcion::Permitir, t!("Permitir")),
+        no: boton(ClaseOpcion::Negar, t!("No")),
         oye_el_porque,
         quedan,
     };
     match (&permiso.clase, vista) {
         (ClasePermiso::Preguntas(preguntas), _) => {
-            sale.titulo = if preguntas.len() == 1 { "Una pregunta".into() } else { "Unas preguntas".into() };
+            sale.titulo = if preguntas.len() == 1 { t!("Una pregunta").into() } else { t!("Unas preguntas").into() };
             sale.preguntas = preguntas.iter().map(una_pregunta).collect();
         }
         (ClasePermiso::Plan(plan), _) => {
-            sale.titulo = format!("El plan de {ia}");
+            sale.titulo = t!("El plan de {ia}");
             sale.cortado = plan.len() > LETRAS;
             sale.plan = Some(secretos::tapa(&recorta(plan, LETRAS)));
         }
@@ -109,7 +110,7 @@ fn para_ver(ia: &str, permiso: &Permiso, vista: Option<&Vista>, quedan: usize, o
                 Some(dicho) => format!("{} · {dicho}", archivo.ruta),
                 None => archivo.ruta.clone(),
             });
-            if solo_aqui != Some(DE_CLAVES) {
+            if solo_aqui != Some(di(DE_CLAVES)) {
                 match &vista.cuerpo {
                     Cuerpo::Nada => {}
                     Cuerpo::Texto(texto) => sale.texto = secretos::tapa(&recorta(texto, LETRAS)),
@@ -190,9 +191,9 @@ impl Conversacion {
 
     fn no_se_le_escribe(&self) -> Option<String> {
         if self.de_mudanza {
-            return Some("Este chat está cambiando de carpeta.".into());
+            return Some(t!("Este chat está cambiando de carpeta.").into());
         }
-        self.abierta_en.map(|programa| format!("Este chat está abierto en {programa}. Ciérralo allí primero."))
+        self.abierta_en.map(|programa| t!("Este chat está abierto en {programa}. Ciérralo allí primero."))
     }
 
     /// Lo mismo que mandarlo desde el cuadro, que se queda como estaba: puede haber algo a medio escribir.
@@ -207,29 +208,29 @@ impl Conversacion {
 
     /// Una vez, y solo a lo que se puede decidir desde lejos.
     pub fn le_permiten(&mut self, id: &str, cx: &mut Context<Self>) -> Result<(), String> {
-        let permiso = self.permisos.front().filter(|permiso| permiso.id == id).ok_or(YA_NO)?;
+        let permiso = self.permisos.front().filter(|permiso| permiso.id == id).ok_or(di(YA_NO))?;
         let vista = self.borrador.vista.as_ref();
         if let Some(porque) = solo_en_el_ordenador(permiso, cabe(permiso, vista)) {
             return Err(porque.into());
         }
         if permiso.clase == ClasePermiso::Accion && vista.is_none() {
-            return Err("Aún se está mirando qué cambia. Prueba otra vez.".into());
+            return Err(t!("Aún se está mirando qué cambia. Prueba otra vez.").into());
         }
         let si = permiso.opciones.iter().find(|opcion| opcion.clase == ClaseOpcion::Permitir).map(|opcion| opcion.id.clone());
-        self.contestan(Respuesta::Opcion(si.ok_or(SIN_UNA_VEZ)?), cx);
+        self.contestan(Respuesta::Opcion(si.ok_or(di(SIN_UNA_VEZ))?), cx);
         Ok(())
     }
 
     pub fn le_niegan(&mut self, id: &str, porque: &str, cx: &mut Context<Self>) -> Result<(), String> {
-        self.permisos.front().filter(|permiso| permiso.id == id).ok_or(YA_NO)?;
+        self.permisos.front().filter(|permiso| permiso.id == id).ok_or(di(YA_NO))?;
         self.contestan(Respuesta::No(porque.trim().into()), cx);
         Ok(())
     }
 
     pub fn le_responden(&mut self, id: &str, elegidas: &[Elegido], cx: &mut Context<Self>) -> Result<(), String> {
-        let permiso = self.permisos.front().filter(|permiso| permiso.id == id).ok_or(YA_NO)?;
-        let ClasePermiso::Preguntas(preguntas) = &permiso.clase else { return Err(YA_NO.into()) };
-        let respuestas = en_palabras(preguntas, elegidas).ok_or("Falta contestar alguna.")?;
+        let permiso = self.permisos.front().filter(|permiso| permiso.id == id).ok_or(di(YA_NO))?;
+        let ClasePermiso::Preguntas(preguntas) = &permiso.clase else { return Err(di(YA_NO).into()) };
+        let respuestas = en_palabras(preguntas, elegidas).ok_or(t!("Falta contestar alguna."))?;
         self.contestan(Respuesta::Respuestas(respuestas), cx);
         Ok(())
     }

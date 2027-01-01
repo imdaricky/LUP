@@ -9,6 +9,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use crate::idioma::{di, t};
 use crate::motor::orden_sin_ventana;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,11 +24,11 @@ pub enum Estado {
 impl Estado {
     pub fn nombre(self) -> &'static str {
         match self {
-            Estado::Nuevo => "Nuevo",
-            Estado::Cambiado => "Cambiado",
-            Estado::Borrado => "Borrado",
-            Estado::Movido => "Movido",
-            Estado::Choca => "Choca",
+            Estado::Nuevo => t!("Nuevo"),
+            Estado::Cambiado => t!("Cambiado"),
+            Estado::Borrado => t!("Borrado"),
+            Estado::Movido => t!("Movido"),
+            Estado::Choca => t!("Choca"),
         }
     }
 }
@@ -45,10 +46,10 @@ impl Tocado {
     /// Por qué no se puede guardar desde aquí, si es que no se puede.
     pub fn pega(&self) -> Option<&'static str> {
         if self.estado == Estado::Choca {
-            Some("Aquí chocan dos cambios: hay que arreglarlo antes de guardar.")
+            Some(t!("Aquí chocan dos cambios: hay que arreglarlo antes de guardar."))
         } else if self.ruta.ends_with('/') {
             // Git no entra en ella: la da entera, acabada en «/».
-            Some(OTRO_GIT)
+            Some(di(OTRO_GIT))
         } else {
             None
         }
@@ -141,6 +142,12 @@ pub fn orden(carpeta: &Path, argumentos: &[&str]) -> Command {
 }
 
 pub fn lanza(orden: &mut Command, entrada: &[u8]) -> std::io::Result<Output> {
+    // Lo de arriba tapa el vigía y los ganchos, pero no los filtros de archivos, que saltan hasta al mirar qué ha
+    // cambiado: de una carpeta de la que aún no se ha dicho nada, no se le pregunta ni a git.
+    if let Some(carpeta) = orden.get_current_dir() {
+        let con_ganchos = !orden.get_args().any(|una| una == SIN_GANCHOS[1]);
+        crate::confianza::comprueba_git(carpeta, con_ganchos)?;
+    }
     let mut hijo = orden
         .stdin(if entrada.is_empty() { Stdio::null() } else { Stdio::piped() })
         .stdout(Stdio::piped())
@@ -228,15 +235,15 @@ fn a_medias(raiz: &Path, carpeta_git: &Path) -> Option<(&'static str, &'static s
     // De varios seguidos, los que faltan: quedan aunque el de ahora se haya guardado a mano.
     let faltan = std::fs::read_to_string(carpeta_git.join("sequencer/todo")).unwrap_or_default();
     if hay("rebase-apply/applying") {
-        Some(("aplicar unos parches", "am"))
+        Some((t!("aplicar unos parches"), "am"))
     } else if hay("rebase-merge") || hay("rebase-apply") {
-        Some(("recolocar los cambios de la rama", "rebase"))
+        Some((t!("recolocar los cambios de la rama"), "rebase"))
     } else if hay("MERGE_HEAD") {
-        Some(("juntar dos ramas", "merge"))
+        Some((t!("juntar dos ramas"), "merge"))
     } else if apunta("CHERRY_PICK_HEAD") || faltan.starts_with("pick") {
-        Some(("traer un cambio de otra rama", "cherry-pick"))
+        Some((t!("traer un cambio de otra rama"), "cherry-pick"))
     } else if apunta("REVERT_HEAD") || faltan.starts_with("revert") {
-        Some(("deshacer un cambio", "revert"))
+        Some((t!("deshacer un cambio"), "revert"))
     } else {
         None
     }
@@ -244,16 +251,16 @@ fn a_medias(raiz: &Path, carpeta_git: &Path) -> Option<(&'static str, &'static s
 
 /// Con algo a medias, guardar unos pocos archivos falla o, peor, da por terminado lo que no lo estaba.
 fn traba(raiz: &Path, carpeta_git: &Path, chocan: bool) -> Option<String> {
-    let y_luego = "en un terminal, o pídeselo a una IA. Luego podrás guardar aquí.";
+    let y_luego = t!("en un terminal, o pídeselo a una IA. Luego podrás guardar aquí.");
     match a_medias(raiz, carpeta_git) {
-        Some((que, orden)) if chocan => Some(format!(
+        Some((que, orden)) if chocan => Some(t!(
             "Git se ha quedado a medias de {que}, porque hay archivos que chocan. Arréglalos, dilo con «git add» y \
              sigue con «git {orden} --continue» {y_luego}"
         )),
         Some((que, orden)) => {
-            Some(format!("Git se ha quedado a medias de {que}. Termínalo con «git {orden} --continue» {y_luego}"))
+            Some(t!("Git se ha quedado a medias de {que}. Termínalo con «git {orden} --continue» {y_luego}"))
         }
-        None if chocan => Some(format!(
+        None if chocan => Some(t!(
             "Hay archivos que chocan: dos cambios distintos en el mismo sitio. Arréglalos y dilo con «git add» \
              {y_luego}"
         )),
@@ -340,11 +347,11 @@ pub fn parche_con(
     if tocado.estado == Estado::Nuevo {
         let ruta = raiz.join(&tocado.ruta);
         let datos = std::fs::metadata(&ruta)?;
-        anyhow::ensure!(!datos.is_dir(), OTRO_GIT);
-        anyhow::ensure!(datos.len() <= DEMASIADO, "Es demasiado grande para enseñarlo aquí.");
+        anyhow::ensure!(!datos.is_dir(), di(OTRO_GIT));
+        anyhow::ensure!(datos.len() <= DEMASIADO, t!("Es demasiado grande para enseñarlo aquí."));
         let bruto = std::fs::read(ruta)?;
-        anyhow::ensure!(std::str::from_utf8(&bruto).is_ok() && !bruto.contains(&0), NO_ES_TEXTO);
-        anyhow::ensure!(!bruto.is_empty(), "Está vacío.");
+        anyhow::ensure!(std::str::from_utf8(&bruto).is_ok() && !bruto.contains(&0), di(NO_ES_TEXTO));
+        anyhow::ensure!(!bruto.is_empty(), t!("Está vacío."));
         let lineas: Vec<&[u8]> = bruto.split_inclusive(|letra| *letra == b'\n').collect();
         let mut parche = format!("@@ -0,0 +1,{} @@\n", lineas.len()).into_bytes();
         for linea in lineas {
@@ -365,12 +372,12 @@ pub fn parche_con(
     // Las cabeceras («index 0ff3bbb», «rename from…») no le dicen nada a nadie.
     match hay(b"\n@@ ") {
         Some(ix) => Ok(texto.split_off(ix + 1)),
-        None if hay(b"\nBinary files ").is_some() => anyhow::bail!(NO_ES_TEXTO),
+        None if hay(b"\nBinary files ").is_some() => anyhow::bail!(di(NO_ES_TEXTO)),
         None => anyhow::bail!(match tocado.estado {
-            Estado::Movido => "Solo cambia de nombre o de carpeta: por dentro es igual.",
-            Estado::Borrado => "Estaba vacío.",
-            Estado::Choca => "En una parte se ha borrado o movido, y en la otra ha cambiado: hay que elegir.",
-            _ => "Solo cambian los finales de línea o los permisos.",
+            Estado::Movido => t!("Solo cambia de nombre o de carpeta: por dentro es igual."),
+            Estado::Borrado => t!("Estaba vacío."),
+            Estado::Choca => t!("En una parte se ha borrado o movido, y en la otra ha cambiado: hay que elegir."),
+            _ => t!("Solo cambian los finales de línea o los permisos."),
         }),
     }
 }
@@ -390,8 +397,8 @@ pub fn separa<'a>(
     mensaje: &str,
     texto: &'a str,
 ) -> anyhow::Result<Elegido<'a>> {
-    anyhow::ensure!(!mensaje.trim().is_empty(), "Falta decir qué has cambiado.");
-    anyhow::ensure!(!elegidos.is_empty(), "No hay ningún archivo elegido.");
+    anyhow::ensure!(!mensaje.trim().is_empty(), t!("Falta decir qué has cambiado."));
+    anyhow::ensure!(!elegidos.is_empty(), t!("No hay ningún archivo elegido."));
     if let Some(traba) = mira(raiz)?.traba {
         anyhow::bail!(traba);
     }
@@ -412,14 +419,14 @@ pub fn separa<'a>(
     });
     anyhow::ensure!(
         mios.len() == llegan.len() + se_van.len(),
-        "La lista ha cambiado mientras tanto: puede que una IA haya guardado o borrado algo. Repásala y vuelve a \
+        t!("La lista ha cambiado mientras tanto: puede que una IA haya guardado o borrado algo. Repásala y vuelve a \
          guardar."
-    );
+    ));
     // «AD» es lo que se preparó y se borró después.
     anyhow::ensure!(
         mios.iter().any(|r| r.marca != "AD"),
-        "No hay nada que guardar: se borró sin haberlo guardado nunca."
-    );
+        t!("No hay nada que guardar: se borró sin haberlo guardado nunca."
+    ));
     Ok(Elegido { mios, ajenos, llegan })
 }
 
@@ -441,10 +448,10 @@ pub fn guarda(raiz: &Path, elegidos: &[Tocado], mensaje: &str) -> anyhow::Result
     // preparado que no se haya elegido.
     anyhow::ensure!(
         ajenos.iter().all(|r| r.marca.starts_with([' ', '?'])),
-        "«{}» sale de git pero sigue en la carpeta. Eso solo se puede guardar junto con todo lo que ya esté preparado \
+        t!("«{}» sale de git pero sigue en la carpeta. Eso solo se puede guardar junto con todo lo que ya esté preparado \
          con «git add»: elígelo también, o deja ese sin elegir.",
         primero.ruta
-    );
+    ));
     let en_git = siguen.iter().filter(|r| !r.marca.starts_with('D'));
     git_sobre(raiz, &["rm", "--cached", "--force", "--quiet"], en_git.map(|r| r.ruta))?;
     let sin_preparar = los_demas.iter().filter(|r| !r.marca.ends_with(' '));

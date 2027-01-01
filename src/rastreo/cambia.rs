@@ -10,6 +10,7 @@ use super::busca::{Hallado, huella};
 use super::patron::Plantilla;
 use crate::archivo::{en_llano, entiende};
 use crate::disco::es_la_misma;
+use crate::otro_lado::enlace_de_paso;
 
 /// Uno que se ha cambiado: cómo estaba y cómo se dejó.
 pub struct Hecho {
@@ -31,6 +32,8 @@ pub struct Cambiado {
 pub enum Motivo {
     SinGuardar,
     YaNoEsIgual,
+    /// La carpeta que lleva a otro sitio.
+    PorUnEnlace(String),
     NoSeDeja(String),
 }
 
@@ -40,7 +43,11 @@ pub fn cambia(raiz: &Path, hallados: &[Hallado], por: &Plantilla, sin_guardar: &
     for hallado in hallados {
         let ruta = raiz.join(&hallado.ruta);
         let a_medias = esta_en(&ruta, sin_guardar);
-        let hecho = if a_medias { Err(Motivo::SinGuardar) } else { cambia_uno(&ruta, hallado, por) };
+        let hecho = if a_medias {
+            Err(Motivo::SinGuardar)
+        } else {
+            al_alcance(raiz, &hallado.ruta).and_then(|()| cambia_uno(&ruta, hallado, por))
+        };
         match hecho {
             Ok((antes, ahora)) => {
                 cambiado.veces += hallado.lineas.iter().map(|linea| linea.sitios.len()).sum::<usize>();
@@ -50,6 +57,11 @@ pub fn cambia(raiz: &Path, hallados: &[Hallado], por: &Plantilla, sin_guardar: &
         }
     }
     cambiado
+}
+
+/// Por un enlace de carpeta se llega a otro sitio del ordenador, y ahí no se cambia nada.
+fn al_alcance(raiz: &Path, ruta: &str) -> Result<(), Motivo> {
+    enlace_de_paso(raiz, ruta).map_or(Ok(()), |carpeta| Err(Motivo::PorUnEnlace(carpeta)))
 }
 
 /// Sin mirar las mayúsculas: git puede llamarlo todavía como antes de cambiarle el nombre.
@@ -107,6 +119,7 @@ pub fn vuelve_atras(raiz: &Path, hechos: &[Hecho], sin_guardar: &[PathBuf]) -> V
         if esta_en(&ruta, sin_guardar) {
             return Err(Motivo::SinGuardar);
         }
+        al_alcance(raiz, &hecho.ruta)?;
         let queda = std::fs::read(&ruta).map_err(|error| Motivo::NoSeDeja(en_llano(&error.into())))?;
         if queda != hecho.ahora {
             return Err(Motivo::YaNoEsIgual);
@@ -124,7 +137,7 @@ mod pruebas {
     use crate::rastreo::busca::Hallado;
     use crate::rastreo::busca::pruebas::{a_secas, todo};
     use crate::rastreo::patron::{Pide, Plantilla};
-    use crate::repo::pruebas::{Carpeta, pon};
+    use crate::repo::pruebas::{Carpeta, enlaza, pon};
 
     fn lee(carpeta: &Path, ruta: &str) -> String {
         String::from_utf8(std::fs::read(carpeta.join(ruta)).unwrap()).unwrap()
@@ -192,6 +205,24 @@ mod pruebas {
         assert_eq!(hecho.sin_tocar[0], ("a.txt".into(), Motivo::YaNoEsIgual));
         assert!(matches!(hecho.sin_tocar[1].1, Motivo::NoSeDeja(_)));
         assert!(matches!(hecho.sin_tocar[2].1, Motivo::NoSeDeja(_)));
+    }
+
+    #[test]
+    fn por_un_enlace_de_carpeta_ni_se_busca_ni_se_cambia() {
+        let (carpeta, fuera) = (Carpeta::nueva("cambia-enlace"), Carpeta::nueva("cambia-enlace-fuera"));
+        pon(&carpeta, "a.txt", "pan\n");
+        pon(&carpeta, "web/b.txt", "pan\n");
+        pon(&fuera, "b.txt", "pan\n");
+        let hallados = halla(&carpeta, "pan");
+        assert_eq!(hallados.len(), 2);
+        // Entre buscar y cambiar, la carpeta pasa a llevar a otro sitio con un archivo igual.
+        std::fs::remove_dir_all(carpeta.join("web")).unwrap();
+        enlaza(&carpeta.join("web"), &fuera);
+        let hecho = por(&carpeta, &hallados, "té");
+        assert_eq!((hecho.veces, hecho.sin_tocar), (1, vec![("web/b.txt".into(), Motivo::PorUnEnlace("web".into()))]));
+        assert_eq!((lee(&carpeta, "a.txt"), lee(&fuera, "b.txt")), ("té\n".into(), "pan\n".into()));
+        pon(&carpeta, "a.txt", "pan\n");
+        assert_eq!(halla(&carpeta, "pan").iter().map(|uno| uno.ruta.as_str()).collect::<Vec<_>>(), ["a.txt"]);
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! Volver a un mensaje de antes, y seguir desde uno en otro hilo. Antes de cambiar nada se enseña lo que va a pasar, y
 //! después se puede deshacer mientras no se mande nada. Lo que lo hace, sin la pantalla, está en `crate::volver`.
 
+mod intentado;
 mod plan;
 mod tarjeta;
 
@@ -21,8 +22,10 @@ use crate::copias::Copias;
 use crate::guardado::{self, HiloGuardado};
 use crate::hilo::Estado;
 use crate::ias::{Habla, Ia, Instaladas};
+use crate::idioma::{di, en_los_dos, t};
 use crate::motor::herramienta::{primera_linea, recorta};
 use crate::piezas::ahora;
+use crate::puntos::{NO_SE_GUARDO, Puntos};
 use crate::tema::ConTintes as _;
 use crate::volver::copia::{self, Copia, Deshecho, HABLADO};
 use crate::volver::punto;
@@ -83,7 +86,7 @@ fn en_corto(texto: &str) -> String {
     {
         dicho = format!("{entero}…");
     }
-    if dicho.is_empty() { "tu mensaje".into() } else { format!("«{dicho}»") }
+    if dicho.is_empty() { t!("tu mensaje").into() } else { format!("«{dicho}»") }
 }
 
 fn que_se_puede(ia: Ia, piezas: &[Pieza], ix: usize) -> SePuede {
@@ -115,9 +118,9 @@ fn que_se_puede(ia: Ia, piezas: &[Pieza], ix: usize) -> SePuede {
                     None => matches!(turno_de_antes(piezas, piezas.len()), TurnoDeAntes::Este(_)),
                 },
         },
-        (Habla::Comun(_), Pieza::Persona { .. } | Pieza::Respuesta { acabada: true, .. }) => {
-            SePuede { volver: false, aparte: true }
-        }
+        // Estas no saben seguir desde la mitad: empiezan otra conversación, y lo de antes se les cuenta por escrito.
+        (Habla::Comun(_), Pieza::Persona { numero, .. }) => SePuede { volver: numero.is_some(), aparte: true },
+        (Habla::Comun(_), Pieza::Respuesta { acabada: true, .. }) => SePuede { volver: false, aparte: true },
         _ => SePuede::default(),
     }
 }
@@ -162,15 +165,15 @@ impl Conversacion {
             boton.accessibility_label(format!("{nombre}: {suyo}"))
         };
         let volver = puede.volver.then(|| {
-            boton("volver-aqui", IconName::Undo2, "Volver aquí", &focos[0])
-                .tooltip("Antes de cambiar nada, te enseña lo que va a pasar")
+            boton("volver-aqui", IconName::Undo2, t!("Volver aquí"), &focos[0])
+                .tooltip(t!("Antes de cambiar nada, te enseña lo que va a pasar"))
                 .on_click(cx.listener(move |este, clic: &ClickEvent, window, cx| {
                     este.quiere_volver(ix, clic.is_keyboard(), window, cx);
                 }))
         });
         let aparte = puede.aparte.then(|| {
-            boton("seguir-aparte", IconName::GitFork, "Seguir en otro hilo", &focos[1])
-                .tooltip("Abre otro al lado con lo hablado hasta aquí. Este no cambia")
+            boton("seguir-aparte", IconName::GitFork, t!("Seguir en otro hilo"), &focos[1])
+                .tooltip(t!("Abre otro al lado con lo hablado hasta aquí. Este no cambia"))
                 .on_click(cx.listener(move |este, clic: &ClickEvent, window, cx| {
                     este.sigue_aparte(ix, clic.is_keyboard(), window, cx);
                 }))
@@ -203,10 +206,10 @@ impl Conversacion {
             })
         };
         if puede.volver {
-            menu = menu.item(opcion("Volver aquí", IconName::Undo2, Self::quiere_volver));
+            menu = menu.item(opcion(t!("Volver aquí"), IconName::Undo2, Self::quiere_volver));
         }
         if puede.aparte {
-            menu = menu.item(opcion("Seguir desde aquí en otro hilo", IconName::GitFork, Self::sigue_aparte));
+            menu = menu.item(opcion(t!("Seguir desde aquí en otro hilo"), IconName::GitFork, Self::sigue_aparte));
         }
         if puede.volver || puede.aparte { menu.separator() } else { menu }
     }
@@ -221,21 +224,38 @@ impl Conversacion {
         }
         let Some(Pieza::Persona { texto, numero: Some(numero), .. }) = self.charla.piezas.get(ix).cloned() else { return };
         if self.ocupada() {
-            return self.dice_de_volver("Para volver atrás, antes tiene que acabar lo que está haciendo. Con Esc lo paras.", cx);
+            return self.dice_de_volver(t!("Para volver atrás, antes tiene que acabar lo que está haciendo. Con Esc dos veces lo paras."), cx);
         }
-        let se_van = self.charla.piezas[ix..].iter().filter(|pieza| matches!(pieza, Pieza::Persona { .. })).count();
-        if self.hilo.ia != Ia::Claude {
-            let Some(corte) = corte_por_turnos(&self.charla.piezas, ix, numero.clone()) else { return };
-            let plan = Plan::sin_archivos(numero, texto, se_van, corte, &self.hilo);
-            return self.ensena_el_plan(plan, con_el_teclado, window, cx);
-        }
-        let Some(claude) = Instaladas::de(Ia::Claude, cx) else {
-            return self.dice_de_volver(super::FALTA_PROGRAMA, cx);
+        let desde_ahi = &self.charla.piezas[ix..];
+        let se_van = desde_ahi.iter().filter(|pieza| matches!(pieza, Pieza::Persona { .. })).count();
+        let (hecho, intentado) = (intentado::lo_hecho(desde_ahi), intentado::resumen(desde_ahi, &self.hilo.proyecto));
+        let corte = match self.hilo.ia.ficha().habla {
+            Habla::Claude => None,
+            Habla::Codex => match corte_por_turnos(&self.charla.piezas, ix, numero.clone()) {
+                Some(corte) => Some(corte),
+                None => return,
+            },
+            _ => Some(Corte { hasta: None, antes_de: Some(numero.clone()), resumio: None }),
         };
+        let claude = Instaladas::de(Ia::Claude, cx).map(|suyo| suyo.programa);
+        if corte.is_none() && claude.is_none() {
+            return self.dice_de_volver(super::FALTA_PROGRAMA, cx);
+        }
         self.volver = Volver::Mirando(numero.clone());
         cx.notify();
         let (hilo, busca) = (self.hilo.clone(), numero.clone());
-        let mira = cx.background_spawn(async move { piensa(&hilo, &busca, texto, se_van, claude.programa) });
+        let guardado = Puntos::mira(hilo.id, &hilo.proyecto, &numero, cx);
+        let mira = cx.background_spawn(async move {
+            let de_lup = guardado.recv().await.unwrap_or_else(|_| Err(di(NO_SE_GUARDO).into()));
+            let plan = match corte {
+                None => piensa(&hilo, &busca, texto, se_van, claude.unwrap_or_default(), de_lup)?,
+                Some(corte) => {
+                    let plan = Plan { hecho, ..Plan::de_lo_hablado(busca, texto, se_van, corte, &hilo) };
+                    plan::con_archivos(plan, &hilo, de_lup)
+                }
+            };
+            Ok(Plan { intentado, ..plan })
+        });
         cx.spawn_in(window, async move |este, cx| {
             let plan = mira.await;
             este.update_in(cx, |este, window, cx| {
@@ -309,23 +329,26 @@ impl Conversacion {
         if que == Que::Hablado || plan.archivos.is_empty() {
             return self.ha_vuelto(*plan, que, Vuelto::default(), window, cx);
         }
-        let Some(a_quien) = plan.a_quien.clone() else { return };
-        self.volver = Volver::EnEllo("Devolviendo los archivos…");
+        let Some(quien) = plan.quien.clone() else { return };
+        self.volver = Volver::EnEllo(t!("Devolviendo los archivos…"));
         self.de_mudanza = true;
         cx.notify();
         let (id, se_quedan) = (self.hilo.id, plan.se_quedan());
-        let hace = cx.background_spawn(async move {
+        let hace = move || {
             let sitio = copia::sitio_para(&guardado::sitio(), id);
-            let vuelto = vuelve(&a_quien, &plan.archivos, &se_quedan, sitio);
-            (plan, vuelto)
-        });
+            let vuelto = vuelve(&quien, &plan.archivos, &se_quedan, sitio);
+            let cambiados = vuelto.as_ref().map(|vuelto| vuelto.archivos.clone()).unwrap_or_default();
+            ((plan, vuelto), cambiados)
+        };
+        let hecho = Puntos::cambia(id, &self.hilo.proyecto, hace, cx);
         cx.spawn_in(window, async move |este, cx| {
-            let (plan, vuelto) = hace.await;
+            let hecho = hecho.recv().await;
             este.update_in(cx, |este, window, cx| {
                 este.de_mudanza = false;
-                match vuelto {
-                    Ok(vuelto) => este.ha_vuelto(*plan, que, vuelto, window, cx),
-                    Err(porque) => este.falla_al_volver(porque, cx),
+                match hecho {
+                    Ok((plan, Ok(vuelto))) => este.ha_vuelto(*plan, que, vuelto, window, cx),
+                    Ok((_, Err(porque))) => este.falla_al_volver(porque, cx),
+                    Err(_) => este.falla_al_volver(t!("No se ha podido volver. Prueba otra vez.").into(), cx),
                 }
             })
             .ok();
@@ -337,13 +360,13 @@ impl Conversacion {
     fn ha_vuelto(&mut self, plan: Plan, que: Que, vuelto: Vuelto, window: &mut Window, cx: &mut Context<Self>) {
         let hablado = que != Que::Archivos;
         let mut vuelta = self.hilo.como_estaba(en_corto(&plan.texto));
-        (vuelta.hablado, vuelta.archivos) = (hablado, vuelto.archivos.len());
+        (vuelta.hablado, vuelta.archivos) = (hablado, plan.cuantos_son(&vuelto.archivos));
         vuelta.copia = (!vuelto.archivos.is_empty()).then(|| vuelto.copia.clone());
         if hablado && self.hilo.ia != Ia::Claude {
             // De esto no hay más copia que la de Lup, y ahora se va a guardar recortado.
-            let sitio = copia::sitio_para(&guardado::sitio(), self.hilo.id);
+            let sitio = vuelta.copia.take().unwrap_or_else(|| copia::sitio_para(&guardado::sitio(), self.hilo.id));
             if let Err(error) = guardado::escribe_json(&sitio.join(HABLADO), &self.charla.piezas) {
-                return self.falla_al_volver(format!("No se ha vuelto: no se ha podido guardar lo hablado. {error}"), cx);
+                return self.falla_al_volver(t!("No se ha vuelto: no se ha podido guardar lo hablado. {error}"), cx);
             }
             vuelta.copia = Some(sitio);
         }
@@ -354,9 +377,11 @@ impl Conversacion {
             let en_otra = self.hilo.sesion.as_ref() != Some(&plan.sesion);
             (self.hilo.sesion, self.hilo.antes, self.hilo.lleno) = (Some(plan.sesion.clone()), plan.antes.clone(), None);
             self.hilo.corte = Some(plan.corte.clone());
+            let contado = self.lo_que_no_recordara(&plan.numero);
             if de_cero {
                 self.empieza_sin_saber_nada(cx);
             }
+            self.hilo.mudado = juntas([self.hilo.mudado.take(), contado]);
             self.recorta_lo_hablado(&plan.numero, en_otra, cx);
             self.pon_el_mensaje(&plan.texto, plan.imagenes.clone(), window, cx);
         }
@@ -366,10 +391,19 @@ impl Conversacion {
         self.volver = if vuelto.no.is_empty() {
             Volver::Nada
         } else {
-            Volver::Dice { que: format!("No han vuelto: {}.", plan::nombres(&vuelto.no, &self.hilo.proyecto)), mal: true }
+            Volver::Dice { que: t!("No han vuelto: {}.", plan::nombres(&vuelto.no, &self.hilo.proyecto)), mal: true }
         };
         self.enviado = Recado::default();
         self.se_queda_quieta(cx);
+    }
+
+    /// Lo hablado antes de ese mensaje, para una IA que no sabe seguir desde la mitad y empieza otra conversación.
+    fn lo_que_no_recordara(&self, numero: &str) -> Option<String> {
+        if !matches!(self.hilo.ia.ficha().habla, Habla::Comun(_)) {
+            return None;
+        }
+        let antes = &self.charla.piezas[..self.charla.piezas.iter().rposition(|pieza| es_el(pieza, numero))?];
+        lo_contado(desde_que_empezo(antes), self.hilo.ia.nombre())
     }
 
     /// Los archivos pueden haber cambiado: quien los tenga abiertos tiene que enterarse, aunque ella ya no hiciera nada.
@@ -389,8 +423,7 @@ impl Conversacion {
         self.agentes.de_nuevo();
         (self.desde, self.tardo) = (None, None);
         self.marcado.desmarca(cx);
-        let suyo = |pieza: &Pieza| matches!(pieza, Pieza::Persona { numero: Some(otro), .. } if otro == numero);
-        if let Some(ix) = self.charla.piezas.iter().rposition(suyo) {
+        if let Some(ix) = self.charla.piezas.iter().rposition(|pieza| es_el(pieza, numero)) {
             let quedan = self.charla.piezas[..ix].to_vec();
             self.pon_lo_hablado(quedan, cx);
         }
@@ -439,20 +472,29 @@ impl Conversacion {
         let Some(vuelta) = self.hilo.vueltas.last().cloned().filter(|_| !self.ocupada() && !self.de_mudanza) else { return };
         self.el_teclado_al_cuadro(window, cx);
         self.suelta_el_motor();
-        self.volver = Volver::EnEllo("Dejándolo como estaba…");
+        self.volver = Volver::EnEllo(t!("Dejándolo como estaba…"));
         self.de_mudanza = true;
         cx.notify();
-        let deshace = cx.background_spawn(async move {
+        let deshace = move || {
             let copia = vuelta.copia.as_deref();
             let hecho = copia.and_then(Copia::abre).map(|copia| copia.deshace()).unwrap_or_default();
             let hablado = copia.map(|sitio| guardado::mira_charla(&sitio.join(HABLADO)));
             // Si faltan las copias, hay que decirlo: los archivos se quedan como están.
             let falta = vuelta.archivos > 0 && hecho == Deshecho::default();
-            (hecho, hablado.and_then(Result::ok), falta)
-        });
+            let cambiados = hecho.hechos.clone();
+            ((hecho, hablado.and_then(Result::ok), falta), cambiados)
+        };
+        let deshecho = Puntos::cambia(self.hilo.id, &self.hilo.proyecto, deshace, cx);
         cx.spawn_in(window, async move |este, cx| {
-            let (hecho, hablado, falta) = deshace.await;
-            este.update_in(cx, |este, window, cx| este.ha_deshecho(hecho, hablado, falta, window, cx)).ok();
+            let deshecho = deshecho.recv().await;
+            este.update_in(cx, |este, window, cx| match deshecho {
+                Ok((hecho, hablado, falta)) => este.ha_deshecho(hecho, hablado, falta, window, cx),
+                Err(_) => {
+                    este.de_mudanza = false;
+                    este.falla_al_volver(t!("No se ha podido deshacer. Prueba otra vez.").into(), cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -483,12 +525,12 @@ impl Conversacion {
         }
         let nombres = |rutas: &[_]| plan::nombres(rutas, &self.hilo.proyecto);
         if falta {
-            self.falla_al_volver("Ya no están las copias de los archivos: se quedan como están ahora.".into(), cx);
+            self.falla_al_volver(t!("Ya no están las copias de los archivos: se quedan como están ahora.").into(), cx);
         } else if !hecho.no.is_empty() {
-            let que = format!("Windows no ha dejado escribir en {}: se queda como está.", nombres(&hecho.no));
+            let que = t!("Windows no ha dejado escribir en {}: se queda como está.", nombres(&hecho.no));
             self.falla_al_volver(que, cx);
         } else if !hecho.tocados.is_empty() {
-            let que = format!("Deshecho, menos {}: ha cambiado después de volver y se queda como está.", nombres(&hecho.tocados));
+            let que = t!("Deshecho, menos {}: ha cambiado después de volver y se queda como está.", nombres(&hecho.tocados));
             self.dice_de_volver(que, cx);
         }
         self.se_queda_quieta(cx);
@@ -505,7 +547,7 @@ impl Conversacion {
             None => return,
         };
         if hasta.is_none() && self.trabaja() {
-            return self.dice_de_volver("Para seguir desde ahí en otro hilo, antes tiene que acabar de contestar.", cx);
+            return self.dice_de_volver(t!("Para seguir desde ahí en otro hilo, antes tiene que acabar de contestar."), cx);
         }
         let antes = &self.charla.piezas[..hasta.unwrap_or(self.charla.piezas.len())];
         let base = HiloGuardado {
@@ -525,7 +567,7 @@ impl Conversacion {
             _ => None,
         });
         match self.hilo.ia.ficha().habla {
-            Habla::Claude => return self.sigue_aparte_con_claude(base, numero, recado, window, cx),
+            Habla::Claude => self.sigue_aparte_con_claude(base, numero, recado, window, cx),
             Habla::Codex => {
                 let corte = match (hasta, numero) {
                     (Some(ix), Some(numero)) => corte_por_turnos(&self.charla.piezas, ix, numero),
@@ -536,25 +578,23 @@ impl Conversacion {
                     },
                 };
                 let Some(corte) = corte else {
-                    return self.dice_de_volver("Codex no apuntó por dónde iba entonces: no se puede seguir desde ahí.", cx);
+                    return self.dice_de_volver(t!("Codex no apuntó por dónde iba entonces: no se puede seguir desde ahí."), cx);
                 };
                 let mudado = lo_que_ha_de_saber(&corte, self.al_empezar(cx), base.mudado.clone());
                 let hilo = HiloGuardado { corte: Some(corte), mudado, ..base };
                 cx.emit(AvisoHilo::Aparte(Box::new(Aparte { hilo, hablado: Some(antes.to_vec()), recado })));
             }
             _ => {
-                // Lo de antes de empezar de nuevo ya no lo sabía.
-                let desde = antes.iter().rposition(|pieza| *pieza == Pieza::DeNuevo).map_or(0, |ix| ix + 1);
-                let contado = lo_contado(&antes[desde..], self.hilo.ia.nombre());
+                let contado = lo_contado(desde_que_empezo(antes), self.hilo.ia.nombre());
                 let mut hablado = antes.to_vec();
                 if contado.is_some() {
-                    hablado.push(Pieza::Aviso(format!(
+                    hablado.push(Pieza::Aviso(t!(
                         "{} no sabe seguir una conversación desde la mitad. Lo de arriba se le pasa por escrito con tu \
                          primer mensaje.",
                         self.hilo.ia.nombre()
                     )));
                 }
-                let aviso = contado.is_some().then(|| plan::SIGUE_APARTE.to_string());
+                let aviso = contado.is_some().then(|| di(plan::SIGUE_APARTE).to_string());
                 let mudado = juntas([self.al_empezar(cx), contado, aviso]);
                 let hilo = HiloGuardado { sesion: None, mudado, ..base };
                 cx.emit(AvisoHilo::Aparte(Box::new(Aparte { hilo, hablado: Some(hablado), recado })));
@@ -599,7 +639,7 @@ impl Conversacion {
             let aparte = busca.await;
             este.update(cx, |este, cx| match aparte {
                 Some(aparte) => cx.emit(AvisoHilo::Aparte(Box::new(aparte))),
-                None => este.falla_al_volver(plan::YA_NO.into(), cx),
+                None => este.falla_al_volver(di(plan::YA_NO).into(), cx),
             })
             .ok();
         })
@@ -607,10 +647,20 @@ impl Conversacion {
     }
 }
 
+fn es_el(pieza: &Pieza, cual: &str) -> bool {
+    matches!(pieza, Pieza::Persona { numero: Some(suyo), .. } if suyo == cual)
+}
+
+/// Lo de antes de empezar de nuevo ya no lo sabía.
+fn desde_que_empezo(piezas: &[Pieza]) -> &[Pieza] {
+    &piezas[piezas.iter().rposition(|pieza| *pieza == Pieza::DeNuevo).map_or(0, |ix| ix + 1)..]
+}
+
 /// «Otra vía: la carta de otoño». Si ya lo era, no se repite.
 fn otra_via(titulo: &str) -> String {
     const OTRA: &str = "Otra vía: ";
-    format!("{OTRA}{}", titulo.trim_start_matches(OTRA))
+    let titulo = en_los_dos(OTRA).iter().fold(titulo, |titulo, una| titulo.trim_start_matches(una));
+    format!("{}{titulo}", di(OTRA))
 }
 
 /// Codex recuerda por turnos enteros: hasta el de antes de ese mensaje.
@@ -631,7 +681,7 @@ fn juntas<const N: usize>(notas: [Option<String>; N]) -> Option<String> {
 
 /// Lo que se le cuenta a la IA de un hilo que sale de otro: si no recuerda nada, lo de quien empieza.
 fn lo_que_ha_de_saber(corte: &Corte, al_empezar: Option<String>, tenia: Option<String>) -> Option<String> {
-    if corte.hasta.is_none() { al_empezar } else { juntas([tenia, Some(plan::SIGUE_APARTE.into())]) }
+    if corte.hasta.is_none() { al_empezar } else { juntas([tenia, Some(di(plan::SIGUE_APARTE).into())]) }
 }
 
 /// Lo hablado, por escrito. De lo larguísimo, el final.
@@ -642,8 +692,8 @@ fn lo_contado(piezas: &[Pieza], ia: &str) -> Option<String> {
     }
     let sobra = todo.chars().count().saturating_sub(TOPE_CONTADO);
     let cabe: String = todo.chars().skip(sobra).collect();
-    let falta = if sobra > 0 { " Es solo el final: el principio no cabe." } else { "" };
-    Some(format!(
+    let falta = if sobra > 0 { t!(" Es solo el final: el principio no cabe.") } else { "" };
+    Some(t!(
         "Esta conversación sigue otra que la persona ya tenía contigo. Esto es lo que os dijisteis, para que sigas \
          desde ahí; no lo repitas ni lo contestes.{falta}\n\n{cabe}"
     ))
@@ -660,7 +710,7 @@ mod pruebas {
     }
 
     fn respuesta() -> Pieza {
-        Pieza::Respuesta { texto: "Vale".into(), acabada: true }
+        Pieza::Respuesta { texto: "Vale".into(), acabada: true, cuando: None }
     }
 
     #[test]
@@ -680,15 +730,15 @@ mod pruebas {
         // Con un Lup que no apuntaba los turnos, Codex no sabe por dónde cortar.
         assert_eq!(puede(Ia::Codex, &[persona(None), respuesta(), persona(Some("2"))], 2), (false, false));
         assert_eq!(puede(Ia::Codex, &[persona(Some("1")), Pieza::DeNuevo, persona(Some("2"))], 0), (false, false));
-        // Las demás no saben volver, pero se les puede contar lo hablado.
-        assert_eq!(puede(Ia::Antigravity, &charla, 0), (false, true));
+        // A las demás se les cuenta lo hablado. A lo que mandó un Lup de antes no se vuelve: no se sabe cuál es.
+        assert_eq!((puede(Ia::Antigravity, &charla, 0), puede(Ia::Antigravity, &charla, 2)), ((true, true), (false, true)));
         assert_eq!(puede(Ia::Claude, &[Pieza::DeNuevo], 0), (false, false));
         let resume = Pieza::Persona { texto: "/compact".into(), imagenes: 0, cuando: None, numero: Some("3".into()) };
         assert_eq!(puede(Ia::Claude, &[resume], 0), (false, false));
         // Desde lo último de antes de empezar de nuevo no se sigue: lo siguiente ya es de otra.
         assert_eq!(puede(Ia::Claude, &[respuesta(), Pieza::DeNuevo, persona(Some("2"))], 0), (false, false));
         assert_eq!(puede(Ia::Claude, &[respuesta(), Pieza::Resumido("".into()), persona(Some("2"))], 0), (false, true));
-        assert_eq!(puede(Ia::Claude, &[Pieza::Respuesta { texto: "a medias".into(), acabada: false }], 0), (false, false));
+        assert_eq!(puede(Ia::Claude, &[Pieza::Respuesta { texto: "a medias".into(), acabada: false, cuando: None }], 0), (false, false));
     }
 
     #[test]
@@ -713,7 +763,7 @@ mod pruebas {
         let contado = lo_contado(&[persona(None), respuesta()], "Antigravity").unwrap();
         assert!(contado.ends_with("Tú:\nhola\n\nAntigravity:\nVale"), "{contado}");
         assert!(!contado.contains("Es solo el final"));
-        let larga = Pieza::Respuesta { texto: "ñ".repeat(TOPE_CONTADO + 10), acabada: true };
+        let larga = Pieza::Respuesta { texto: "ñ".repeat(TOPE_CONTADO + 10), acabada: true, cuando: None };
         let contado = lo_contado(&[larga], "Antigravity").unwrap();
         assert!(contado.contains("Es solo el final") && contado.chars().count() < TOPE_CONTADO + 400);
         assert_eq!(lo_contado(&[], "Antigravity"), None);

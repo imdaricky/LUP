@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::parche::{Linea, Trozo};
 use crate::guardado::{Lectura, escribe_json, lee_json};
+use crate::idioma::t;
 use crate::motor::herramienta::Signo;
 use crate::piezas::ahora;
 
@@ -123,13 +124,13 @@ impl Comentario {
     /// «línea 12», «líneas 12 a 15», y si ya no están.
     pub fn donde(&self) -> String {
         let cuales = match self.desde == self.hasta {
-            true => format!("línea {}", self.desde),
-            false => format!("líneas {} a {}", self.desde, self.hasta),
+            true => t!("línea {}", self.desde),
+            false => t!("líneas {} a {}", self.desde, self.hasta),
         };
         match (self.quitadas, self.desde == self.hasta) {
             (false, _) => cuales,
-            (true, true) => format!("{cuales} de antes, ya quitada"),
-            (true, false) => format!("{cuales} de antes, ya quitadas"),
+            (true, true) => t!("{cuales} de antes, ya quitada"),
+            (true, false) => t!("{cuales} de antes, ya quitadas"),
         }
     }
 }
@@ -141,15 +142,15 @@ const TOPE_DEL_TROZO: usize = 30;
 /// entender cualquiera. `cambiadas` son los números de los que ya no están sobre lo mismo.
 pub fn para_la_ia(comentarios: &[Comentario], carpeta: &Path, cambiadas: &[u64]) -> String {
     let principio = match comentarios.len() {
-        1 => "He repasado los cambios y tengo un comentario.",
-        _ => "He repasado los cambios y tengo unos comentarios. Atiéndelos todos.",
+        1 => t!("He repasado los cambios y tengo un comentario."),
+        _ => t!("He repasado los cambios y tengo unos comentarios. Atiéndelos todos."),
     };
-    let mut dicho = format!("{principio} Si pregunto algo, contéstame sin cambiar nada por eso.\n");
+    let mut dicho = t!("{principio} Si pregunto algo, contéstame sin cambiar nada por eso.\n");
     for (ix, uno) in comentarios.iter().enumerate() {
         let entera = uno.raiz.join(&uno.ruta);
         let ruta = entera.strip_prefix(carpeta).map_or_else(|_| entera.display().to_string(), |corta| corta.display().to_string());
         let ruta = ruta.replace('\\', "/");
-        let cambiada = if cambiadas.contains(&uno.numero) { " (desde que lo escribí, ahí ha cambiado algo)" } else { "" };
+        let cambiada = if cambiadas.contains(&uno.numero) { t!(" (desde que lo escribí, ahí ha cambiado algo)") } else { "" };
         let numero = if comentarios.len() > 1 { format!("{}. ", ix + 1) } else { String::new() };
         dicho.push_str(&format!("\n{numero}{ruta}, {}{cambiada}:\n", uno.donde()));
         // Una valla más larga que cualquiera de las que lleve el trozo.
@@ -158,7 +159,7 @@ pub fn para_la_ia(comentarios: &[Comentario], carpeta: &Path, cambiadas: &[u64])
         let sobran = uno.trozo.len().saturating_sub(TOPE_DEL_TROZO);
         dicho.push_str(&format!("{valla}diff\n{}\n", uno.trozo[..uno.trozo.len() - sobran].join("\n")));
         if sobran > 0 {
-            dicho.push_str(&format!("(y {sobran} líneas más)\n"));
+            dicho.push_str(&t!("(y {sobran} líneas más)\n"));
         }
         dicho.push_str(&format!("{valla}\n{}\n", uno.texto.trim()));
     }
@@ -201,11 +202,11 @@ impl Revision {
             Lectura::Bien(dentro) => (dentro, None),
             Lectura::NoHay => (Dentro::default(), None),
             Lectura::Rota(apartada) => {
-                let dicho = "Tus comentarios de los cambios no se han podido leer. Lo que había está en";
+                let dicho = t!("Tus comentarios de los cambios no se han podido leer. Lo que había está en");
                 (Dentro::default(), Some(format!("{dicho} {}", apartada.display())))
             }
             Lectura::Cogida(error) => {
-                (Dentro::default(), Some(format!("Windows no deja leer tus comentarios de los cambios. El motivo: {error}")))
+                (Dentro::default(), Some(t!("Windows no deja leer tus comentarios de los cambios. El motivo: {error}")))
             }
         };
         Self { archivo, dentro, aviso }

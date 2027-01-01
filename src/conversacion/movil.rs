@@ -15,6 +15,7 @@ use super::{AvisoHilo, Conversacion, Recado};
 use crate::efectos::Codigo;
 use crate::flotante::{Junto, Renglon, hoja};
 use crate::ias::Ia;
+use crate::idioma::{di, t};
 use crate::motor::{Movil, Orden};
 use crate::piezas::{Pulsable as _, ahora, nota};
 use crate::selector::{Percha, colgador};
@@ -54,8 +55,8 @@ impl Conversacion {
             self.pide_el_movil();
         } else if !self.arranca(cx) {
             let porque = match self.abierta_en {
-                Some(programa) => format!("Este chat está abierto en {programa}. Ciérralo allí primero."),
-                None => "Claude no ha podido abrirse.".into(),
+                Some(programa) => t!("Este chat está abierto en {programa}. Ciérralo allí primero."),
+                None => t!("Claude no ha podido abrirse.").into(),
             };
             self.va_el_movil(Movil::Falla(porque), cx);
         }
@@ -114,10 +115,10 @@ impl Conversacion {
         }
         let t = cx.t();
         let (color, dice) = match self.movil.como {
-            Movil::Puesto(_) => (Some(t.azul_letra()), "Se sigue en el móvil"),
-            Movil::Conecta => (None, "Conectando con el móvil"),
-            Movil::Cortado => (None, "Se ha cortado la conexión con el móvil"),
-            Movil::Apagado | Movil::Falla(_) => (None, NOMBRE),
+            Movil::Puesto(_) => (Some(t.azul_letra()), t!("Se sigue en el móvil")),
+            Movil::Conecta => (None, t!("Conectando con el móvil")),
+            Movil::Cortado => (None, t!("Se ha cortado la conexión con el móvil")),
+            Movil::Apagado | Movil::Falla(_) => (None, di(NOMBRE)),
         };
         let percha = self.movil.globo.as_ref().map(|(globo, _)| globo.read(cx).percha.clone());
         let icono = Icon::new(IconName::Smartphone).when_some(color, |icono, color| icono.text_color(color));
@@ -197,13 +198,13 @@ fn que_se_puede(como: &Movil) -> Vec<(Renglon, Aviso)> {
         marcado: None,
     };
     match como {
-        Movil::Apagado => vec![(renglon(IconName::Smartphone, "Encenderlo", ""), Aviso::Enciende)],
-        Movil::Falla(_) => vec![(renglon(IconName::RotateCcw, "Probar otra vez", ""), Aviso::Enciende)],
-        Movil::Conecta | Movil::Cortado => vec![(renglon(IconName::X, "Dejarlo", ""), Aviso::Apaga)],
+        Movil::Apagado => vec![(renglon(IconName::Smartphone, t!("Encenderlo"), ""), Aviso::Enciende)],
+        Movil::Falla(_) => vec![(renglon(IconName::RotateCcw, t!("Probar otra vez"), ""), Aviso::Enciende)],
+        Movil::Conecta | Movil::Cortado => vec![(renglon(IconName::X, t!("Dejarlo"), ""), Aviso::Apaga)],
         Movil::Puesto(_) => vec![
-            (renglon(IconName::Copy, "Copiar el enlace", ""), Aviso::Copia),
-            (renglon(IconName::ExternalLink, "Abrirlo en el navegador", ""), Aviso::Abre),
-            (renglon(IconName::X, "Dejar de seguirlo", "El chat sigue aquí, con lo que hayáis hablado."), Aviso::Apaga),
+            (renglon(IconName::Copy, t!("Copiar el enlace"), ""), Aviso::Copia),
+            (renglon(IconName::ExternalLink, t!("Abrirlo en el navegador"), ""), Aviso::Abre),
+            (renglon(IconName::X, t!("Dejar de seguirlo"), t!("El chat sigue aquí, con lo que hayáis hablado.")), Aviso::Apaga),
         ],
     }
 }
@@ -212,18 +213,18 @@ fn que_se_puede(como: &Movil) -> Vec<(Renglon, Aviso)> {
 fn explica(como: &Movil, titulo: &str) -> (String, &'static str) {
     match como {
         Movil::Apagado => (
-            "Sigue este chat desde el móvil".into(),
-            "Sale en la app de Claude, con tu misma cuenta: allí lees, escribes y das permisos. El trabajo se sigue \
-             haciendo en este ordenador.",
+            t!("Sigue este chat desde el móvil").into(),
+            t!("Sale en la app de Claude, con tu misma cuenta: allí lees, escribes y das permisos. El trabajo se sigue \
+             haciendo en este ordenador."),
         ),
-        Movil::Conecta => ("Conectando…".into(), "Tarda unos segundos."),
+        Movil::Conecta => (t!("Conectando…").into(), t!("Tarda unos segundos.")),
         Movil::Puesto(_) => (
-            format!("Enfócalo con la cámara. O abre la app de Claude, entra en «Code» y elige «{titulo}»."),
-            "Funciona mientras Lup siga abierto. Hasta que lo dejes, el ordenador no se duerme solo; si es un \
-             portátil, no bajes la tapa.",
+            t!("Enfócalo con la cámara. O abre la app de Claude, entra en «Code» y elige «{titulo}»."),
+            t!("Funciona mientras Lup siga abierto. Hasta que lo dejes, el ordenador no se duerme solo; si es un \
+             portátil, no bajes la tapa."),
         ),
-        Movil::Cortado => ("Se ha ido la conexión".into(), "Vuelve sola en cuanto haya internet."),
-        Movil::Falla(_) => ("No se ha podido encender".into(), ""),
+        Movil::Cortado => (t!("Se ha ido la conexión").into(), t!("Vuelve sola en cuanto haya internet.")),
+        Movil::Falla(_) => (t!("No se ha podido encender").into(), ""),
     }
 }
 

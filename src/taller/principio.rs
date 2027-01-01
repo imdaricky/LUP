@@ -8,13 +8,14 @@ use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
 use gpui_kit::*;
 
 use super::{AlPrincipio, Escapa, Puesto, Taller};
+use crate::idioma::t;
 use crate::lanzador::Lanzador;
 use crate::tema::ConTintes as _;
 
 impl Taller {
     /// Con el lobo, con Alt+Inicio o desde el buscador. Si en la mesa solo está el lanzador, ya se está en él.
     pub(super) fn al_principio(&mut self, _: &AlPrincipio, window: &mut Window, cx: &mut Context<Self>) {
-        self.paleta = None;
+        (self.paleta, self.visor) = (None, None);
         let comparaba = self.comparando.take().is_some();
         let ya_estaba = self.mesa.tapada() && !comparaba;
         self.mesa.tapa(Puesto::es_el_lanzador);
@@ -28,12 +29,12 @@ impl Taller {
 
     /// Esc, cuando no es de nadie más: deja como estaba el nombre que se estaba cambiando, o sale del principio.
     pub(super) fn al_escapar(&mut self, _: &Escapa, window: &mut Window, cx: &mut Context<Self>) {
-        let hay_ventana = [self.tus_ias.is_some(), self.ayuda.is_some(), self.claves.is_some(), self.tu_sistema.is_some()].contains(&true);
+        let hay_ventana = [self.agentes.is_some(), self.ayuda.is_some(), self.tu_sistema.is_some(), self.hoja.is_some()].contains(&true);
         if self.paleta.is_some() || hay_ventana || self.movil.con_panel() {
             // El buscador la oye y la deja seguir, pero era para cerrarlo a él.
             return;
         }
-        if self.renombra.take().is_some() {
+        if self.visor.take().is_some() || self.letra.take().is_some() || self.renombra.take().is_some() {
             self.vuelve(window, cx);
         } else if self.deja_de_nombrar(window, cx) {
         } else if self.mesa.tapada() {
@@ -64,13 +65,13 @@ impl Taller {
                     .ghost()
                     .small()
                     .icon(Icon::new(IconName::ArrowLeft))
-                    .accessibility_label("Volver a lo que tenías")
+                    .accessibility_label(t!("Volver a lo que tenías"))
                     .child(
                         div()
                             .h_flex()
                             .gap_3()
                             .text_color(t.lana_media())
-                            .child("Volver a lo que tenías")
+                            .child(t!("Volver a lo que tenías"))
                             .child(div().text_xs().text_color(t.lana_tenue()).child("Esc")),
                     )
                     .on_click(cx.listener(|este, _, window, cx| este.deja_el_principio(window, cx))),

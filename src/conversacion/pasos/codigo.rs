@@ -7,16 +7,16 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::colores::{Lengua, Tono};
-use super::imagen::{DeDonde, es_dibujo};
+use crate::idioma::t;
+use crate::imagenes::es_dibujo;
 use super::leido::numeradas;
 use super::{Conversacion, TOPE_LINEAS, ha_fallado, ruta_de};
 use crate::charla::Paso;
 use crate::conversacion::piezas::fijo;
 use crate::marcar::Marcado;
 use crate::motor::herramienta::{Cambio, Como, Signo, cambios, describe, resume};
-use crate::motor::texto;
 use crate::piezas::{cuantas, cuenta, ruta_corta};
-use crate::tema::{ConTintes as _, FIJA, Tintes};
+use crate::tema::{ConTintes as _, Tintes, alto_de_codigo, de_codigo, letra_de_codigo};
 
 /// Lo que asoma sin abrir. De lo que cambia se enseña más que de lo que solo mira.
 const DE_LO_LEIDO: usize = 5;
@@ -54,14 +54,12 @@ pub(super) fn renglones(lineas: &[Renglon], lengua: Option<&Lengua>, marcado: &M
     let vistas: Vec<String> = lineas.iter().map(|linea| crate::marcar::a_la_vista(linea.texto)).collect();
     let mut colores = lengua.map(|lengua| lengua.colorea(vistas.iter().map(String::as_str))).unwrap_or_default().into_iter();
     let mut sigue = 0;
-    div()
+    let (letra, alto) = (letra_de_codigo(cx), alto_de_codigo(cx));
+    de_codigo(div(), cx)
         .flex()
         .flex_col()
         .min_w_full()
         .py_1()
-        .font_family(FIJA)
-        .text_size(rems(0.8))
-        .line_height(rems(1.25))
         .children(lineas.iter().map(|linea| {
             let desde = sigue;
             sigue += linea.texto.len() + 1;
@@ -69,7 +67,7 @@ pub(super) fn renglones(lineas: &[Renglon], lengua: Option<&Lengua>, marcado: &M
             // Lo que se quita ya no manda: todo del mismo gris.
             let suyos = if linea.signo == Signo::Quita { vec![] } else { suyos };
             let suyos = suyos.into_iter().map(|(donde, tono)| (donde, color(tono, &t))).collect();
-            let (marca, de_la_marca, letra) = match linea.signo {
+            let (marca, de_la_marca, color_suyo) = match linea.signo {
                 Signo::Pone => ("+", t.azul_letra(), t.lana()),
                 Signo::Quita => ("−", t.lana_tenue(), t.lana_tenue()),
                 Signo::Salto => ("⋯", t.lana_tenue(), t.lana_tenue()),
@@ -79,14 +77,14 @@ pub(super) fn renglones(lineas: &[Renglon], lengua: Option<&Lengua>, marcado: &M
             div()
                 .flex()
                 .min_w_full()
-                .h(rems(1.25))
+                .h(alto)
                 .px_3()
                 .children(cifras.map(|cifras| {
                     let numero = linea.numero.map(|numero| numero.to_string()).unwrap_or_default();
                     div()
                         .flex_none()
                         .whitespace_nowrap()
-                        .w(rems(0.5 * cifras as f32))
+                        .w(letra * 0.62 * cifras as f32)
                         .mr(rems(0.9))
                         .text_right()
                         .text_color(t.lana_tenue().opacity(0.7))
@@ -95,13 +93,13 @@ pub(super) fn renglones(lineas: &[Renglon], lengua: Option<&Lengua>, marcado: &M
                 .when(con_signos, |fila| fila.child(div().w(px(16.)).flex_none().text_color(de_la_marca).child(marca)))
                 .when(linea.signo == Signo::Pone, |fila| fila.bg(t.azul().opacity(if t.oscuro { 0.26 } else { 0.11 })))
                 .when(linea.signo == Signo::Quita, |fila| fila.bg(t.realce()))
-                .when(cifras.is_some() || con_signos || lengua.is_some(), |fila| fila.text_color(letra))
+                .when(cifras.is_some() || con_signos || lengua.is_some(), |fila| fila.text_color(color_suyo))
                 .child(div().whitespace_nowrap().child(trozo.pinta_con(desde, linea.texto.to_string(), suyos, cx)))
         }))
 }
 
 fn cuantas_lineas(cuantas: usize) -> String {
-    if cuantas == 1 { "una línea".into() } else { format!("{cuantas} líneas") }
+    if cuantas == 1 { t!("una línea").into() } else { t!("{cuantas} líneas") }
 }
 
 impl Conversacion {
@@ -120,7 +118,7 @@ impl Conversacion {
         // De un archivo leído a trozos hace falta saber cuál.
         let detras = match (self.carpeta_de(&ruta), primera.filter(|primera| *primera > 1)) {
             (carpeta, Some(primera)) => {
-                let trozo = format!("de la línea {primera} a la {}", primera + lineas.len().saturating_sub(1));
+                let trozo = t!("de la línea {primera} a la {}", primera + lineas.len().saturating_sub(1));
                 Some(carpeta.map_or(trozo.clone(), |carpeta| format!("{carpeta}, {trozo}")))
             }
             (carpeta, None) => carpeta,
@@ -130,7 +128,7 @@ impl Conversacion {
         let caja = self.ventanita(cx).child(cabeza);
         if mal || lineas.is_empty() {
             let porque = (mal && !dicho.trim().is_empty() && !paso.resultado.as_ref().is_some_and(|fin| fin.es_un_no()))
-                .then(|| fijo(self.marcado.llano(dicho.trim().to_string(), cx), t.lana_media()));
+                .then(|| fijo(self.marcado.llano(dicho.trim().to_string(), cx), t.lana_media(), cx));
             return caja.children(porque).into_any_element();
         }
         let a_la_vista = if abierta { TOPE_LINEAS } else { DE_LO_LEIDO };
@@ -158,14 +156,14 @@ impl Conversacion {
     ) -> AnyElement {
         let t = cx.t();
         let sobran = todas.saturating_sub(TOPE_LINEAS);
-        let ver = if abierta { "Plegar".into() } else { format!("Ver las {}", cuantas_lineas(todas)) };
+        let ver = if abierta { t!("Plegar").into() } else { t!("Ver las {}", cuantas_lineas(todas)) };
         caja.child(if abierta {
             self.todo("codigo", ix).child(codigo).into_any_element()
         } else {
             codigo.overflow_hidden().into_any_element()
         })
         .when(abierta && sobran > 0, |caja| {
-            let dicho = format!("Faltan {}. Ábrelo para verlo entero.", cuantas_lineas(sobran));
+            let dicho = t!("Faltan {}. Ábrelo para verlo entero.", cuantas_lineas(sobran));
             caja.child(div().px_3().py_1().text_xs().text_color(t.lana_tenue()).child(dicho))
         })
         .when(falta, |caja| caja.child(self.ver_mas(ix, ver, cx)))
@@ -184,9 +182,7 @@ impl Conversacion {
         // Un dibujo se ve mejor que su código.
         let dibuja = es_dibujo(&ruta) && porque.is_none() && !negado && paso.resultado.is_some();
         let mini = match cambios.first() {
-            Some(Cambio { como: Como::Reescribe, .. }) if dibuja => {
-                self.miniatura(&paso.id, |_| DeDonde::Escrito(texto(&paso.entrada, "content").into()), cx)
-            }
+            Some(Cambio { como: Como::Reescribe, .. }) if dibuja => self.la_del_paso(ix, cx),
             _ => None,
         };
         // Sin abrir, solo lo que cambia con lo justo alrededor.
@@ -204,8 +200,8 @@ impl Conversacion {
         let caja = self
             .ventanita(cx)
             .child(cabeza)
-            .children(porque.map(|porque| fijo(self.marcado.llano(porque, cx), t.grana())))
-            .children(mini.map(|mini| self.marco_de(&mini, cx)));
+            .children(porque.map(|porque| fijo(self.marcado.llano(porque, cx), t.grana(), cx)))
+            .children(mini.map(|(una, mini)| self.marco_de(una, &mini, cx)));
         let todas = cambios.iter().map(|cambio| cambio.lineas.len()).sum();
         if abierta {
             let trozos: Vec<Div> = cambios
@@ -230,7 +226,7 @@ impl Conversacion {
             return self.con_su_codigo(caja, ix, div().v_flex().min_w_full().children(trozos), todas, true, true, cx);
         }
         let Some(cambio) = cambios.first().filter(|_| !asoman.is_empty()) else {
-            return caja.when(falta, |caja| caja.child(self.ver_mas(ix, format!("Ver las {}", cuantas_lineas(todas)), cx))).into_any_element();
+            return caja.when(falta, |caja| caja.child(self.ver_mas(ix, t!("Ver las {}", cuantas_lineas(todas)), cx))).into_any_element();
         };
         let codigo = self.lineas_del_cambio(cambio, &asoman, DE_LO_CAMBIADO, cx);
         self.con_su_codigo(caja, ix, codigo, todas, falta, false, cx)

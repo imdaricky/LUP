@@ -8,6 +8,7 @@ use gpui_kit::component::{Icon, Selectable as _, Sizable as _, StyledExt as _};
 use gpui_kit::*;
 
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::tema::{ConTintes as _, FIJA};
 use crate::tu_sistema::escribe::Pega;
 
@@ -92,7 +93,7 @@ pub fn de_archivo(texto: &str, tope: usize, cx: &App) -> Div {
         .text_color(t.lana_media())
         .children(lineas)
         .children((quedan > 0).then(|| {
-            let mas = if quedan == 1 { "y una línea más".into() } else { format!("y {quedan} líneas más") };
+            let mas = if quedan == 1 { t!("y una línea más").into() } else { t!("y {quedan} líneas más") };
             div().text_color(t.lana_tenue()).child(mas)
         }))
 }
@@ -140,7 +141,7 @@ pub fn nombradas(ias: &[Ia]) -> String {
         Some((sola, [])) => sola.to_string(),
         Some((ultima, antes)) => {
             // Delante de «i» se dice «e»; ninguna empieza así.
-            format!("{} y {ultima}", antes.join(", "))
+            t!("{} y {ultima}", antes.join(", "))
         }
     }
 }
@@ -162,7 +163,7 @@ pub fn pregunta(
                 .h_flex()
                 .gap(px(6.))
                 .child(Button::new("si").small().primary().label(hazlo.into()).on_click(si))
-                .child(Button::new("no").small().ghost().label("Dejarlo").on_click(no)),
+                .child(Button::new("no").small().ghost().label(t!("Dejarlo")).on_click(no)),
         )
 }
 

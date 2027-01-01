@@ -3,18 +3,26 @@
 //! guarda de una vez para otra.
 
 mod archivos;
+mod arreglalo;
 mod ayuda;
-mod claves;
+mod confianza;
 mod barra;
+mod choques;
+mod clase;
 mod comparar;
 mod copias;
 mod cuentas;
+mod cual_es;
 mod discord;
+mod donde;
 mod escritorios;
 mod esquema;
+mod foco;
 mod huecos;
 mod lateral;
+mod letra;
 mod lo_dicho;
+mod largos;
 mod movil;
 mod pestanas;
 mod preguntar;
@@ -22,7 +30,13 @@ mod principio;
 mod rastreo;
 mod repetidas;
 mod revisar;
+mod segundo_plano;
+mod sin_ti;
+mod te_necesita;
 mod tu_sistema;
+mod visor;
+
+pub use clase::VeClase;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -42,11 +56,12 @@ use crate::arbol::{Arbol, Renglon};
 use crate::archivo::{Archivo, AvisoArchivo, Punto};
 use crate::ayuda::{Ayuda, PanelAyuda};
 use crate::cambios::{AvisoCambios, Cambios, Revision};
-use crate::claves::{Claves, VentanaDeClaves};
+use crate::clase::Clase;
+use crate::claves::Claves;
 use crate::capas::{self, esta_delante};
 use crate::conversacion::{Aparte, AvisoHilo, Conversacion, Hoja, Recado, modo_para, modos};
 use crate::copias::{Copia, Copias};
-use crate::cuentas::Panel;
+use crate::cuentas::Agentes;
 use crate::dicho::Leido;
 use crate::discord::Discord;
 use crate::esquema::Esquema;
@@ -54,10 +69,13 @@ use crate::gasto;
 use crate::guardado::{self, Cuaderno, EscritorioGuardado, Gusto, HiloGuardado, HuecoGuardado, Memoria, Tema};
 use crate::duna::{Ambiente, Duna};
 use crate::efectos::{Crestas, Regla};
+use crate::escribir::Dichos;
 use crate::hilo::Estado;
 use crate::historial::Vieja;
 use crate::ias::{Ia, Instaladas};
+use crate::idioma::{Idioma, t};
 use crate::lanzador::{AvisoLanzador, Lanzador};
+use crate::letra::PanelLetra;
 use crate::lleno::Tope;
 use crate::mesa::{self, Donde, ESCRITORIOS, Mesa, reparte};
 use crate::motor::Limite;
@@ -71,10 +89,13 @@ use crate::tema::{self, ConTintes as _, Tintes};
 use crate::terminal::{AvisoTerminal, Terminal};
 use crate::tu_sistema::PanelSistema;
 use crate::ventana::Ventana;
+use crate::visor::Visor;
 use archivos::Lista;
 use comparar::Comparar;
 use copias::EnMarcha;
 use escritorios::{Agranda, AlEscritorio, Manda};
+pub use foco::Foco;
+use letra::LetraDeSiempre;
 use pestanas::{PestanaAnterior, PestanaSiguiente, Tira};
 use repetidas::Repetidas;
 
@@ -92,6 +113,7 @@ actions!(
         MuestraLateral,
         VeCambios,
         VeEsquema,
+        VeMemoria,
         Siguiente,
         Anterior,
         AlQueEspera,
@@ -131,6 +153,7 @@ pub fn teclas() -> Vec<KeyBinding> {
         KeyBinding::new("ctrl-+", LetraMas, None),
         KeyBinding::new("ctrl-=", LetraMas, None),
         KeyBinding::new("ctrl--", LetraMenos, None),
+        KeyBinding::new("ctrl-0", LetraDeSiempre, None),
         KeyBinding::new("ctrl-alt-right", MueveDerecha, None),
         KeyBinding::new("ctrl-alt-left", MueveIzquierda, None),
         KeyBinding::new("ctrl-s", crate::archivo::Guardar, Some("Archivo")),
@@ -138,6 +161,8 @@ pub fn teclas() -> Vec<KeyBinding> {
     teclas.extend(archivos::teclas());
     teclas.extend(pestanas::teclas());
     teclas.extend(escritorios::teclas());
+    teclas.extend(foco::teclas());
+    teclas.extend(clase::teclas());
     const NUMEROS: [&str; 9] = ["ctrl-1", "ctrl-2", "ctrl-3", "ctrl-4", "ctrl-5", "ctrl-6", "ctrl-7", "ctrl-8", "ctrl-9"];
     teclas.extend(NUMEROS.iter().enumerate().map(|(n, tecla)| KeyBinding::new(tecla, Hueco(n), None)));
     // Dentro de un terminal estas son del programa; con mayúsculas siguen siendo de Lup.
@@ -161,6 +186,8 @@ enum Puesto {
     Cambios(PathBuf, Entity<Cambios>),
     /// Los agentes de ese hilo.
     Esquema(u64, Entity<Esquema>),
+    /// Explicar, apuntes, chuleta, repaso y laboratorios, en Mr. Lup.
+    Clase(Entity<crate::clase::panel::PanelClase>),
 }
 
 impl Puesto {
@@ -213,18 +240,26 @@ pub struct Taller {
     comparando: Option<Comparar>,
     /// Lo que se está haciendo con las copias: hasta que acabe no se empieza otra cosa con ellas.
     moviendo: Option<EnMarcha>,
+    /// Antes de juntar una: si otro chat ha tocado lo mismo.
+    buscando_choques: Option<Task<()>>,
     plegados: HashSet<PathBuf>,
     enteros: HashSet<PathBuf>,
     renombra: Option<(u64, Entity<InputState>, Subscription)>,
     paleta: Option<(Entity<Paleta>, Subscription)>,
-    /// «Tus IA», por encima de todo.
-    tus_ias: Option<(Entity<Panel>, Subscription)>,
-    /// «Claves y proveedores», igual.
-    claves: Option<(Entity<VentanaDeClaves>, Subscription)>,
+    /// «Agentes», por encima de todo.
+    agentes: Option<(Entity<Agentes>, Subscription)>,
     /// «El lobo te ayuda», igual.
     ayuda: Option<(Entity<PanelAyuda>, Subscription)>,
+    /// «Chats largos» y la memoria del proyecto, igual.
+    hoja: Option<largos::LaHoja>,
     /// «Tu sistema», igual.
     tu_sistema: Option<(Entity<PanelSistema>, Subscription)>,
+    /// Una imagen de un chat, a toda la ventana.
+    visor: Option<(Entity<Visor>, Subscription)>,
+    /// Solo se ve el chat que se tiene delante.
+    a_solas: bool,
+    /// La hoja del tamaño de la letra.
+    letra: Option<(Entity<PanelLetra>, Subscription)>,
     /// Lup en el móvil: apagado, si no se dice otra cosa.
     movil: movil::ConElMovil,
     /// Los títulos de los chats que ya había, mientras se ponen.
@@ -234,9 +269,14 @@ pub struct Taller {
     leido: Arc<Leido>,
     /// La lista de las carpetas, la que cuelga de la barra.
     carpetas: Option<(Entity<Selector>, Subscription)>,
+    /// La hoja para cambiar de sitio, en Mr. Lup.
+    sitios: Option<(Entity<crate::clase::elige::Sitios>, Subscription)>,
     limites: HashMap<Ia, Vec<Limite>>,
     /// El detalle de lo gastado, mientras está abierto.
     gasto: Option<(Entity<gasto::Detalle>, Subscription)>,
+    /// Quién te necesita, mientras está abierta la lista.
+    necesitan: Option<(Entity<te_necesita::Lista>, Subscription)>,
+    segundo_plano: segundo_plano::SegundoPlano,
     /// Sin número de aplicación, nadie.
     discord: Option<Discord>,
     /// Hay un reloj en marcha contando los segundos.
@@ -264,6 +304,7 @@ impl Taller {
         // Un Lup de antes no sabe de copias, y las apunta como una carpeta más.
         memoria.proyectos.retain(|proyecto| proyecto.is_dir() && Copias::de(proyecto, cx).is_none());
         memoria.proyecto = memoria.proyecto.map(|proyecto| Copias::proyecto_de(&proyecto, cx).to_path_buf());
+        Dichos::conoce(&memoria.hilos, cx);
         for carpeta in abre.into_iter().filter(|carpeta| carpeta.is_dir()) {
             if !memoria.proyectos.contains(&carpeta) {
                 memoria.proyectos.push(carpeta.clone());
@@ -275,6 +316,9 @@ impl Taller {
         }
         cx.set_global(memoria.avisa_al);
         cx.set_global(memoria.ayuda.clone());
+        cx.set_global(memoria.sin_ti.clone());
+        cx.set_global(memoria.largos.clone());
+        cx.set_global(memoria.recuerdos.clone());
         Claves::abre(&memoria.proveedores, cx);
         let mesa = std::mem::take(&mut memoria.mesa);
         let aparte = std::mem::take(&mut memoria.aparte);
@@ -305,21 +349,28 @@ impl Taller {
             en_copia: None,
             comparando: None,
             moviendo: None,
+            buscando_choques: None,
             plegados: HashSet::new(),
             enteros: HashSet::new(),
             renombra: None,
             paleta: None,
-            tus_ias: None,
-            claves: None,
+            agentes: None,
             ayuda: None,
+            hoja: None,
             tu_sistema: None,
+            visor: None,
+            a_solas: false,
+            letra: None,
             movil: movil::ConElMovil::default(),
             titula: Task::ready(()),
             rastreo: None,
             leido: Arc::new(Leido::en(&guardado::sitio())),
             carpetas: None,
+            sitios: None,
             limites: HashMap::new(),
             gasto: None,
+            necesitan: None,
+            segundo_plano: segundo_plano::SegundoPlano::default(),
             discord: Discord::abre(),
             late: false,
             mirando: false,
@@ -338,6 +389,7 @@ impl Taller {
         este.repone_los_escritorios(mesa, aparte, window, cx);
         este.suscripciones = vec![
             Self::vigila_las_repetidas(cx),
+            Self::oye_la_confianza(cx),
             cx.observe_window_activation(window, Self::ventana_activa),
             cx.observe_window_bounds(window, |este, window, cx| {
                 este.memoria.ventana = Some(Ventana::de(window.window_bounds()));
@@ -357,8 +409,11 @@ impl Taller {
                 este.memoria.ayuda = Ayuda::puesta(cx);
                 este.guarda(cx);
             }),
+            Self::vigila_los_largos(cx),
+            Self::vigila_los_recuerdos(cx),
             cx.on_app_quit(|este, cx| {
                 este.se_despide(cx);
+                este.quita_la_bandeja();
                 async {}
             }),
         ];
@@ -373,8 +428,12 @@ impl Taller {
                 let Ok(id) = respuesta.tag.parse::<u64>() else { return };
                 ventana
                     .update(cx, |_, window, cx| {
-                        window.activate_window();
-                        taller.update(cx, |este, cx| este.abre_hilo(id, false, window, cx)).ok();
+                        taller
+                            .update(cx, |este, cx| {
+                                este.ensena_la_ventana(window, cx);
+                                este.abre_hilo(id, false, window, cx);
+                            })
+                            .ok();
                     })
                     .ok();
             }
@@ -382,9 +441,11 @@ impl Taller {
         este.mira_las_ias(cx);
         este.mira_las_cuentas(cx);
         este.repasa_las_copias(window, cx);
+        este.copia_las_conversaciones(cx);
         este.refresca(window, cx);
         este.cuenta(cx);
         este.cuenta_en_discord(cx);
+        este.empieza_sin_ti(window, cx);
         if let Some(aviso) = cx.default_global::<Copias>().aviso() {
             este.avisa(Notification::error(aviso).autohide(false), cx);
         }
@@ -549,7 +610,7 @@ impl Taller {
             self.vivos.insert(id, Vivo::Charla(charla));
             return true;
         }
-        match Terminal::abre(hilo.proyecto, cx) {
+        match Self::su_terminal(&hilo, cx) {
             Ok(ventana) => {
                 cx.subscribe_in(&ventana, window, move |este, _, aviso: &AvisoTerminal, window, cx| {
                     este.oye_el_terminal(id, aviso, window, cx);
@@ -559,7 +620,7 @@ impl Taller {
                 true
             }
             Err(error) => {
-                self.avisa(Notification::error(format!("No se ha podido abrir el terminal: {error}")), cx);
+                self.avisa(Notification::error(t!("No se ha podido abrir el terminal: {error}")), cx);
                 false
             }
         }
@@ -603,15 +664,21 @@ impl Taller {
             AvisoHilo::Conecta(ia, paso) => self.abre_tus_ias(*ia, *paso, window, cx),
             AvisoHilo::Claves => self.abre_las_claves(window, cx),
             AvisoHilo::Archivo(ruta, punto) => self.abre_archivo(ruta.clone(), *punto, window, cx),
+            AvisoHilo::Imagen(unas, cual) => self.abre_el_visor(unas.clone(), *cual, window, cx),
             AvisoHilo::Esquema => self.ve_la_hoja(id, Hoja::Esquema, window, cx),
             AvisoHilo::EsquemaAlLado => self.abre_el_esquema(id, window, cx),
-            AvisoHilo::SigueCon(ia, recado) => self.sigue_con(*ia, recado, id, window, cx),
+            AvisoHilo::SigueCon(ia, recado) => {
+                self.sigue_con(Gusto::de(*ia, &self.memoria.gustos), recado, id, window, cx);
+            }
+            AvisoHilo::AlLado(gusto, recado) => self.sigue_con(gusto.clone(), recado, id, window, cx),
             AvisoHilo::Aparte(aparte) => self.sigue_aparte(aparte, id, window, cx),
             AvisoHilo::NoSale => {
-                let aviso = "No se ha podido llegar a ese mensaje: ya no está donde se encontró. Búscalo otra vez.";
+                let aviso = t!("No se ha podido llegar a ese mensaje: ya no está donde se encontró. Búscalo otra vez.");
                 self.avisa(Notification::warning(aviso), cx);
             }
             AvisoHilo::VeCambios => self.ensena_lo_ultimo(id, window, cx),
+            AvisoHilo::Memoria(escrito) => self.abre_la_memoria(escrito.clone(), window, cx),
+            AvisoHilo::NadaQueDejar => self.deja_el_foco(window, cx),
         }
     }
 
@@ -642,6 +709,7 @@ impl Taller {
     fn ha_cambiado(&mut self, id: u64, estado: Estado, window: &mut Window, cx: &mut Context<Self>) {
         self.que_lata(cx);
         self.cuenta_en_discord(cx);
+        self.cuenta_junto_al_reloj(cx);
         cx.notify();
         if !estado.te_llama() {
             return;
@@ -652,6 +720,7 @@ impl Taller {
             }
             return;
         }
+        self.avisa_con_sonido(estado, cx);
         if !self.activa {
             window.request_attention();
             cx.show_system_notification(SystemNotification {
@@ -708,19 +777,6 @@ impl Taller {
             _ if hilo.titulo.is_empty() => hilo.ia.nombre().into(),
             _ => hilo.titulo.clone(),
         }
-    }
-
-    /// Los que esperan algo, el que más tiempo lleva primero.
-    fn esperan(&self, cx: &App) -> Vec<u64> {
-        let mut ids: Vec<(u64, u64)> = self
-            .memoria
-            .hilos
-            .iter()
-            .filter(|hilo| self.estado(hilo.id, cx) == Estado::Espera)
-            .map(|hilo| (hilo.cuando, hilo.id))
-            .collect();
-        ids.sort_unstable();
-        ids.into_iter().map(|(_, id)| id).collect()
     }
 
     /// Si ese hilo tiene algo a medias: de esto dependen las preguntas al quitarlo y al cerrar. El reloj de
@@ -795,6 +851,7 @@ impl Taller {
             esfuerzo: gusto.esfuerzo,
             clave_de: gusto.clave_de,
             modo,
+            encierro: None,
             cuando: ahora(),
             borrador: String::new(),
             antes: vec![],
@@ -809,18 +866,18 @@ impl Taller {
     fn quita_hilo(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let (titulo, detalle, hazlo) = if self.ocupado(id, cx) {
             (
-                format!("«{}» está a medias", self.titulo(id, cx)),
-                "Si lo quitas, se para donde esté. Lo que ya haya cambiado en los archivos se queda.",
-                "Pararlo y quitarlo",
+                t!("«{}» está a medias", self.titulo(id, cx)),
+                t!("Si lo quitas, se para donde esté. Lo que ya haya cambiado en los archivos se queda."),
+                t!("Pararlo y quitarlo"),
             )
         } else if let Some(programa) = self.en_marcha(id, cx) {
-            (format!("En la terminal sigue «{programa}»"), "Si la quitas de la lista, se corta.", "Pararlo y quitarla")
+            (t!("En la terminal sigue «{programa}»"), t!("Si la quitas de la lista, se corta."), t!("Pararlo y quitarla"))
         } else if self.guardado(id).is_some_and(|hilo| hilo.ia.conversa() && Copias::de(&hilo.proyecto, cx).is_some()) {
             (
-                format!("«{}» trabaja en una copia del proyecto", self.titulo(id, cx)),
-                "Si quitas el chat de la lista, su copia y sus cambios se quedan en el disco. Para verla o quitarla, \
-                 búscala con Ctrl K.",
-                "Quitar el chat",
+                t!("«{}» trabaja en una copia del proyecto", self.titulo(id, cx)),
+                t!("Si quitas el chat de la lista, su copia y sus cambios se quedan en el disco. Para verla o quitarla, \
+                 búscala con Ctrl K."),
+                t!("Quitar el chat"),
             )
         } else {
             return self.quita_de_verdad(id, window, cx);
@@ -833,6 +890,7 @@ impl Taller {
 
     fn quita_de_verdad(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.vivos.remove(&id);
+        self.quita_su_copia(id, window, cx);
         self.memoria.hilos.retain(|hilo| hilo.id != id);
         // Con él se va también el esquema de sus agentes.
         for hueco in [self.hueco_del_esquema(id), self.hueco_de(id)].into_iter().flatten() {
@@ -877,6 +935,7 @@ impl Taller {
             Puesto::Archivos(pestanas, _) => pestanas.activa().focus_handle(cx),
             Puesto::Cambios(_, cambios) => cambios.focus_handle(cx),
             Puesto::Esquema(_, esquema) => esquema.focus_handle(cx),
+            Puesto::Clase(panel) => panel.focus_handle(cx),
             Puesto::Hilo(id) => match self.vivos.get(id) {
                 Some(Vivo::Charla(charla)) => charla.focus_handle(cx),
                 Some(Vivo::Terminal { ventana, .. }) => ventana.focus_handle(cx),
@@ -902,6 +961,8 @@ impl Taller {
     }
 
     fn enfoca(&mut self, hueco: u64, window: &mut Window, cx: &mut Context<Self>) {
+        // Si se va a otra cosa, la imagen no se queda delante.
+        self.visor = None;
         self.mesa.activa(hueco);
         let Some(puesto) = self.mesa.delante().map(|hueco| hueco.cosa.clone()) else { return };
         let foco = self.foco_de(&puesto, cx);
@@ -998,6 +1059,10 @@ impl Taller {
         });
         cx.subscribe_in(&lanzador, window, Self::oye_al_lanzador).detach();
         self.lanzador = Some(lanzador.clone());
+        // Con algo ya en la mesa no se acaba de llegar: es solo otro chat más.
+        if self.mesa.cuantos() == 0 {
+            self.dice_donde_lo_dejo(cx);
+        }
         lanzador
     }
 
@@ -1009,7 +1074,7 @@ impl Taller {
         cx: &mut Context<Self>,
     ) {
         // Lo que se abre desde el lanzador va en su sitio, si tiene uno en la mesa.
-        let abre = matches!(aviso, AvisoLanzador::Empieza { .. } | AvisoLanzador::Sigue(_));
+        let abre = matches!(aviso, AvisoLanzador::Empieza { .. } | AvisoLanzador::Sigue(_) | AvisoLanzador::Chat { .. });
         if let Some(hueco) = self.mesa.busca_aqui(Puesto::es_el_lanzador).filter(|_| abre) {
             self.mesa.activa(hueco);
         }
@@ -1026,10 +1091,13 @@ impl Taller {
                 }
             }
             AvisoLanzador::Sigue(vieja) => self.sigue(vieja, window, cx),
+            AvisoLanzador::Chat { id, escribe } => self.vuelve_al_chat(*id, escribe.as_deref(), window, cx),
+            AvisoLanzador::Cambios => self.al_ver_cambios(&VeCambios, window, cx),
             AvisoLanzador::Proyecto(proyecto) => self.pasa_a_proyecto(proyecto.clone(), window, cx),
             AvisoLanzador::OtraCarpeta => self.elige_carpeta(window, cx),
             AvisoLanzador::Conecta(ia, paso) => self.abre_tus_ias(*ia, *paso, window, cx),
             AvisoLanzador::Claves => self.abre_las_claves(window, cx),
+            AvisoLanzador::Archivo(ruta, punto) => self.abre_junto_a_lo_escrito(ruta.clone(), *punto, window, cx),
             AvisoLanzador::Gustos => {
                 let lanzador = lanzador.read(cx);
                 self.memoria.preferidas = lanzador.elegidas.clone();
@@ -1085,11 +1153,11 @@ impl Taller {
     }
 
     /// Otro hilo al lado, con otra IA, en la misma carpeta y con lo que se estaba escribiendo, sin mandarlo.
-    fn sigue_con(&mut self, ia: Ia, recado: &Recado, desde: u64, window: &mut Window, cx: &mut Context<Self>) {
+    fn sigue_con(&mut self, gusto: Gusto, recado: &Recado, desde: u64, window: &mut Window, cx: &mut Context<Self>) {
         let Some(hilo) = self.guardado(desde) else { return };
         let modo = if modos(hilo.ia).is_empty() { &self.memoria.modo } else { &hilo.modo };
         let (proyecto, modo) = (hilo.proyecto.clone(), modo.clone());
-        let id = self.apunta(Gusto::de(ia, &self.memoria.gustos), proyecto, modo);
+        let id = self.apunta(gusto, proyecto, modo);
         self.pone_al_lado(id, desde, recado, window, cx);
     }
 
@@ -1112,7 +1180,7 @@ impl Taller {
         if let Some(hablado) = &aparte.hablado
             && let Err(error) = crate::guardado::guarda_charla(&crate::guardado::sitio(), id, hablado)
         {
-            return self.avisa(Notification::error(format!("No se ha podido abrir otro hilo. {error}")), cx);
+            return self.avisa(Notification::error(t!("No se ha podido abrir otro hilo. {error}")), cx);
         }
         self.memoria.hilos.push(HiloGuardado { id, ..aparte.hilo.clone() });
         self.pone_al_lado(id, desde, &aparte.recado, window, cx);
@@ -1143,6 +1211,9 @@ impl Taller {
     }
 
     fn abre_terminal(&mut self, carpeta: PathBuf, donde: Donde, window: &mut Window, cx: &mut Context<Self>) {
+        if self.antes_del_terminal(&carpeta, donde, window, cx) {
+            return;
+        }
         let id = self.apunta(Gusto::de_serie(Ia::Terminal), carpeta, self.memoria.modo.clone());
         if self.despierta(id, window, cx) {
             self.pone(Puesto::Hilo(id), donde, window, cx);
@@ -1167,6 +1238,7 @@ impl Taller {
     fn pasa_a_proyecto(&mut self, proyecto: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         self.mira_proyecto(proyecto, window, cx);
         self.dice_la_carpeta(cx);
+        self.dice_donde_lo_dejo(cx);
     }
 
     /// Enseña esa carpeta y sus archivos. Si es una copia, el proyecto sigue siendo el suyo. Devuelve si era otro.
@@ -1217,7 +1289,7 @@ impl Taller {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Trabajar aquí".into()),
+            prompt: Some(t!("Trabajar aquí").into()),
         });
         cx.spawn_in(window, async move |este, cx| {
             if let Ok(Ok(Some(rutas))) = pide.await
@@ -1269,7 +1341,7 @@ impl Taller {
                     self.dice_los_chats(&cambios, cx);
                     cambios.update(cx, |cambios, cx| cambios.repasa(cx));
                 }
-                Puesto::Lanzador(_) | Puesto::Hilo(_) | Puesto::Esquema(..) => {}
+                Puesto::Lanzador(_) | Puesto::Hilo(_) | Puesto::Esquema(..) | Puesto::Clase(_) => {}
             }
         }
         if let Some(lanzador) = &self.lanzador {
@@ -1388,6 +1460,15 @@ impl Taller {
         }
     }
 
+    /// Un archivo nombrado en el cuadro del principio: al lado, para no quitar de delante lo que se está escribiendo.
+    fn abre_junto_a_lo_escrito(&mut self, ruta: PathBuf, punto: Option<Punto>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.abierto(&ruta, cx).is_none() && self.panel_de_archivos().is_none() {
+            let archivo = self.nuevo_archivo(ruta.clone(), window, cx);
+            self.pone(Puesto::Archivos(Pestanas::con(archivo, true), Tira::default()), Donde::AlLado, window, cx);
+        }
+        self.abre_archivo(ruta, punto, window, cx);
+    }
+
     /// La ventana de cambios de esa carpeta, puesta delante. Si no está, se abre al lado.
     fn los_cambios_de(&mut self, proyecto: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Entity<Cambios> {
         let ya = self.mesa.todos().find_map(|hueco| match &hueco.cosa {
@@ -1413,6 +1494,7 @@ impl Taller {
             AvisoCambios::Abierto(..) => {}
             AvisoCambios::QueChats => este.dice_los_chats(cambios, cx),
             AvisoCambios::Manda { hilo, recado, numeros } => este.manda_lo_comentado(cambios, *hilo, recado, numeros, window, cx),
+            AvisoCambios::Arregla(recado) => este.deja_el_arreglo(cambios, recado, window, cx),
         })
         .detach();
         self.dice_los_chats(&cambios, cx);
@@ -1427,6 +1509,12 @@ impl Taller {
         if !self.activa {
             return;
         }
+        // Se ha vuelto a abrir Lup con una carpeta, desde una consola: se va a ella como si se hubiera elegido aquí.
+        if let Some(carpeta) = guardado::la_que_piden(&guardado::sitio()) {
+            self.pasa_a_proyecto(carpeta, window, cx);
+            self.al_principio(&AlPrincipio, window, cx);
+        }
+        self.ya_se_ve(cx);
         if let Some(Puesto::Hilo(id)) = self.mesa.delante().map(|hueco| hueco.cosa.clone()) {
             self.vuelve_a_ver(id, cx);
             cx.dismiss_system_notification(&id.to_string()).detach();
@@ -1437,7 +1525,7 @@ impl Taller {
 
     fn pon_tema(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let oscuro = matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
-        tema::pon(Tintes::de(self.memoria.tema, oscuro), self.memoria.letra, cx);
+        tema::pon(Tintes::de(self.memoria.tema, oscuro), self.las_letras(), cx);
     }
 
     fn cambia_tema(&mut self, tema: Tema, window: &mut Window, cx: &mut Context<Self>) {
@@ -1446,19 +1534,23 @@ impl Taller {
         self.guarda(cx);
     }
 
-    fn cambia_letra(&mut self, paso: f32, window: &mut Window, cx: &mut Context<Self>) {
-        self.memoria.letra = (self.memoria.letra + paso).clamp(12., 20.);
-        self.pon_tema(window, cx);
+    fn cambia_idioma(&mut self, idioma: Idioma, cx: &mut Context<Self>) {
+        self.memoria.idioma = idioma;
+        idioma.pon();
+        cx.refresh_windows();
         self.guarda(cx);
     }
 
     fn puede_cerrarse(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(detalle) = self.lo_que_se_corta(cx).filter(|_| !self.se_puede_cerrar) else {
+        if let Some(cierra) = self.al_cerrar_trabajando(window, cx) {
+            return cierra;
+        }
+        let Some(detalle) = self.lo_que_se_corta(true, cx).filter(|_| !self.se_puede_cerrar) else {
             // Si no se ha podido guardar y aún no lo sabe, se queda abierta para que lo vea.
             return !self.se_despide(cx);
         };
         let este = cx.entity().downgrade();
-        pregunta(format!("¿Cerrar {}?", crate::edicion::nombre()), detalle, "Cerrar de todas formas", window, cx, move |window, cx| {
+        pregunta(t!("¿Cerrar {}?", crate::edicion::nombre()), detalle, t!("Cerrar de todas formas"), window, cx, move |window, cx| {
             let cierra = este.update(cx, |este, cx| {
                 este.se_puede_cerrar = !este.se_despide(cx);
                 este.se_puede_cerrar
@@ -1470,8 +1562,11 @@ impl Taller {
         false
     }
 
-    fn lo_que_se_corta(&self, cx: &App) -> Option<String> {
-        let (hilos, terminales) = self.a_medias(|_| true, cx);
+    fn lo_que_se_corta(&self, con_las_ias: bool, cx: &App) -> Option<String> {
+        let (mut hilos, terminales) = self.a_medias(|_| true, cx);
+        if !con_las_ias {
+            hilos.clear();
+        }
         let archivos = self.sin_guardar_donde(|_| true, cx);
         let en_los_hilos = self.vivos.values().map(|vivo| match vivo {
             Vivo::Charla(charla) => charla.read(cx).imagenes(),
@@ -1559,7 +1654,7 @@ impl Taller {
     }
 
     fn al_que_espera(&mut self, _: &AlQueEspera, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(id) = self.esperan(cx).into_iter().find(|id| !self.se_mira(*id)) {
+        if let Some(id) = self.a_quien_toca(cx) {
             self.abre_hilo(id, false, window, cx);
         }
     }
@@ -1634,16 +1729,24 @@ impl Taller {
                 Mando::TusIas => self.abre_tus_ias(None, None, window, cx),
                 Mando::Claves => self.abre_las_claves(window, cx),
                 Mando::Ayuda => self.abre_la_ayuda(window, cx),
+                Mando::Largos => self.abre_los_largos(window, cx),
+                Mando::Memoria => self.al_ver_la_memoria(&VeMemoria, window, cx),
                 Mando::TuSistema => self.abre_tu_sistema(window, cx),
                 Mando::Movil => self.abre_el_movil(window, cx),
                 Mando::Lateral => self.al_lateral(&MuestraLateral, window, cx),
                 Mando::Tema(tema) => self.cambia_tema(tema, window, cx),
+                Mando::Idioma(idioma) => self.cambia_idioma(idioma, cx),
                 Mando::LetraMas => self.cambia_letra(1., window, cx),
                 Mando::LetraMenos => self.cambia_letra(-1., window, cx),
+                Mando::Letra => self.abre_la_letra(window, cx),
                 Mando::CierraHueco => self.al_cerrar_hueco(&CierraHueco, window, cx),
                 Mando::Agranda => self.al_agrandar(&Agranda, window, cx),
+                Mando::Foco => self.al_foco(&Foco, window, cx),
                 Mando::Escritorio(cual) => self.al_escritorio(&AlEscritorio(cual), window, cx),
                 Mando::Manda(cual) => self.al_mandar(&Manda(cual), window, cx),
+                Mando::Clase(hoja) => self.ve_la_clase(hoja, window, cx),
+                Mando::Sitio => self.abre_o_cierra_los_sitios(window, cx),
+                Mando::SinRed => Clase::sin_red(cx),
             },
         }
     }
@@ -1656,7 +1759,7 @@ fn para_guardar(puesto: &Puesto, cx: &App) -> Option<HuecoGuardado> {
             Puesto::Archivos(pestanas, _) => Some(HuecoGuardado::Archivo(pestanas.activa().read(cx).ruta.clone())),
             Puesto::Cambios(proyecto, _) => Some(HuecoGuardado::Cambios(proyecto.clone())),
             // Lo que enseña no sigue ahí al volver a abrir Lup.
-            Puesto::Lanzador(_) | Puesto::Esquema(..) => None,
+            Puesto::Lanzador(_) | Puesto::Esquema(..) | Puesto::Clase(_) => None,
     }
 }
 
@@ -1668,28 +1771,28 @@ fn que_se_corta(hilos: &[String], archivos: &[String], imagenes: usize, terminal
     let mut frases = vec![];
     match hilos {
         [] => {}
-        [uno] => frases.push(format!("«{uno}» está a medias: se para donde esté.")),
+        [uno] => frases.push(t!("«{uno}» está a medias: se para donde esté.")),
         varios => {
-            frases.push(format!("{} hilos están a medias ({}): se paran donde estén.", varios.len(), enumera(varios)));
+            frases.push(t!("{} hilos están a medias ({}): se paran donde estén.", varios.len(), enumera(varios)));
         }
     }
     match archivos {
         [] => {}
-        [uno] => frases.push(format!("«{uno}» tiene cambios sin guardar: se pierden.")),
+        [uno] => frases.push(t!("«{uno}» tiene cambios sin guardar: se pierden.")),
         varios => {
-            frases.push(format!("{} archivos tienen cambios sin guardar ({}): se pierden.", varios.len(), enumera(varios)));
+            frases.push(t!("{} archivos tienen cambios sin guardar ({}): se pierden.", varios.len(), enumera(varios)));
         }
     }
     match imagenes {
         0 => {}
-        1 => frases.push("Hay una imagen sin mandar: se pierde.".into()),
-        varias => frases.push(format!("Hay {varias} imágenes sin mandar: se pierden.")),
+        1 => frases.push(t!("Hay una imagen sin mandar: se pierde.").into()),
+        varias => frases.push(t!("Hay {varias} imágenes sin mandar: se pierden.")),
     }
     match terminales {
         [] => {}
-        [uno] => frases.push(format!("En la terminal sigue «{uno}»: se corta.")),
+        [uno] => frases.push(t!("En la terminal sigue «{uno}»: se corta.")),
         varios => {
-            frases.push(format!("En {} terminales sigue algo en marcha ({}): se corta.", varios.len(), enumera(varios)));
+            frases.push(t!("En {} terminales sigue algo en marcha ({}): se corta.", varios.len(), enumera(varios)));
         }
     }
     (!frases.is_empty()).then(|| frases.join("\n"))
@@ -1705,10 +1808,10 @@ pub fn enumera(nombres: &[String]) -> String {
     }
     if distintos.len() > 4 {
         let sobran = distintos.split_off(3).len();
-        distintos.push(format!("{sobran} más"));
+        distintos.push(t!("{sobran} más"));
     }
     let ultimo = distintos.pop().unwrap_or_default();
-    if distintos.is_empty() { ultimo } else { format!("{} y {ultimo}", distintos.join(", ")) }
+    if distintos.is_empty() { ultimo } else { t!("{} y {ultimo}", distintos.join(", ")) }
 }
 
 /// Una pregunta antes de algo que no tiene vuelta atrás.
@@ -1726,7 +1829,7 @@ fn pregunta(
         dialogo
             .title(titulo.clone())
             .description(detalle.clone())
-            .button_props(DialogButtonProps::default().ok_text(hazlo).cancel_text("Seguir como estaba").show_cancel(true))
+            .button_props(DialogButtonProps::default().ok_text(hazlo).cancel_text(t!("Seguir como estaba")).show_cancel(true))
             .on_ok(move |_, window, cx| {
                 al_aceptar(window, cx);
                 true
@@ -1735,6 +1838,19 @@ fn pregunta(
 }
 
 impl Taller {
+    /// La lista de la izquierda y lo que se tiene delante.
+    fn el_cuerpo(&self, lateral: Option<AnyElement>, delante: AnyElement) -> Div {
+        div().flex_1().min_h_0().child(
+            h_resizable("cuerpo")
+                .with_state(&self.cuerpo)
+                .with_handle_appearance(asa())
+                .when_some(lateral, |cuerpo, lateral| {
+                    cuerpo.child(resizable_panel().size(px(270.)).size_range(px(210.)..px(460.)).fixed().child(lateral))
+                })
+                .child(resizable_panel().child(delante)),
+        )
+    }
+
     /// Cómo está la noche: entera al empezar, y con más viento cuanto más se trabaja.
     fn ambiente(&self, cx: &App) -> Ambiente {
         let solo_el_lanzador = self.mesa.cuantos() == 1 && self.mesa.activo().is_some_and(|hueco| hueco.cosa.es_el_lanzador());
@@ -1756,12 +1872,16 @@ impl Render for Taller {
         self.crestas.update(cx, |crestas, _| crestas.empieza());
         Duna::pon(self.ambiente(cx), cx);
         let t = cx.t();
+        let visor = self.visor.as_ref().map(|(visor, _)| visor.clone());
+        let a_solas = self.el_que_va_a_solas().filter(|_| visor.is_none());
         let delante = match (&self.comparando, self.lanzador.clone()) {
+            // A toda la ventana: lo de debajo ni se pinta, y así tampoco se le da con el ratón ni con el teclado.
+            _ if visor.is_some() || a_solas.is_some() => Empty.into_any_element(),
             (Some(comparar), _) if self.mesa.tapada() => self.pinta_lo_comparado(comparar, window, cx),
             (_, Some(lanzador)) if self.mesa.tapada() => self.pinta_el_principio(lanzador, cx),
             _ => self.pinta_la_mesa(window, cx),
         };
-        let lateral = self.memoria.lateral.then(|| self.lateral(cx).into_any_element());
+        let lateral = (self.memoria.lateral && visor.is_none() && a_solas.is_none()).then(|| self.lateral(cx).into_any_element());
         div()
             .v_flex()
             .relative()
@@ -1776,7 +1896,9 @@ impl Render for Taller {
             .on_action(cx.listener(Self::al_hilo_nuevo))
             .on_action(cx.listener(Self::al_terminal_nuevo))
             .on_action(cx.listener(Self::al_ver_cambios))
+            .on_action(cx.listener(Self::al_ver_la_memoria))
             .on_action(cx.listener(Self::al_ver_esquema))
+            .on_action(cx.listener(Self::al_ver_la_clase))
             .on_action(cx.listener(Self::al_cerrar_hueco))
             .on_action(cx.listener(Self::al_lateral))
             .on_action(cx.listener(Self::al_buscar_en_todos))
@@ -1790,35 +1912,31 @@ impl Render for Taller {
             .on_action(cx.listener(|este, _: &BuscaArchivo, window, cx| este.abre_paleta(true, window, cx)))
             .on_action(cx.listener(|este, _: &LetraMas, window, cx| este.cambia_letra(1., window, cx)))
             .on_action(cx.listener(|este, _: &LetraMenos, window, cx| este.cambia_letra(-1., window, cx)))
+            .on_action(cx.listener(Self::a_la_letra_de_siempre))
+            .on_action(cx.listener(Self::al_foco))
             .on_action(cx.listener(Self::al_escritorio))
             .on_action(cx.listener(Self::al_mandar))
             .on_action(cx.listener(Self::al_ir_hacia))
             .on_action(cx.listener(Self::al_agrandar))
             .on_action(cx.listener(|este, _: &MueveDerecha, _, cx| este.al_mover(true, cx)))
             .on_action(cx.listener(|este, _: &MueveIzquierda, _, cx| este.al_mover(false, cx)))
-            .child(self.barra(window, cx))
-            .child(
-                div().flex_1().min_h_0().child(
-                    h_resizable("cuerpo")
-                        .with_state(&self.cuerpo)
-                        .with_handle_appearance(asa())
-                        .when_some(lateral, |cuerpo, lateral| {
-                            cuerpo.child(
-                                resizable_panel().size(px(270.)).size_range(px(210.)..px(460.)).fixed().child(lateral),
-                            )
-                        })
-                        .child(resizable_panel().child(delante)),
-                ),
-            )
+            .map(|todo| match (visor, a_solas) {
+                (Some(visor), _) => todo.child(visor),
+                (_, Some(charla)) => todo.child(self.pinta_el_foco(charla, cx)),
+                _ => todo.child(self.barra(window, cx)).child(self.el_cuerpo(lateral, delante)),
+            })
             .children(self.las_carpetas_abiertas(cx))
+            .children(self.los_sitios_abiertos(cx))
             .children(self.el_gasto_abierto(cx))
+            .children(self.quien_te_necesita(cx))
             // Por delante también de lo que se mueve. El buscador, delante de «Tu sistema».
             .children(self.tu_sistema.as_ref().map(|(panel, _)| deferred(panel.clone()).with_priority(1)))
             .children(self.paleta.as_ref().map(|(paleta, _)| deferred(paleta.clone()).with_priority(1)))
-            .children(self.tus_ias.as_ref().map(|(panel, _)| deferred(panel.clone()).with_priority(1)))
             .children(self.ayuda.as_ref().map(|(panel, _)| deferred(panel.clone()).with_priority(1)))
+            .children(self.hoja.as_ref().map(|(panel, _)| deferred(panel.clone()).with_priority(1)))
             .children(self.el_panel_del_movil())
-            .children(self.claves.as_ref().map(|(ventana, _)| deferred(ventana.clone()).with_priority(1)))
+            .children(self.letra.as_ref().map(|(panel, _)| deferred(panel.clone()).with_priority(1)))
+            .children(self.agentes.as_ref().map(|(hoja, _)| deferred(hoja.clone()).with_priority(1)))
     }
 }
 

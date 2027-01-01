@@ -11,11 +11,12 @@ use gpui_kit::*;
 use super::{Paso, Situacion};
 use crate::efectos::{Fibra, Trazo, corre_hasta};
 use crate::ias::{Entra, Ia};
+use crate::idioma::t;
 use crate::tema::ConTintes as _;
 
 /// Los pasos de esa IA, hasta el último: ya se puede usar.
-pub(super) fn pasos(ia: Ia) -> &'static [&'static str] {
-    if ia.ficha().entra == Entra::SinCuenta { &["Instalar", "Lista"] } else { &["Instalar", "Entrar", "Lista"] }
+pub(super) fn pasos(ia: Ia) -> Vec<&'static str> {
+    if ia.ficha().entra == Entra::SinCuenta { vec![t!("Instalar"), t!("Lista")] } else { vec![t!("Instalar"), t!("Entrar"), t!("Lista")] }
 }
 
 /// Por dónde va: lo que está hecho, de 0 a 1, y el trozo en el que se trabaja.

@@ -9,9 +9,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::piezas::ANCHO;
-use super::{Conversacion, Recado, claude, estrecha};
+use super::{Conversacion, Recado, claude, estrecha, mientras};
 use crate::hilo::Estado;
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::motor::herramienta::recorta;
 use crate::motor::{Imagen, Orden, lee_a_mitad, suelta_lo_escrito};
 use crate::piezas::boton;
@@ -121,6 +122,7 @@ impl Conversacion {
             (Sale::Dentro, Some(motor)) => {
                 let imagenes: Vec<Imagen> = recado.adjuntos.iter().map(super::Adjunto::para_mandar).collect();
                 let texto = match self.hilo.ia {
+                    _ if self.solo_explica() => crate::clase::profe::dicho(&recado.texto),
                     Ia::Claude => claude::con_sus_agentes(&recado.texto, &self.sabe(cx).agentes),
                     _ => recado.texto.clone(),
                 };
@@ -209,13 +211,13 @@ impl Conversacion {
         let mut filas: Vec<AnyElement> = vec![];
         for (n, uno) in self.de_camino.van.iter().enumerate().filter(|(_, uno)| uno.luego != Luego::Fuera) {
             let cuando = match uno.luego {
-                Luego::Ya => "Lo deja todo y contesta",
-                _ if te_espera => "Lo lee cuando le contestes",
-                _ => "Lo lee al acabar este paso",
+                Luego::Ya => t!("Lo deja todo y contesta").into(),
+                _ if te_espera => t!("Lo lee cuando le contestes").into(),
+                _ => mientras::al_acabar_el_paso(self.lleva_este_paso()),
             };
             let id = uno.id.clone();
             let quita = se_suelta.then(|| {
-                boton(("quita-escrito", n), IconName::X, "Quitarlo, si aún no lo ha leído")
+                boton(("quita-escrito", n), IconName::X, t!("Quitarlo, si aún no lo ha leído"))
                     .xsmall()
                     .on_click(cx.listener(move |este, _, _, cx| este.quita(&id, cx)))
             });
@@ -223,8 +225,13 @@ impl Conversacion {
             filas.push(self.uno_sin_leer(&uno.recado, cuando, ancha, prisa, quita, cx));
         }
         for (n, recado) in self.cola.iter().enumerate() {
-            let cuando = if trabaja { "Lo lee en cuanto acabe" } else { "Sale con lo próximo que mandes" };
-            let quita = boton(("quita-cola", n), IconName::X, "Quitarlo").xsmall().on_click(cx.listener(move |este, _, _, cx| {
+            let cuando = match trabaja {
+                true => t!("Lo lee en cuanto acabe"),
+                false if self.dudas.hay() => t!("Sale en cuanto contestes"),
+                false => t!("Sale con lo próximo que mandes"),
+            }
+            .to_string();
+            let quita = boton(("quita-cola", n), IconName::X, t!("Quitarlo")).xsmall().on_click(cx.listener(move |este, _, _, cx| {
                 este.cola.remove(n);
                 cx.notify();
             }));
@@ -238,7 +245,7 @@ impl Conversacion {
     fn uno_sin_leer(
         &self,
         recado: &Recado,
-        cuando: &'static str,
+        cuando: String,
         ancha: bool,
         prisa: bool,
         quita: Option<Button>,
@@ -246,21 +253,21 @@ impl Conversacion {
     ) -> AnyElement {
         let t = cx.t();
         let dicho = match recado.texto.trim() {
-            "" => "Una imagen".to_string(),
+            "" => t!("Una imagen").to_string(),
             texto => recorta(&texto.replace('\n', " "), 200),
         };
         // Con un permiso delante, esa tecla es para permitir.
         let con_la_tecla = prisa && self.permisos.is_empty();
         let ya = prisa.then(|| {
-            let tecla = if con_la_tecla { " (Ctrl Intro)" } else { "" };
+            let tecla = if con_la_tecla { t!(" (Ctrl Intro)") } else { "" };
             Button::new("ya")
                 .ghost()
                 .xsmall()
-                .label("Ahora mismo")
-                .tooltip(format!("{cuando}. Así deja lo que hace y contesta ya{tecla}"))
+                .label(t!("Ahora mismo"))
+                .tooltip(t!("{cuando}. Así deja lo que hace y contesta ya{tecla}"))
                 .on_click(cx.listener(|este, _, _, cx| este.da_prisa(cx)))
         });
-        let tecla = (con_la_tecla && ancha).then(|| div().flex_none().text_xs().text_color(t.lana_tenue()).child("Ctrl Intro"));
+        let tecla = (con_la_tecla && ancha).then(|| div().flex_none().text_xs().text_color(t.lana_tenue()).child(t!("Ctrl Intro")));
         div()
             .h_flex()
             .gap_2()

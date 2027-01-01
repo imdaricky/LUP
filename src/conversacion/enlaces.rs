@@ -136,7 +136,7 @@ fn con_codigo(ruta: &str) -> String {
     escrito
 }
 
-fn sin_codigo(enlace: &str) -> String {
+pub(super) fn sin_codigo(enlace: &str) -> String {
     let mut bytes = Vec::with_capacity(enlace.len());
     let mut resto = enlace.as_bytes();
     while let Some((primero, siguen)) = resto.split_first() {

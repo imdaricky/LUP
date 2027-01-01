@@ -10,6 +10,7 @@ use gpui_kit::*;
 
 use super::Conversacion;
 use crate::charla::Pieza;
+use crate::idioma::t;
 
 /// La tarjeta de un permiso va detrás de todo lo hablado.
 pub(super) const TARJETA: usize = usize::MAX;
@@ -35,8 +36,9 @@ impl Conversacion {
     pub(super) fn se_copia(&self, zona: Div, cx: &Context<Self>) -> impl IntoElement + use<> {
         let (este, marcado) = (cx.weak_entity(), self.marcado.clone());
         zona.context_menu(move |mut menu, window, cx| {
-            if let Some(texto) = marcado.marcado(window, cx) {
-                menu = menu.item(marcado.opcion("Copiar", texto));
+            let elegido = marcado.marcado(window, cx);
+            if let Some(texto) = elegido.clone() {
+                menu = menu.item(marcado.opcion(t!("Copiar"), texto));
             }
             if let Some(pieza) = marcado.pieza_pulsada(cx) {
                 let (nombre, tal_cual) = este.read_with(cx, |este, _| este.de_un_mensaje(pieza)).unwrap_or_default();
@@ -46,8 +48,9 @@ impl Conversacion {
             if let Some(pieza) = marcado.pieza_pulsada(cx) {
                 menu = Self::al_menu(&este, menu, pieza, cx);
             }
+            menu = Self::recordar_al_menu(&este, menu, elegido, marcado.pieza_pulsada(cx), cx);
             let (este, marcado) = (este.clone(), marcado.clone());
-            menu.item(PopupMenuItem::new("Copiar toda la conversación").icon(Icon::new(IconName::Copy)).on_click(
+            menu.item(PopupMenuItem::new(t!("Copiar toda la conversación")).icon(Icon::new(IconName::Copy)).on_click(
                 move |_, window, cx| {
                     let todo = este.read_with(cx, |este, _| hablado(&este.la_charla().piezas, &este.quien_se_ve()));
                     marcado.copia(todo.unwrap_or_default(), window, cx);
@@ -60,13 +63,14 @@ impl Conversacion {
     fn de_un_mensaje(&self, pieza: usize) -> (&'static str, Option<String>) {
         match self.la_charla().piezas.get(pieza) {
             Some(Pieza::Persona { texto, .. } | Pieza::Respuesta { texto, .. }) => {
-                ("Copiar este mensaje", Some(texto.clone()))
+                (t!("Copiar este mensaje"), Some(texto.clone()))
             }
-            Some(Pieza::Aviso(_) | Pieza::Error(_)) => ("Copiar este aviso", None),
-            Some(Pieza::Lista(_)) => ("Copiar esta lista", None),
-            Some(Pieza::Resumido(resumen)) if !resumen.is_empty() => ("Copiar el resumen", Some(resumen.clone())),
-            Some(_) => ("Copiar este paso", None),
-            None => ("Copiar lo que pide", None),
+            Some(Pieza::Aviso(_) | Pieza::Error(_)) => (t!("Copiar este aviso"), None),
+            Some(Pieza::Lista(_)) => (t!("Copiar esta lista"), None),
+            Some(Pieza::Resumido(resumen)) if !resumen.is_empty() => (t!("Copiar el resumen"), Some(resumen.clone())),
+            Some(Pieza::Limpio(como)) => (t!("Copiar la nota"), Some(como.nota.clone())),
+            Some(_) => (t!("Copiar este paso"), None),
+            None => (t!("Copiar lo que pide"), None),
         }
     }
 }
@@ -77,7 +81,7 @@ pub(super) fn hablado(piezas: &[Pieza], ia: &str) -> String {
     let mut hablaba = "";
     for pieza in piezas {
         let (quien, texto) = match pieza {
-            Pieza::Persona { texto, .. } => ("Tú", texto.trim()),
+            Pieza::Persona { texto, .. } => (t!("Tú"), texto.trim()),
             Pieza::Respuesta { texto, .. } => (ia, texto.trim()),
             _ => continue,
         };
@@ -108,7 +112,7 @@ mod pruebas {
             charla.persona(texto.into(), 0);
             charla.piezas.remove(0)
         };
-        let respuesta = |texto: &str| Pieza::Respuesta { texto: texto.into(), acabada: true };
+        let respuesta = |texto: &str| Pieza::Respuesta { texto: texto.into(), acabada: true, cuando: None };
         let piezas = [
             persona("Arregla el pan"),
             respuesta("Voy a mirarlo.\n"),

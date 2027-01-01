@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use crate::idioma::t;
 use super::clave::Clave;
 use super::conocidos::Comprueba;
 use super::direccion::Direccion;
@@ -27,19 +28,19 @@ pub struct Probado {
 /// `Err` es que con esa clave no se puede usar, y por qué.
 pub fn prueba(proveedor: &Proveedor, clave: Option<&Clave>) -> Result<Probado, String> {
     let Some(direccion) = proveedor.direccion() else {
-        let dice = "OpenCode sabe usarlo, pero Lup no sabe probarlo: si la clave vale, se verá al empezar un hilo.";
+        let dice = t!("OpenCode sabe usarlo, pero Lup no sabe probarlo: si la clave vale, se verá al empezar un hilo.");
         return Ok(Probado { dice: dice.into(), modelos: vec![] });
     };
     let quien = direccion.servidor.clone();
     let falla = |fallo: Fallo| fallo.dicho(&quien);
     let en_casa = direccion.es_de_casa();
     let trae = pide(&la_lista(proveedor, &direccion, clave)).map_err(|fallo| match fallo {
-        Fallo::NoLlega if en_casa => format!("En {quien}:{} no contesta nadie. ¿Está abierto?", direccion.puerto),
+        Fallo::NoLlega if en_casa => t!("En {quien}:{} no contesta nadie. ¿Está abierto?", direccion.puerto),
         otro => falla(otro),
     })?;
     juzga(trae.estado, &quien)?;
     let Some(mut modelos) = lista::entiende(&trae.json()) else {
-        return Err(format!("{quien} contesta, pero no como se esperaba. Mira si la dirección es la compatible con OpenAI."));
+        return Err(t!("{quien} contesta, pero no como se esperaba. Mira si la dirección es la compatible con OpenAI."));
     };
     let segura = match proveedor.conocido().map(|uno| uno.comprueba) {
         Some(Comprueba::ConLaLista | Comprueba::NoHaceFalta) => true,
@@ -69,14 +70,14 @@ pub fn prueba(proveedor: &Proveedor, clave: Option<&Clave>) -> Result<Probado, S
 
 fn lo_que_ha_salido(cuantos: usize, segura: bool, con_clave: bool) -> String {
     let hay = match cuantos {
-        0 => "No dice qué modelos tiene.".into(),
-        1 => "Hay un modelo.".to_string(),
-        _ => format!("Hay {} modelos.", crate::piezas::con_puntos(cuantos as u64)),
+        0 => t!("No dice qué modelos tiene.").into(),
+        1 => t!("Hay un modelo.").to_string(),
+        _ => t!("Hay {} modelos.", crate::piezas::con_puntos(cuantos as u64)),
     };
     match (con_clave, segura) {
-        (true, true) => format!("La clave vale. {hay}"),
-        (true, false) => format!("Contesta. {hay} No dice si la clave vale: se verá al usarla."),
-        (false, _) => format!("Contesta. {hay}"),
+        (true, true) => t!("La clave vale. {hay}"),
+        (true, false) => t!("Contesta. {hay} No dice si la clave vale: se verá al usarla."),
+        (false, _) => t!("Contesta. {hay}"),
     }
 }
 
@@ -85,13 +86,13 @@ fn juzga(estado: u16, quien: &str) -> Result<(), String> {
     Err(match estado {
         200..=299 => return Ok(()),
         // Google contesta 400 a una clave que no conoce.
-        400 | 401 | 403 => format!("{quien} no acepta esa clave. Mira que esté entera y que siga activa en su página."),
-        402 => "La clave vale, pero la cuenta no tiene saldo.".into(),
-        404 | 405 => format!("En esa dirección de {quien} no hay nada. Mira si le falta algo, como «/v1»."),
-        429 => format!("{quien} dice que ya has pedido demasiado por ahora. Prueba en un rato."),
-        300..=399 => format!("{quien} manda a otra dirección, y ahí no se lleva tu clave. Pon la definitiva."),
-        500.. => format!("{quien} está fallando por su lado. Prueba en un rato."),
-        otro => format!("{quien} ha contestado algo que no se entiende ({otro})."),
+        400 | 401 | 403 => t!("{quien} no acepta esa clave. Mira que esté entera y que siga activa en su página."),
+        402 => t!("La clave vale, pero la cuenta no tiene saldo.").into(),
+        404 | 405 => t!("En esa dirección de {quien} no hay nada. Mira si le falta algo, como «/v1»."),
+        429 => t!("{quien} dice que ya has pedido demasiado por ahora. Prueba en un rato."),
+        300..=399 => t!("{quien} manda a otra dirección, y ahí no se lleva tu clave. Pon la definitiva."),
+        500.. => t!("{quien} está fallando por su lado. Prueba en un rato."),
+        otro => t!("{quien} ha contestado algo que no se entiende ({otro})."),
     })
 }
 

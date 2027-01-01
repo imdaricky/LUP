@@ -1,0 +1,41 @@
+{cual} es pública para Windows	{cual} is public for Windows
+Abre la cámara y enfoca el código.	Open the camera and point it at the code.
+Acaba de salir	Just left
+Añadir otro móvil	Add another phone
+Apagado. Nadie puede entrar.	Off. Nobody can connect.
+Apagar	Turn off
+Contexto limpio: sigue con una nota de lo de arriba.	Clean context: it carries on with a note of the above.
+Dejarlo apagado	Leave it off
+Dentro ahora	Connected now
+El móvil tiene que estar en la misma wifi que este ordenador. Lup no abre nada a internet.	Your phone has to be on the same Wi-Fi as this computer. Lup opens nothing to the internet.
+Encender	Turn on
+Encenderlo de todas formas	Turn it on anyway
+Encendido. Se apaga aquí, arriba en la barra o al cerrar Lup.	On. Turn it off here, up in the bar, or by closing Lup.
+Es como una llave: no lo enseñes ni lo mandes a nadie.	It's like a key: don't show it or send it to anyone.
+Es lo que pone en una cafetería o un hotel: puede haber desconocidos en la misma wifi, y alguno podría intentar colarse. Si es la de tu casa, cámbiala a privada en la configuración de red de Windows y vuelve aquí.	That's what a café or a hotel shows: there may be strangers on the same Wi-Fi, and one could try to get in. If it's your home network, switch it to private in the Windows network settings and come back.
+Esta red	This network
+Estuvo ayer	Was here yesterday
+Estuvo hace {hace}	Was here {hace} ago
+La primera vez, Windows preguntará si Lup puede usar la red. Di que sí solo en las redes privadas.	The first time, Windows will ask whether Lup may use the network. Say yes only on private networks.
+La red «{nombre}»	The network “{nombre}”
+Lee tus chats desde el móvil con cualquier IA, escríbeles, páralas y dales permiso. Sin cuentas: se enfoca un código y ya está.	Read your chats from your phone with any AI, write to them, stop them and give them permission. No accounts: point at a code and that's it.
+Lup en el móvil	Lup on your phone
+Lup está ocupado. Prueba otra vez.	Lup is busy. Try again.
+Mirando en qué red estás	Checking which network you're on
+Móvil	Phone
+No es una dirección de una red de casa.	It's not an address on a home network.
+No podrá volver a entrar sin un código nuevo	It won't be able to get back in without a new code
+Orden	Command
+Para volver a entrar desde uno de ellos, abre en él http://{sitio}	To get back in from one of them, open http://{sitio} on it
+Pon el móvil en la misma wifi.	Put your phone on the same Wi-Fi.
+Pueden entrar	Can connect
+Qué pide	What it asks for
+Quien entre podrá mandar mensajes a tus IA. Lo delicado y los ajustes siguen siendo cosa de este ordenador.	Whoever connects can send messages to your AIs. Delicate things and settings stay on this computer.
+Quitar {}	Remove {}
+Resultado	Result
+Sacar un código	Get a code
+Sigue en el ordenador	Continues on the computer
+Toca el enlace que sale.	Tap the link that appears.
+Toca un archivo de claves (.env): lo que hay dentro solo se ve en el ordenador.	It touches a file with keys (.env): what's inside is only shown on the computer.
+Vale para un móvil, {minutos} minutos más.	Works for one phone, for {minutos} more minutes.
+Vale para un móvil, menos de un minuto más.	Works for one phone, for less than a minute more.

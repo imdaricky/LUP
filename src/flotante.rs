@@ -386,7 +386,7 @@ pub struct Encaje {
 }
 
 /// Una letra sin mayúscula ni acento, que buscando no se ponen.
-fn llana(letra: char) -> char {
+pub fn llana(letra: char) -> char {
     match letra.to_lowercase().next().unwrap_or(letra) {
         'á' | 'à' => 'a',
         'é' | 'è' => 'e',

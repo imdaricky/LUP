@@ -9,6 +9,7 @@ use std::time::Duration;
 use gpui_kit::{App, AppContext as _, BackgroundExecutor, Global, TaskExt as _};
 use serde::{Deserialize, Serialize};
 
+use crate::clase;
 use crate::claves::{Claves, Entorno};
 use crate::copias::Copias;
 use crate::guardado::{self, Lectura};
@@ -51,11 +52,15 @@ impl Listas {
     /// Lo que acaba de decir un hilo. Se guarda para la próxima vez.
     pub fn apunta(ia: Ia, carpeta: &Path, dice: Capacidades, cx: &mut App) {
         let quien = quien(ia, carpeta, cx);
+        let dice = match cx.default_global::<Self>().sabidas.get(&quien).cloned() {
+            Some(sabia) => Claves::sin_perder(ia, dice, &sabia, cx),
+            None => dice,
+        };
         let sabe = cx.default_global::<Self>().sabidas.entry(quien.clone()).or_default();
         Arc::make_mut(sabe).junta(dice);
         let sabe = sabe.clone();
         let programa = Instaladas::de(ia, cx).map(|esta| esta.programa);
-        let claves = Claves::huella(ia, None, cx);
+        let claves = Claves::huella_de_todas(ia, cx);
         cx.background_spawn(async move {
             let guardada = Guardada {
                 carpeta: quien.1.clone(),
@@ -79,7 +84,24 @@ impl Listas {
     pub fn pide(ia: Ia, carpeta: &Path, mirando: bool, cx: &mut App) {
         // Mientras no se sepa dónde está el programa no se puede preguntar: ya se pedirá otra vez.
         if Instaladas::se_sabe(cx) {
-            Self::trae(quien(ia, carpeta, cx), ia == Ia::Claude || mirando, cx);
+            let puede = clase::no_deja(clase::puerta::Pide::Explica).is_none();
+            Self::trae(quien(ia, carpeta, cx), puede && (ia == Ia::Claude || mirando), cx);
+        }
+    }
+
+    /// Lo mismo con varias, y de una en una: abrir de golpe todas las IA del ordenador se nota. Cada vez que una contesta hay
+    /// que volver a llamar.
+    pub fn pide_por_turnos(ias: &[Ia], carpeta: &Path, cx: &mut App) {
+        ias.iter().for_each(|ia| Self::recuerda(*ia, carpeta, cx));
+        if !Instaladas::se_sabe(cx) || ias.iter().any(|ia| Self::preguntando(*ia, carpeta, cx)) {
+            return;
+        }
+        let sin_preguntar = |ia: &&Ia| {
+            let quien = quien(**ia, carpeta, cx);
+            cx.try_global::<Self>().and_then(|listas| listas.pedidas.get(&quien)) != Some(&true)
+        };
+        if let Some(ia) = ias.iter().find(sin_preguntar) {
+            Self::pide(*ia, carpeta, true, cx);
         }
     }
 
@@ -100,6 +122,8 @@ impl Listas {
     }
 
     fn trae(quien: Quien, preguntando: bool, cx: &mut App) {
+        // Preguntarle es abrirla en esa carpeta.
+        let preguntando = preguntando && crate::confianza::es_de_fiar(&quien.1);
         let antes = cx.try_global::<Self>().and_then(|listas| listas.pedidas.get(&quien).copied());
         if antes.is_some_and(|preguntada| preguntada || !preguntando) {
             return;
@@ -110,7 +134,7 @@ impl Listas {
             cx.default_global::<Self>().preguntando.insert(quien.clone());
         }
         // Con otras claves puestas, sus modelos son otros.
-        let claves = Claves::huella(quien.0, None, cx);
+        let claves = Claves::huella_de_todas(quien.0, cx);
         // Como se va a abrir después: si no, diría que se paga con una clave que Lup no le va a dejar usar.
         let paga = Claves::que_lleva(quien.0, None, None, &quien.1, cx).unwrap_or_default().paga;
         let lee = cx.background_spawn({
@@ -176,7 +200,7 @@ async fn pregunta(
         Habla::Comun(suyos) => (suyos.iter().map(ToString::to_string).collect(), Box::new(Acp::nueva(&donde, None))),
         Habla::SoloTerminal => return None,
     };
-    let arranque = Arranque { programa, argumentos, entorno: vec![], paga, carpeta: carpeta.clone() };
+    let arranque = Arranque { programa, argumentos, entorno: vec![], paga, carpeta: carpeta.clone(), puerto: None };
     let (_motor, sucesos) = Motor::arranca(&arranque, lengua).ok()?;
     let dice = async {
         let mut sabe = Capacidades::default();

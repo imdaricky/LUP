@@ -13,6 +13,8 @@ use std::path::Path;
 use super::indice::{self, Ficha, Puesto};
 use super::parche::{self, Trozo, huella};
 use crate::disco::{Clase, porque};
+use crate::idioma::{di, t};
+use crate::otro_lado;
 use crate::repo::{Tocado, en_bruto};
 
 /// Más grande que esto no se recuerda entero, y sin eso no se puede deshacer.
@@ -42,8 +44,8 @@ pub struct Quitado {
 fn abre(ruta: &Path) -> anyhow::Result<File> {
     const LEER: u32 = 1;
     let datos = ruta.symlink_metadata().map_err(|error| no_deja(ruta, error))?;
-    anyhow::ensure!(datos.is_file(), "«{}» no es un archivo corriente, y aquí no se toca.", nombre(ruta));
-    anyhow::ensure!(datos.len() <= CABE, "«{}» es demasiado grande para poder deshacerlo luego.", nombre(ruta));
+    anyhow::ensure!(datos.is_file(), t!("«{}» no es un archivo corriente, y aquí no se toca.", nombre(ruta)));
+    anyhow::ensure!(datos.len() <= CABE, t!("«{}» es demasiado grande para poder deshacerlo luego.", nombre(ruta)));
     // Mientras está abierto, los demás pueden leerlo y no escribirlo.
     let abierto = OpenOptions::new().read(true).write(true).share_mode(LEER).open(ruta);
     abierto.map_err(|error| no_deja(ruta, error))
@@ -51,8 +53,8 @@ fn abre(ruta: &Path) -> anyhow::Result<File> {
 
 fn no_deja(ruta: &Path, error: std::io::Error) -> anyhow::Error {
     match error.kind() {
-        std::io::ErrorKind::NotFound => anyhow::anyhow!(HA_CAMBIADO),
-        _ => anyhow::anyhow!("No se puede tocar «{}». {}", nombre(ruta), porque(error, Clase::de(ruta))),
+        std::io::ErrorKind::NotFound => anyhow::anyhow!(di(HA_CAMBIADO)),
+        _ => anyhow::anyhow!(t!("No se puede tocar «{}». {}", nombre(ruta), porque(error, Clase::de(ruta)))),
     }
 }
 
@@ -83,6 +85,7 @@ fn en_el_disco(ruta: &Path) -> anyhow::Result<Option<Vec<u8>>> {
 
 /// Deja un trozo como estaba antes. `vista` es la huella del archivo cuando se leyó lo que se está mirando.
 pub fn quita_trozo(raiz: &Path, tocado: &Tocado, trozo: &Trozo, vista: u64) -> anyhow::Result<Quitado> {
+    otro_lado::comprueba(raiz, &tocado.ruta)?;
     let ruta = raiz.join(&tocado.ruta);
     let puesto = Puesto::de(raiz, tocado)?;
     // Lo que haya preparado de ese trozo se guardaría luego aunque ya no esté en el archivo. Se piensa antes de tocar
@@ -93,8 +96,8 @@ pub fn quita_trozo(raiz: &Path, tocado: &Tocado, trozo: &Trozo, vista: u64) -> a
     };
     let mut archivo = abre(&ruta)?;
     let antes = lee(&mut archivo)?;
-    anyhow::ensure!(huella(&antes) == vista, HA_CAMBIADO);
-    let ahora = parche::sin(&antes, &[trozo]).ok_or_else(|| anyhow::anyhow!(HA_CAMBIADO))?;
+    anyhow::ensure!(huella(&antes) == vista, di(HA_CAMBIADO));
+    let ahora = parche::sin(&antes, &[trozo]).ok_or_else(|| anyhow::anyhow!(di(HA_CAMBIADO)))?;
     let ficha_antes = indice::ficha(raiz, &tocado.ruta)?;
     let ficha_ahora = match preparado {
         Some((ficha, lleva)) => Some(indice::escribe(raiz, &tocado.ruta, &ficha, &lleva)?),
@@ -105,7 +108,7 @@ pub fn quita_trozo(raiz: &Path, tocado: &Tocado, trozo: &Trozo, vista: u64) -> a
         return Err(no_deja(&ruta, error));
     }
     let uno = Uno { ruta: tocado.ruta.clone(), antes: Some(antes), ahora: Some(ahora), ficha_antes, ficha_ahora };
-    Ok(Quitado { archivos: vec![uno], que: format!("un trozo de {}", nombre(&ruta)) })
+    Ok(Quitado { archivos: vec![uno], que: t!("un trozo de {}", nombre(&ruta)) })
 }
 
 /// Deja un archivo como estaba en ese guardado, que casi siempre es el último («HEAD»). Uno que entonces no estaba se va a
@@ -122,15 +125,16 @@ pub fn quita_archivo(
     }
     let mut archivos = vec![];
     for ruta in std::iter::once(&tocado.ruta).chain(&tocado.antes) {
+        otro_lado::comprueba(raiz, ruta)?;
         let entera = raiz.join(ruta);
         let antes = en_el_disco(&entera)?;
         let es_el_visto = antes.as_ref().map_or(0, |dentro| huella(dentro)) == vista;
-        anyhow::ensure!(es_el_visto || *ruta != tocado.ruta, HA_CAMBIADO);
+        anyhow::ensure!(es_el_visto || *ruta != tocado.ruta, di(HA_CAMBIADO));
         // Donde estaba antes de cambiar de nombre puede haber ya otra cosa.
-        anyhow::ensure!(*ruta == tocado.ruta || antes.is_none(), "Donde estaba antes, en «{ruta}», ahora hay otro archivo.");
+        anyhow::ensure!(*ruta == tocado.ruta || antes.is_none(), t!("Donde estaba antes, en «{ruta}», ahora hay otro archivo."));
         let (ficha_ahora, entonces) = (indice::ficha_guardada(raiz, ruta)?, indice::ficha_en(raiz, guardado, ruta)?);
         let corriente = [&ficha_ahora, &entonces].into_iter().flatten().all(Ficha::es_archivo);
-        anyhow::ensure!(corriente, "«{ruta}» no es un archivo corriente, y aquí no se toca.");
+        anyhow::ensure!(corriente, t!("«{ruta}» no es un archivo corriente, y aquí no se toca."));
         let ahora = match entonces {
             // Con los finales de línea y lo demás que git le pone al sacarlo.
             Some(_) => Some(en_bruto(raiz, &["cat-file", "--filters", &format!("{guardado}:{ruta}")], b"")?),
@@ -142,11 +146,13 @@ pub fn quita_archivo(
     for uno in &archivos {
         pon(raiz, uno, true, &tira)?;
     }
-    Ok(Quitado { archivos, que: format!("lo que cambiaba en {}", nombre(Path::new(&tocado.ruta))) })
+    Ok(Quitado { archivos, que: t!("lo que cambiaba en {}", nombre(Path::new(&tocado.ruta))) })
 }
 
 /// Pone un archivo como quedó (`quita`) o como estaba, si nadie lo ha tocado desde entonces.
 fn pon(raiz: &Path, uno: &Uno, quita: bool, tira: &impl Fn(&Path, u64) -> Result<(), String>) -> anyhow::Result<()> {
+    // Otra vez, justo antes de tocarlo: entre quitar y deshacer, una carpeta puede haber pasado a ser un enlace.
+    otro_lado::comprueba(raiz, &uno.ruta)?;
     let ruta = raiz.join(&uno.ruta);
     let (hay, queda, ficha) = match quita {
         true => (&uno.antes, &uno.ahora, &uno.ficha_ahora),
@@ -155,11 +161,11 @@ fn pon(raiz: &Path, uno: &Uno, quita: bool, tira: &impl Fn(&Path, u64) -> Result
     match (hay, queda) {
         (Some(hay), Some(queda)) => {
             let mut archivo = abre(&ruta)?;
-            anyhow::ensure!(lee(&mut archivo)? == *hay, HA_CAMBIADO);
+            anyhow::ensure!(lee(&mut archivo)? == *hay, di(HA_CAMBIADO));
             escribe(&mut archivo, queda).map_err(|error| no_deja(&ruta, error))?;
         }
         (Some(hay), None) => {
-            anyhow::ensure!(en_el_disco(&ruta)?.as_ref() == Some(hay), HA_CAMBIADO);
+            anyhow::ensure!(en_el_disco(&ruta)?.as_ref() == Some(hay), di(HA_CAMBIADO));
             tira(&ruta, hay.len() as u64).map_err(|porque| anyhow::anyhow!(porque))?;
         }
         (None, Some(queda)) => {
@@ -169,7 +175,7 @@ fn pon(raiz: &Path, uno: &Uno, quita: bool, tira: &impl Fn(&Path, u64) -> Result
             // Si entretanto ha aparecido otro con ese nombre, no se pisa.
             let nuevo = OpenOptions::new().write(true).create_new(true).open(&ruta);
             let mut nuevo = nuevo.map_err(|error| match error.kind() {
-                std::io::ErrorKind::AlreadyExists => anyhow::anyhow!(HA_CAMBIADO),
+                std::io::ErrorKind::AlreadyExists => anyhow::anyhow!(di(HA_CAMBIADO)),
                 _ => no_deja(&ruta, error),
             })?;
             nuevo.write_all(queda).map_err(|error| no_deja(&ruta, error))?;
@@ -182,8 +188,9 @@ fn pon(raiz: &Path, uno: &Uno, quita: bool, tira: &impl Fn(&Path, u64) -> Result
 /// Vuelve a poner lo quitado. Si algo ha cambiado desde entonces, no toca nada.
 pub fn deshaz(raiz: &Path, quitado: &Quitado, tira: impl Fn(&Path, u64) -> Result<(), String>) -> anyhow::Result<()> {
     for uno in &quitado.archivos {
+        otro_lado::comprueba(raiz, &uno.ruta)?;
         let igual = en_el_disco(&raiz.join(&uno.ruta))? == uno.ahora && indice::ficha(raiz, &uno.ruta)? == uno.ficha_ahora;
-        anyhow::ensure!(igual, "«{}» ha cambiado desde entonces, así que no se ha tocado.", uno.ruta);
+        anyhow::ensure!(igual, t!("«{}» ha cambiado desde entonces, así que no se ha tocado.", uno.ruta));
     }
     quitado.archivos.iter().try_for_each(|uno| pon(raiz, uno, false, &tira))
 }
@@ -196,7 +203,7 @@ mod pruebas {
     use crate::cambios::indice::{Puesto, prepara, prepara_entero};
     use crate::cambios::leer::huella_en as huella_de;
     use crate::cambios::parche::{Trozo, lee};
-    use crate::repo::pruebas::{guarda_todo, pendiente, pon, repo_de_usar_y_tirar, tocado};
+    use crate::repo::pruebas::{Carpeta, enlaza, guarda_todo, pendiente, pon, repo_de_usar_y_tirar, tocado};
     use crate::repo::{self, Estado, Preparado, Tocado, en_bruto};
 
     fn borra(ruta: &Path, _: u64) -> Result<(), String> {
@@ -253,6 +260,45 @@ mod pruebas {
         // Y si ya no está, tampoco.
         std::fs::remove_file(base.join("a.txt")).unwrap();
         assert!(quita_trozo(&base, &archivo, &visto[0], vista).unwrap_err().to_string().contains("mientras lo mirabas"));
+    }
+
+    /// Para git, lo que se ve por un enlace es del proyecto. Quitarlo sería borrar o cambiar lo de otra carpeta.
+    #[test]
+    fn lo_que_esta_al_otro_lado_de_un_enlace_no_se_toca() {
+        let (base, fuera) = (repo_de_usar_y_tirar("quita-enlace"), Carpeta::nueva("quita-enlace-fuera"));
+        pon(&base, "web/pan.txt", &largo(&[]));
+        guarda_todo(&base, "base");
+        // La carpeta pasa a ser un enlace a otra, que tiene uno con el mismo nombre.
+        let suyo = largo(&[(3, "tres")]);
+        pon(&fuera, "pan.txt", &suyo);
+        pon(&fuera, "nuevo.txt", "mío\n");
+        std::fs::remove_dir_all(base.join("web")).unwrap();
+        enlaza(&base.join("web"), &fuera);
+        let cambiado = tocado("web/pan.txt", Estado::Cambiado);
+        let vista = huella_de(&base, "web/pan.txt");
+        for error in [
+            quita_trozo(&base, &cambiado, &trozos(&base, &cambiado)[0], vista).unwrap_err(),
+            quita_archivo(&base, &cambiado, "HEAD", vista, borra).unwrap_err(),
+            quita_archivo(&base, &tocado("web/nuevo.txt", Estado::Nuevo), "HEAD", huella_de(&base, "web/nuevo.txt"), borra).unwrap_err(),
+        ] {
+            assert!(error.to_string().contains("es un enlace a otra carpeta"), "{error}");
+        }
+        assert_eq!(lee_disco(&fuera, "pan.txt"), suyo);
+        assert_eq!(lee_disco(&fuera, "nuevo.txt"), "mío\n");
+    }
+
+    /// Y si la carpeta se cambia por un enlace después de quitar algo, deshacerlo tampoco escribe allí.
+    #[test]
+    fn deshacer_tampoco_pasa_por_un_enlace() {
+        let (base, fuera) = (repo_de_usar_y_tirar("quita-enlace-deshaz"), Carpeta::nueva("quita-enlace-deshaz-fuera"));
+        pon(&base, "pan.txt", "uno\n");
+        guarda_todo(&base, "base");
+        pon(&base, "web/nuevo.txt", "mío\n");
+        let quitado = quita_archivo(&base, &tocado("web/nuevo.txt", Estado::Nuevo), "HEAD", huella_de(&base, "web/nuevo.txt"), borra).unwrap();
+        std::fs::remove_dir_all(base.join("web")).ok();
+        enlaza(&base.join("web"), &fuera);
+        assert!(deshaz(&base, &quitado, borra).unwrap_err().to_string().contains("es un enlace a otra carpeta"));
+        assert!(!fuera.join("nuevo.txt").exists());
     }
 
     /// Si no, al guardar se guardaría algo que en el archivo ya no está.

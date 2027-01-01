@@ -8,13 +8,14 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
+use gpui_kit::component::{ActiveTheme as _, Theme, ThemeConfig, ThemeMode};
 use gpui_kit::*;
 use serde_json::json;
 
 use crate::duna::escena::{self, Luces};
 use crate::edicion;
 use crate::guardado::Tema;
+use crate::letra::Letras;
 
 pub const LETRA: &str = "Mona Sans";
 pub const FIJA: &str = "Cascadia Mono";
@@ -263,10 +264,10 @@ pub fn letras(cx: &App) {
 }
 
 /// Pone los tintes en toda la app: en lo nuestro y en las piezas del kit.
-pub fn pon(tintes: Tintes, letra: f32, cx: &mut App) {
+pub fn pon(tintes: Tintes, letras: Letras, cx: &mut App) {
     cx.set_global(tintes);
     let modo = if tintes.oscuro { ThemeMode::Dark } else { ThemeMode::Light };
-    match serde_json::from_value::<ThemeConfig>(configuracion(&tintes, letra)) {
+    match serde_json::from_value::<ThemeConfig>(configuracion(&tintes, letras)) {
         Ok(configuracion) => {
             let configuracion = Rc::new(configuracion);
             Theme::update(cx, |tema| {
@@ -283,6 +284,20 @@ pub fn pon(tintes: Tintes, letra: f32, cx: &mut App) {
     cx.refresh_windows();
 }
 
+/// La del código: los cambios, las órdenes y lo que contestan. Se elige aparte de la de leer.
+pub fn letra_de_codigo(cx: &App) -> Pixels {
+    cx.theme().mono_font_size
+}
+
+/// Lo que ocupa de alto cada una de sus líneas.
+pub fn alto_de_codigo(cx: &App) -> Pixels {
+    px((f32::from(letra_de_codigo(cx)) * 1.5).ceil())
+}
+
+pub fn de_codigo<T: Styled>(caja: T, cx: &App) -> T {
+    caja.font_family(FIJA).text_size(letra_de_codigo(cx)).line_height(alto_de_codigo(cx))
+}
+
 fn hex(color: u32) -> String {
     format!("#{color:06X}")
 }
@@ -292,15 +307,15 @@ fn velo(color: u32, opacidad: u8) -> String {
     format!("#{color:06X}{opacidad:02X}")
 }
 
-fn configuracion(t: &Tintes, letra: f32) -> serde_json::Value {
+fn configuracion(t: &Tintes, letras: Letras) -> serde_json::Value {
     let codigo = |color: u32| json!({"color": hex(color)});
     json!({
         "name": if t.oscuro { "Negro" } else { "Blanco" },
         "mode": if t.oscuro { "dark" } else { "light" },
-        "font.size": letra,
+        "font.size": letras.texto,
         "font.family": LETRA,
         "mono_font.family": FIJA,
-        "mono_font.size": letra - 1.5,
+        "mono_font.size": letras.codigo,
         "radius": f32::from(esquina(7.)) as u32,
         "radius.lg": f32::from(esquina(11.)) as u32,
         "shadow": false,
@@ -410,7 +425,7 @@ fn configuracion(t: &Tintes, letra: f32) -> serde_json::Value {
 
 #[cfg(test)]
 mod pruebas {
-    use super::{ARCH, BLANCO, BRASA, FOSFORO, NEGRO, ThemeConfig, Tintes, configuracion};
+    use super::{ARCH, BLANCO, BRASA, FOSFORO, Letras, NEGRO, ThemeConfig, Tintes, configuracion};
 
     const TODOS: [(&str, Tintes); 5] =
         [("Negro", NEGRO), ("Blanco", BLANCO), ("Fósforo", FOSFORO), ("Brasa", BRASA), ("Arch", ARCH)];
@@ -459,7 +474,7 @@ mod pruebas {
     #[test]
     fn el_kit_entiende_todos_los_temas() {
         for (_, t) in TODOS {
-            serde_json::from_value::<ThemeConfig>(configuracion(&t, 15.)).unwrap();
+            serde_json::from_value::<ThemeConfig>(configuracion(&t, Letras::de_serie())).unwrap();
         }
     }
 }

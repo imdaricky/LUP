@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::idioma::t;
 use crate::motor::claude::CON_PUNTOS;
 use crate::motor::{orden_sin_ventana, texto, textos};
 use crate::sistema;
@@ -45,7 +46,8 @@ impl AQuien {
     }
 
     fn pide(&self, solo_mira: bool) -> Result<Value, NoVuelve> {
-        let falla = |error: std::io::Error| NoVuelve::Falla(format!("No ha podido abrirse Claude: {error}"));
+        let falla = |error: std::io::Error| NoVuelve::Falla(t!("No ha podido abrirse Claude: {error}"));
+        crate::confianza::comprueba(&self.proyecto).map_err(falla)?;
         let mut orden = orden_sin_ventana(&self.claude);
         orden.args(argumentos(&self.sesion)).envs([CON_PUNTOS]).current_dir(&self.proyecto);
         orden.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
@@ -79,7 +81,7 @@ impl AQuien {
         }
         atadura.corta();
         hijo.wait().ok();
-        entiende(&dicho.map_err(|_| NoVuelve::Falla("Claude se ha cerrado, o tarda demasiado en contestar.".into()))?)
+        entiende(&dicho.map_err(|_| NoVuelve::Falla(t!("Claude se ha cerrado, o tarda demasiado en contestar.").into()))?)
     }
 }
 
@@ -119,7 +121,7 @@ fn entiende(linea: &Value) -> Result<Value, NoVuelve> {
     let porque = [texto(dicho, "error"), texto(respuesta, "error"), &textos(&linea["errors"]).join("\n")]
         .into_iter()
         .find(|porque| !porque.is_empty())
-        .unwrap_or("No ha dicho por qué.")
+        .unwrap_or(t!("No ha dicho por qué."))
         .to_string();
     Err(if porque.starts_with("No file checkpoint found") { NoVuelve::SinCopias } else { NoVuelve::Falla(en_llano(porque)) })
 }
@@ -127,13 +129,13 @@ fn entiende(linea: &Value) -> Result<Value, NoVuelve> {
 /// Lo que puede contestar, sacado de su programa.
 fn en_llano(porque: String) -> String {
     if porque.contains("still being copied") {
-        "Claude aún está guardando las copias de los archivos. Prueba otra vez en un momento.".into()
+        t!("Claude aún está guardando las copias de los archivos. Prueba otra vez en un momento.").into()
     } else if porque.contains("rewinding is not enabled") || porque.contains("Unsupported control request") {
-        "Esta versión de Claude Code no sabe devolver los archivos. Ponlo al día y prueba otra vez.".into()
+        t!("Esta versión de Claude Code no sabe devolver los archivos. Ponlo al día y prueba otra vez.").into()
     } else if porque.starts_with("No conversation found") {
-        "Claude ya no tiene guardada esta conversación.".into()
+        t!("Claude ya no tiene guardada esta conversación.").into()
     } else {
-        format!("Claude no ha podido: {porque}")
+        t!("Claude no ha podido: {porque}")
     }
 }
 

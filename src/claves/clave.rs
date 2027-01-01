@@ -2,6 +2,7 @@
 //! Una clave de pago, que no se deja imprimir: ni en un error, ni en un registro, ni por descuido.
 
 use std::fmt;
+use crate::idioma::t;
 
 /// Lo que se enseña de ella para reconocerla.
 const SE_VEN: usize = 4;
@@ -36,7 +37,7 @@ impl Clave {
 
 impl fmt::Debug for Clave {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("«clave tapada»")
+        f.write_str(t!("«clave tapada»"))
     }
 }
 

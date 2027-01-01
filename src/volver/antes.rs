@@ -76,6 +76,7 @@ pub fn trae(donde: Donde, arriba: Arriba, tope: u64) -> Traido {
         // Entre una conversación y la que empezó de cero va su raya; la que sigue tras un resumen ya trae la suya.
         if entera && !tramo.sigue && !pasado.is_empty() {
             pasado.push(Pasado::Suceso(Suceso::DeNuevo));
+            pasado.extend(tramo.limpio.clone().map(|como| Pasado::Suceso(Suceso::Limpio(como))));
         }
         if partes.is_empty() {
             desde = empieza;
@@ -222,6 +223,20 @@ pub mod pruebas {
         // Recién vaciada, lo que se ve es todo de la de antes.
         let traido = final_(&["a"], "aún no está", None);
         assert_eq!((se_ve(&traido.piezas).as_str(), traido.delante), ("uno |", 2));
+    }
+
+    #[test]
+    fn donde_siguio_con_el_contexto_limpio_sale_su_nota_y_no_lo_que_se_dijo_para_hacerla() {
+        let casa = Casa::nueva("limpio");
+        let pide = json!({"type": "user", "uuid": "9", "message": {"content": crate::largos::nota::pide(crate::ias::Ia::Claude)}});
+        let escribe = json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "<lup-nota>Pedido: pan</lup-nota>"}]}});
+        casa.escribe("a", &[tu("1", "uno"), pide, escribe]);
+        casa.escribe("b", &[tu("2", "dos")]);
+        let como = crate::largos::Limpieza { nota: "Pedido: pan".into(), de_lup: false, sesion: Some("a".into()), lleno: None };
+        let antes = [Tramo { limpio: Some(como.clone()), ..Tramo::entero("a") }];
+        let piezas = el_final(&casa.donde(), &antes, "b", None).piezas;
+        assert_eq!(se_ve(&[piezas[0].clone(), piezas[1].clone(), piezas[3].clone()]), "uno | dos");
+        assert_eq!((piezas.len(), &piezas[2]), (4, &Pieza::Limpio(como)));
     }
 
     #[test]

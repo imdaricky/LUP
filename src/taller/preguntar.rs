@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::{AlPrincipio, Puesto, Taller, Vivo};
 use crate::archivo::Archivo;
+use crate::idioma::t;
 use crate::piezas::nombre_de;
 
 impl Taller {
@@ -38,7 +39,7 @@ impl Taller {
         }
         if guardado {
             let nombre = nombre_de(&ruta);
-            let dicho = format!("«{nombre}» tenía cambios sin guardar y se ha guardado: la IA lo lee del disco.");
+            let dicho = t!("«{nombre}» tenía cambios sin guardar y se ha guardado: la IA lo lee del disco.");
             self.avisa(Notification::info(dicho), cx);
         }
     }

@@ -22,6 +22,7 @@ use crate::efectos::{Marca, Regla};
 use crate::hilo::Estado;
 use crate::gasto;
 use crate::ias::Ia;
+use crate::idioma::{en_ingles, Idioma, t};
 use crate::paleta::{Cosa, Dibujo, Eleccion, Grupo, Mando};
 use crate::piezas::{Pulsable as _, boton, hace, nombre_de};
 use crate::selector::colgador;
@@ -85,24 +86,24 @@ impl Taller {
                 })))
         };
         let primero = if vista == Vista::Hilos {
-            let boton = al_ancho("Hilo nuevo").child(dentro().child(rotulo("Hilo nuevo", false, &t)).child(tecla("Ctrl N", &t)));
+            let boton = al_ancho(t!("Hilo nuevo")).child(dentro().child(rotulo(t!("Hilo nuevo"), false, &t)).child(tecla(t!("Ctrl N"), &t)));
             self.renglon("nuevo", FIJOS, puesta(false), cx)
                 .child(boton.on_click(cx.listener(|este, _, window, cx| este.hilo_nuevo(window, cx))))
         } else {
-            pasa_a("Hilos", 0, Vista::Hilos, cx)
+            pasa_a(t!("Hilos"), 0, Vista::Hilos, cx)
         };
         let crea = |id: &'static str, icono: IconName, clase: Clase, cx: &mut Context<Self>| {
             boton(id, icono, id).on_click(cx.listener(move |este, _, window, cx| este.crea_aqui(clase, window, cx)))
         };
-        let archivos = pasa_a("Archivos", 2, Vista::Archivos, cx).when(vista == Vista::Archivos && con_carpeta, |fila| {
+        let archivos = pasa_a(t!("Archivos"), 2, Vista::Archivos, cx).when(vista == Vista::Archivos && con_carpeta, |fila| {
             // Van encima del renglón, que también se pulsa: lo de debajo no se entera.
             fila.child(div().flex_1()).child(
                 div()
                     .h_flex()
                     .gap_3()
                     .occlude()
-                    .child(crea("Archivo nuevo", IconName::FilePlus, Clase::Archivo, cx))
-                    .child(crea("Carpeta nueva", IconName::FolderPlus, Clase::Carpeta, cx)),
+                    .child(crea(t!("Archivo nuevo"), IconName::FilePlus, Clase::Archivo, cx))
+                    .child(crea(t!("Carpeta nueva"), IconName::FolderPlus, Clase::Carpeta, cx)),
             )
         });
         let (regla, deja) = (self.regla.clone(), self.regla.clone());
@@ -121,7 +122,7 @@ impl Taller {
                     deja.update(cx, |regla, cx| regla.raton(None, cx));
                 }
             })
-            .child(div().v_flex().flex_none().pt(px(14.)).pb_1().child(primero).child(pasa_a("Buscar", 1, Vista::Buscar, cx)).child(archivos))
+            .child(div().v_flex().flex_none().pt(px(14.)).pb_1().child(primero).child(pasa_a(t!("Buscar"), 1, Vista::Buscar, cx)).child(archivos))
             .child(match vista {
                 Vista::Hilos => self.lista_de_hilos(cx).into_any_element(),
                 Vista::Archivos => self.lista_de_archivos(cx).into_any_element(),
@@ -174,7 +175,7 @@ impl Taller {
                         .pt_3()
                         .text_sm()
                         .text_color(t.lana_tenue())
-                        .child("Aquí se quedan tus conversaciones, ordenadas por carpeta."),
+                        .child(t!("Aquí se quedan tus conversaciones, ordenadas por carpeta.")),
                 )
             })
             .children(self.memoria.proyectos.iter().map(|proyecto| self.carpeta(proyecto, cx)))
@@ -224,7 +225,7 @@ impl Taller {
                     })
                     .child(
                         div().h_flex().invisible().group_hover("carpeta", |b| b.visible()).child(
-                            boton(SharedString::from(format!("en-{clave}")), IconName::Plus, "Hilo nuevo en esta carpeta")
+                            boton(SharedString::from(format!("en-{clave}")), IconName::Plus, t!("Hilo nuevo en esta carpeta"))
                                 .xsmall()
                                 .on_click(cx.listener({
                                     let ruta = ruta.clone();
@@ -256,12 +257,12 @@ impl Taller {
                         let ruta = ruta.clone();
                         move |menu, _, _| {
                             let (este, otra, ruta, donde) = (este.clone(), este.clone(), ruta.clone(), ruta.clone());
-                            menu.item(PopupMenuItem::new("Trabajar aquí").icon(Icon::new(IconName::FolderOpen)).on_click(
+                            menu.item(PopupMenuItem::new(t!("Trabajar aquí")).icon(Icon::new(IconName::FolderOpen)).on_click(
                                 move |_, window, cx| {
                                     este.update(cx, |este, cx| este.pasa_a_proyecto(ruta.clone(), window, cx)).ok();
                                 },
                             ))
-                            .item(PopupMenuItem::new("Quitar de la lista").icon(Icon::new(IconName::Trash)).danger().on_click(
+                            .item(PopupMenuItem::new(t!("Quitar de la lista")).icon(Icon::new(IconName::Trash)).danger().on_click(
                                 move |_, window, cx| {
                                     otra.update(cx, |este, cx| este.pregunta_por_la_carpeta(donde.clone(), window, cx)).ok();
                                 },
@@ -271,13 +272,13 @@ impl Taller {
             )
             .children(filas)
             .when(!plegado && total == 0, |caja| {
-                caja.child(div().pl(px(SANGRIA)).py_1().text_sm().text_color(t.lana_tenue()).child("Sin hilos todavía"))
+                caja.child(div().pl(px(SANGRIA)).py_1().text_sm().text_color(t.lana_tenue()).child(t!("Sin hilos todavía")))
             })
             .when(!plegado && sobran > 0, |caja| {
                 caja.child(
                     div()
                         .id(SharedString::from(format!("mas-{clave}")))
-                        .pulsable(format!("Ver {sobran} más"))
+                        .pulsable(t!("Ver {sobran} más"))
                         .h_flex()
                         .h(px(32.))
                         .pl(px(SANGRIA))
@@ -285,7 +286,7 @@ impl Taller {
                         .text_color(t.lana_tenue())
                         .cursor_pointer()
                         .hover(|mas| mas.text_color(t.lana()))
-                        .child(format!("Ver {sobran} más"))
+                        .child(t!("Ver {sobran} más"))
                         .on_click(cx.listener(move |este, _, _, cx| {
                             este.enteros.insert(ruta.clone());
                             cx.notify();
@@ -297,17 +298,17 @@ impl Taller {
     fn pregunta_por_la_carpeta(&mut self, proyecto: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let este = cx.entity().downgrade();
         let (hilos, terminales) = self.a_medias(|hilo| Copias::proyecto_de(&hilo.proyecto, cx) == proyecto, cx);
-        let mut detalle = "Se van sus hilos de aquí. La carpeta y sus archivos no se tocan.".to_string();
+        let mut detalle = t!("Se van sus hilos de aquí. La carpeta y sus archivos no se tocan.").to_string();
         if Copias::todas(cx).iter().any(|copia| copia.proyecto == proyecto) {
-            detalle.push_str(" Las copias que tenga se quedan en el disco: las encuentras con Ctrl K.");
+            detalle.push_str(t!(" Las copias que tenga se quedan en el disco: las encuentras con Ctrl K."));
         }
         if let Some(corta) = super::que_se_corta(&hilos, &[], 0, &terminales) {
             detalle = format!("{detalle}\n{corta}");
         }
         super::pregunta(
-            format!("Quitar «{}» de la lista", nombre_de(&proyecto)),
+            t!("Quitar «{}» de la lista", nombre_de(&proyecto)),
             detalle,
-            "Quitarla",
+            t!("Quitarla"),
             window,
             cx,
             move |window, cx| {
@@ -333,9 +334,9 @@ impl Taller {
         let palabra = self.palabra(id, cx);
         let cuando = if hilo.ia == Ia::Terminal { String::new() } else { hace(hilo.cuando) };
         let con_quien = if hilo.ia == Ia::Terminal { "PowerShell" } else { hilo.ia.nombre() };
-        let en_copia = Copias::de(&hilo.proyecto, cx).map(|copia| match copia.de == con_quien {
-            true => ", en su copia".to_string(),
-            false => format!(", en la copia de {}", copia.de),
+        let en_copia = Copias::de(&hilo.proyecto, cx).map(|copia| match copia.de.starts_with(con_quien) {
+            true => t!(", en su copia{}", copia.con_su_puerto()),
+            false => t!(", en la copia de {}{}", copia.de, copia.con_su_puerto()),
         });
         let con_quien = format!("{con_quien}{}", en_copia.unwrap_or_default());
         let resumen = match self.vivos.get(&id) {
@@ -423,7 +424,7 @@ impl Taller {
     /// Si se mira una copia del proyecto, de quién es.
     pub(super) fn de_que_copia(&self, cx: &App) -> Option<Div> {
         let copia = self.en_copia.as_ref()?;
-        let dicho = format!("Los de la copia de {}", copia.de);
+        let dicho = t!("Los de la copia de {}", copia.de);
         Some(div().flex_none().pl(px(SANGRIA)).pr_3().pb_2().text_sm().text_color(cx.t().lana_tenue()).child(dicho))
     }
 
@@ -433,7 +434,7 @@ impl Taller {
     fn pie_del_lateral(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.t();
         let este = cx.entity().downgrade();
-        let (tema, letra, en_discord) = (self.memoria.tema, self.memoria.letra, self.memoria.discord);
+        let (tema, idioma, en_discord) = (self.memoria.tema, self.memoria.idioma, self.memoria.discord);
         div()
             .v_flex()
             .flex_none()
@@ -445,54 +446,63 @@ impl Taller {
                     .ghost()
                     .small()
                     .ml(px(-8.))
-                    .accessibility_label("Ajustes")
-                    .child(div().text_base().text_color(t.lana_media()).child("Ajustes"))
-                    .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
-                    let (ias, claves, ayuda) = (este.clone(), este.clone(), este.clone());
+                    .accessibility_label(t!("Ajustes"))
+                    .child(div().text_base().text_color(t.lana_media()).child(t!("Ajustes")))
+                    .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, window, cx| {
+                    let (ias, ayuda) = (este.clone(), este.clone());
                     let (sistema, movil) = (este.clone(), este.clone());
+                    let (largos, memoria) = (este.clone(), este.clone());
                     let menu = menu
-                        .item(PopupMenuItem::new("Tus IA").icon(Icon::new(IconName::Bot)).on_click(move |_, window, cx| {
+                        .item(PopupMenuItem::new(t!("Agentes")).icon(Icon::new(IconName::Bot)).on_click(move |_, window, cx| {
                             ias.update(cx, |este, cx| este.abre_tus_ias(None, None, window, cx)).ok();
                         }))
-                        .item(PopupMenuItem::new("Claves y proveedores").icon(Icon::new(IconName::KeyRound)).on_click(
-                            move |_, window, cx| {
-                                claves.update(cx, |este, cx| este.abre_las_claves(window, cx)).ok();
-                            },
-                        ))
-                        .item(PopupMenuItem::new("El lobo te ayuda").icon(Icon::new(IconName::Sparkles)).on_click(
+                        .item(PopupMenuItem::new(t!("El lobo te ayuda")).icon(Icon::new(IconName::Sparkles)).on_click(
                             move |_, window, cx| {
                                 ayuda.update(cx, |este, cx| este.abre_la_ayuda(window, cx)).ok();
                             },
                         ))
-                        .item(PopupMenuItem::new("Tu sistema").icon(Icon::new(IconName::SlidersHorizontal)).on_click(
+                        .item(PopupMenuItem::new(t!("Chats largos")).icon(Icon::new(IconName::FoldVertical)).on_click(
+                            move |_, window, cx| {
+                                largos.update(cx, |este, cx| este.abre_los_largos(window, cx)).ok();
+                            },
+                        ))
+                        .item(PopupMenuItem::new(t!("Memoria del proyecto")).icon(Icon::new(IconName::Brain)).on_click(
+                            move |_, window, cx| {
+                                memoria.update(cx, |este, cx| este.abre_la_memoria(String::new(), window, cx)).ok();
+                            },
+                        ))
+                        .item(PopupMenuItem::new(t!("Tu sistema")).icon(Icon::new(IconName::SlidersHorizontal)).on_click(
                             move |_, window, cx| {
                                 sistema.update(cx, |este, cx| este.abre_tu_sistema(window, cx)).ok();
                             },
                         ))
-                        .item(PopupMenuItem::new("Lup en el móvil").icon(Icon::new(IconName::Smartphone)).on_click(
+                        .item(PopupMenuItem::new(t!("Lup en el móvil")).icon(Icon::new(IconName::Smartphone)).on_click(
                             move |_, window, cx| {
                                 movil.update(cx, |este, cx| este.abre_el_movil(window, cx)).ok();
                             },
-                        ))
-                        .separator();
+                        ));
+                    let menu = super::sin_ti::en_el_menu(menu, window, cx).separator();
                     let menu = Tema::los_que_hay().into_iter().fold(menu, |menu, cual| {
                         let este = este.clone();
                         menu.item(PopupMenuItem::new(cual.nombre()).checked(tema == cual).on_click(move |_, window, cx| {
                             este.update(cx, |este, cx| este.cambia_tema(cual, window, cx)).ok();
                         }))
                     });
-                    let menu = [("Letra más grande", 1.), ("Letra más pequeña", -1.)].into_iter().fold(
-                        menu.separator().label(format!("Letra a {letra}")),
-                        |menu, (nombre, paso)| {
-                            let este = este.clone();
-                            menu.item(PopupMenuItem::new(nombre).on_click(move |_, window, cx| {
-                                este.update(cx, |este, cx| este.cambia_letra(paso, window, cx)).ok();
-                            }))
-                        },
+                    let menu = Idioma::TODOS.into_iter().fold(menu.separator().label(t!("Idioma")), |menu, cual| {
+                        let este = este.clone();
+                        menu.item(PopupMenuItem::new(cual.nombre()).checked(idioma == cual).on_click(move |_, _, cx| {
+                            este.update(cx, |este, cx| este.cambia_idioma(cual, cx)).ok();
+                        }))
+                    });
+                    let letra = este.clone();
+                    let menu = menu.separator().item(
+                        PopupMenuItem::new(t!("Tamaño de la letra")).icon(Icon::new(IconName::ALargeSmall)).on_click(move |_, window, cx| {
+                            letra.update(cx, |este, cx| este.abre_la_letra(window, cx)).ok();
+                        }),
                     );
                     let este = este.clone();
                     menu.when(Discord::se_puede(), |menu| {
-                        menu.separator().item(PopupMenuItem::new("Que se vea en Discord").checked(en_discord).on_click(
+                        menu.separator().item(PopupMenuItem::new(t!("Que se vea en Discord")).checked(en_discord).on_click(
                             move |_, _, cx| {
                                 este.update(cx, |este, cx| este.cambia_discord(cx)).ok();
                             },
@@ -504,15 +514,15 @@ impl Taller {
 
     /// Una línea por IA. Al tocarlas sale el detalle.
     fn lo_gastado(&self, cx: &mut Context<Self>) -> Div {
-        let gastos = self.gastos();
-        if gastos.is_empty() {
+        let (gastos, abiertos) = (self.gastos(), self.los_abiertos(cx).len());
+        if gastos.is_empty() && abiertos == 0 {
             return div();
         }
         let t = cx.t();
         let percha = self.gasto.as_ref().map(|(detalle, _)| detalle.read(cx).percha());
         let lineas = div()
             .id("lo-gastado")
-            .pulsable("Lo que llevas gastado de tu plan")
+            .pulsable(if gastos.is_empty() { t!("Lo que ocupan los chats abiertos") } else { t!("Lo que llevas gastado de tu plan") })
             .v_flex()
             .pl(px(SANGRIA))
             .pr_4()
@@ -521,6 +531,7 @@ impl Taller {
             .when(percha.is_some(), |lineas| lineas.bg(t.roce().opacity(0.6)))
             .hover(|lineas| lineas.bg(t.roce().opacity(0.6)))
             .children(gastos.iter().filter_map(|gasto| gasto::linea(gasto, cx)))
+            .children(gastos.is_empty().then(|| gasto::ocupan::linea(abiertos, cx)))
             .on_click(cx.listener(|este, _, window, cx| este.abre_el_gasto(window, cx)));
         colgador(percha, lineas).w_full().min_w_0()
     }
@@ -553,7 +564,7 @@ impl Taller {
 
     pub(super) fn el_gasto_abierto(&self, cx: &mut Context<Self>) -> Option<Deferred> {
         let (detalle, _) = self.gasto.as_ref()?;
-        gasto::Detalle::flota(detalle, self.gastos(), cx)
+        gasto::Detalle::flota(detalle, self.gastos(), self.los_abiertos(cx), cx)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -581,12 +592,12 @@ impl Taller {
                     nombre: self.titulo(hilo.id, cx),
                     detalle: if palabra.is_empty() {
                         let donde = nombre_de(Copias::proyecto_de(&hilo.proyecto, cx));
-                        let su_copia = if Copias::de(&hilo.proyecto, cx).is_some() { "su copia de " } else { "" };
-                        format!("{} en {su_copia}{donde}", hilo.ia.nombre())
+                        let su_copia = if Copias::de(&hilo.proyecto, cx).is_some() { t!("su copia de ") } else { "" };
+                        t!("{} en {su_copia}{donde}", hilo.ia.nombre())
                     } else {
                         format!("{}, {}", hilo.ia.nombre(), palabra.to_lowercase())
                     },
-                    palabras: "hilo conversacion",
+                    palabras: t!("hilo conversacion"),
                     tecla: "",
                     eleccion: Eleccion::Hilo(hilo.id),
                 }
@@ -601,7 +612,7 @@ impl Taller {
                 dibujo: Dibujo::Icono(IconName::Folder),
                 nombre: nombre_de(proyecto),
                 detalle: proyecto.display().to_string(),
-                palabras: "carpeta proyecto",
+                palabras: t!("carpeta proyecto"),
                 tecla: "",
                 eleccion: Eleccion::Proyecto(proyecto.clone()),
             })
@@ -610,7 +621,7 @@ impl Taller {
         // Sin agentes no hay nada que enseñar.
         let con_agentes = self.quien_tiene_agentes(cx).is_some();
         mandos.retain(|cosa| con_agentes || cosa.eleccion != Eleccion::Mando(Mando::Esquema));
-        [("Hilos", hilos), ("Copias", copias), ("Hacer", mandos), ("Carpetas", proyectos)]
+        [(t!("Hilos"), hilos), (t!("Copias"), copias), (t!("Hacer"), mandos), (t!("Carpetas"), proyectos)]
             .into_iter()
             .filter(|(_, cosas): &(_, Vec<Cosa>)| !cosas.is_empty())
             .map(|(nombre, cosas)| Grupo { nombre, cosas })
@@ -631,7 +642,7 @@ fn las_copias(todas: &[Copia]) -> Vec<Cosa> {
         .into_iter()
         .map(|suyas| {
             let de: Vec<&str> = suyas.iter().map(|copia| copia.de.as_str()).collect();
-            let que = if suyas.len() == 1 { "Ver la copia de" } else { "Comparar las copias de" };
+            let que = if suyas.len() == 1 { t!("Ver la copia de") } else { t!("Comparar las copias de") };
             Cosa {
                 dibujo: Dibujo::Icono(IconName::GitCompareArrows),
                 nombre: if suyas[0].titulo.is_empty() {
@@ -639,8 +650,8 @@ fn las_copias(todas: &[Copia]) -> Vec<Cosa> {
                 } else {
                     format!("{que} «{}»", suyas[0].titulo)
                 },
-                detalle: format!("{} en {}", de.join(", "), nombre_de(&suyas[0].proyecto)),
-                palabras: "git worktree ramas quitar quedarme",
+                detalle: t!("{} en {}", de.join(", "), nombre_de(&suyas[0].proyecto)),
+                palabras: t!("git worktree ramas quitar quedarme"),
                 tecla: "",
                 eleccion: Eleccion::Comparar(suyas[0].encargo),
             }
@@ -659,85 +670,108 @@ fn mandos(en_el_principio: bool) -> Vec<Cosa> {
         eleccion: Eleccion::Mando(mando),
     };
     let mut mandos = vec![
-        mando(IconName::House, "Volver al principio", "inicio casa lobo logo portada", "Alt Inicio", Mando::Principio),
-        mando(IconName::SquarePen, "Hilo nuevo", "empezar conversacion ia chat", "Ctrl N", Mando::HiloNuevo),
-        mando(IconName::SquareTerminal, "Terminal nuevo", "consola powershell", "Ctrl Mayús T", Mando::TerminalNuevo),
+        mando(IconName::House, t!("Volver al principio"), t!("inicio casa lobo logo portada"), t!("Alt Inicio"), Mando::Principio),
+        mando(IconName::SquarePen, t!("Hilo nuevo"), t!("empezar conversacion ia chat"), t!("Ctrl N"), Mando::HiloNuevo),
+        mando(IconName::SquareTerminal, t!("Terminal nuevo"), t!("consola powershell"), t!("Ctrl Mayús T"), Mando::TerminalNuevo),
         mando(
             IconName::TextSearch,
-            "Buscar en todos los archivos",
-            "encontrar reemplazar cambiar texto codigo",
-            "Ctrl Mayús F",
+            t!("Buscar en todos los archivos"),
+            t!("encontrar reemplazar cambiar texto codigo"),
+            t!("Ctrl Mayús F"),
             Mando::Buscar,
         ),
-        mando(IconName::GitCompareArrows, "Ver los cambios", "git diff commit guardar", "Ctrl Mayús G", Mando::Cambios),
+        mando(IconName::GitCompareArrows, t!("Ver los cambios"), t!("git diff commit guardar"), t!("Ctrl Mayús G"), Mando::Cambios),
         mando(
             IconName::Workflow,
-            "Ver el esquema de los agentes",
-            "diagrama mapa subagentes orquestador quien hace que en vivo",
-            "Ctrl Mayús E",
+            t!("Ver el esquema de los agentes"),
+            t!("diagrama mapa subagentes orquestador quien hace que en vivo"),
+            t!("Ctrl Mayús E"),
             Mando::Esquema,
         ),
-        mando(IconName::FolderPlus, "Trabajar en otra carpeta", "abrir proyecto", "", Mando::OtraCarpeta),
+        mando(IconName::FolderPlus, t!("Trabajar en otra carpeta"), t!("abrir proyecto"), "", Mando::OtraCarpeta),
         mando(
             IconName::Bot,
-            "Tus IA",
-            "cuenta conectar entrar instalar anadir actualizar poner al dia login modelos",
+            t!("Agentes"),
+            t!("tus ia cuenta conectar entrar instalar anadir actualizar poner al dia login modelos"),
             "",
             Mando::TusIas,
         ),
         mando(
             IconName::KeyRound,
-            "Claves y proveedores",
-            "api key propia openrouter vercel near openai anthropic google deepseek qwen ollama modelo pagar por uso",
+            t!("Agentes: claves y modelos locales"),
+            t!("claves y proveedores api key propia ordenador lm studio openrouter vercel near openai anthropic google deepseek qwen ollama modelo pagar por uso"),
             "",
             Mando::Claves,
         ),
         mando(
             IconName::Sparkles,
-            "El lobo te ayuda",
-            "titulos claros nombres chats pasos lista modelo barato haiku automatico ajustes",
+            t!("El lobo te ayuda"),
+            t!("titulos claros nombres chats pasos lista modelo barato haiku automatico ajustes"),
             "",
             Mando::Ayuda,
         ),
         mando(
+            IconName::FoldVertical,
+            t!("Chats largos"),
+            t!("contexto limpio nota cache resumir lleno copia conversaciones claude 30 dias ajustes"),
+            "",
+            Mando::Largos,
+        ),
+        mando(
+            IconName::Brain,
+            t!("Memoria del proyecto"),
+            t!("recordar notas recuerdos apuntar saber ajustes"),
+            "",
+            Mando::Memoria,
+        ),
+        mando(
             IconName::SlidersHorizontal,
-            "Tu sistema",
-            "ajustes configurar instrucciones claude.md agents.md variables env claves permisos conexiones mcp habilidades skills ordenes agentes ganchos hooks scripts",
+            t!("Tu sistema"),
+            t!("ajustes configurar instrucciones claude.md agents.md variables env claves permisos conexiones mcp habilidades skills ordenes agentes ganchos hooks scripts"),
             "",
             Mando::TuSistema,
         ),
         mando(
             IconName::Smartphone,
-            "Lup en el móvil",
-            "telefono iphone android wifi codigo qr seguir distancia lejos enlazar vincular remoto",
+            t!("Lup en el móvil"),
+            t!("telefono iphone android wifi codigo qr seguir distancia lejos enlazar vincular remoto"),
             "",
             Mando::Movil,
         ),
-        mando(IconName::PanelLeft, "Enseñar o esconder la lista", "barra lateral", "Ctrl B", Mando::Lateral),
-        mando(IconName::X, "Cerrar este panel", "quitar hueco columna mesa", "Ctrl W", Mando::CierraHueco),
-        mando(IconName::Maximize2, "Agrandar este panel, o volver a verlos todos", "pantalla completa maximizar solo", "Alt F", Mando::Agranda),
-        mando(IconName::Columns2, "Ir al escritorio 1", "espacio de trabajo workspace", "Alt 1", Mando::Escritorio(0)),
-        mando(IconName::Columns2, "Ir al escritorio 2", "espacio de trabajo workspace", "Alt 2", Mando::Escritorio(1)),
-        mando(IconName::Columns2, "Ir al escritorio 3", "espacio de trabajo workspace", "Alt 3", Mando::Escritorio(2)),
-        mando(IconName::ArrowRight, "Llevar este panel al escritorio 1", "mover workspace", "Alt Mayús 1", Mando::Manda(0)),
-        mando(IconName::ArrowRight, "Llevar este panel al escritorio 2", "mover workspace", "Alt Mayús 2", Mando::Manda(1)),
-        mando(IconName::ArrowRight, "Llevar este panel al escritorio 3", "mover workspace", "Alt Mayús 3", Mando::Manda(2)),
-        mando(IconName::AArrowUp, "Letra más grande", "tamaño zoom", "Ctrl +", Mando::LetraMas),
-        mando(IconName::AArrowDown, "Letra más pequeña", "tamaño zoom", "Ctrl −", Mando::LetraMenos),
+        mando(IconName::PanelLeft, t!("Enseñar o esconder la lista"), t!("barra lateral"), t!("Ctrl B"), Mando::Lateral),
+        mando(IconName::X, t!("Cerrar este panel"), t!("quitar hueco columna mesa"), t!("Ctrl W"), Mando::CierraHueco),
+        mando(IconName::Maximize2, t!("Agrandar este panel, o volver a verlos todos"), t!("pantalla completa maximizar solo"), t!("Alt F"), Mando::Agranda),
+        mando(IconName::Minimize2, t!("Ver solo este chat, o volver a verlo todo"), t!("foco concentrarse centrado sin barras zen"), "Alt C", Mando::Foco),
+        mando(IconName::Columns2, t!("Ir al escritorio 1"), t!("espacio de trabajo workspace"), t!("Alt 1"), Mando::Escritorio(0)),
+        mando(IconName::Columns2, t!("Ir al escritorio 2"), t!("espacio de trabajo workspace"), t!("Alt 2"), Mando::Escritorio(1)),
+        mando(IconName::Columns2, t!("Ir al escritorio 3"), t!("espacio de trabajo workspace"), t!("Alt 3"), Mando::Escritorio(2)),
+        mando(IconName::ArrowRight, t!("Llevar este panel al escritorio 1"), t!("mover workspace"), t!("Alt Mayús 1"), Mando::Manda(0)),
+        mando(IconName::ArrowRight, t!("Llevar este panel al escritorio 2"), t!("mover workspace"), t!("Alt Mayús 2"), Mando::Manda(1)),
+        mando(IconName::ArrowRight, t!("Llevar este panel al escritorio 3"), t!("mover workspace"), t!("Alt Mayús 3"), Mando::Manda(2)),
+        mando(IconName::ALargeSmall, t!("Tamaño de la letra"), t!("fuente grande pequeña codigo chat zoom"), "", Mando::Letra),
+        mando(IconName::AArrowUp, t!("Letra más grande"), t!("tamaño zoom"), t!("Ctrl +"), Mando::LetraMas),
+        mando(IconName::AArrowDown, t!("Letra más pequeña"), t!("tamaño zoom"), t!("Ctrl −"), Mando::LetraMenos),
     ];
     mandos.extend(Tema::los_que_hay().map(|tema| {
         let (icono, nombre, palabras) = match tema {
-            Tema::Negro => (IconName::Moon, "Tema Noche", "oscuro negro duna"),
-            Tema::Blanco => (IconName::Sun, "Tema Blanco", "claro dia"),
-            Tema::Sistema => (IconName::Monitor, "El tema que tenga Windows", "automatico sistema"),
-            Tema::Brasa => (IconName::Palette, "Color brasa", "tema naranja duna"),
-            Tema::Fosforo => (IconName::Palette, "Color fósforo", "tema verde"),
-            Tema::Arch => (IconName::Palette, "Color arch", "tema azul linux"),
+            Tema::Negro => (IconName::Moon, t!("Tema Noche"), t!("oscuro negro duna")),
+            Tema::Blanco => (IconName::Sun, t!("Tema Blanco"), t!("claro dia")),
+            Tema::Sistema => (IconName::Monitor, t!("El tema que tenga Windows"), t!("automatico sistema")),
+            Tema::Brasa => (IconName::Palette, t!("Color brasa"), t!("tema naranja duna")),
+            Tema::Fosforo => (IconName::Palette, t!("Color fósforo"), t!("tema verde")),
+            Tema::Arch => (IconName::Palette, t!("Color arch"), t!("tema azul linux")),
         };
         mando(icono, nombre, palabras, "", Mando::Tema(tema))
     }));
+    mandos.splice(3..3, super::clase::mandos());
+    // Quien no entiende el que hay tiene que poder dar con el suyo.
+    mandos.push(if en_ingles() {
+        mando(IconName::Languages, "Lup en español", "idioma language spanish espanol", "", Mando::Idioma(Idioma::Espanol))
+    } else {
+        mando(IconName::Languages, "Lup in English", "idioma language ingles english", "", Mando::Idioma(Idioma::Ingles))
+    });
     let del_panel = |cosa: &Cosa| {
-        matches!(cosa.eleccion, Eleccion::Mando(Mando::CierraHueco | Mando::Agranda | Mando::Manda(_)))
+        matches!(cosa.eleccion, Eleccion::Mando(Mando::CierraHueco | Mando::Agranda | Mando::Foco | Mando::Manda(_)))
     };
     mandos.retain(|cosa| !en_el_principio || !del_panel(cosa));
     mandos

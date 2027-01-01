@@ -11,6 +11,7 @@ use gpui_kit::*;
 
 use crate::efectos::tendida;
 use crate::flotante::{Junto, Renglon, hoja};
+use crate::idioma::t;
 use crate::lleno::{Lleno, Nivel, Tope};
 use crate::piezas::{Pulsable as _, nota};
 use crate::selector::Percha;
@@ -25,6 +26,10 @@ pub struct Datos {
     pub resume: bool,
     /// Si sigue con algo de fondo.
     pub de_fondo: bool,
+    /// De lo que leyó la última vez, qué parte tenía ya, si lo dice.
+    pub cache: Option<u64>,
+    /// Si puede seguir con el contexto limpio. Si no, por qué, cuando sirve de algo saberlo.
+    pub limpia: Result<(), &'static str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -40,30 +45,23 @@ pub enum Momento {
 pub enum AvisoGlobo {
     DeNuevo,
     Resume,
+    Limpia,
     Cierra,
 }
 
 /// Lo que se explica, en una frase o dos.
 fn explica(datos: &Datos) -> &'static str {
     match datos.momento {
-        Momento::SinHablar if datos.lleno.lleva == 0 => "Está vacío: aún no habéis hablado.",
-        Momento::SinHablar => "Aún no habéis hablado: lo que lleva son sus instrucciones y sus herramientas.",
-        Momento::Ocupada => "Cuando acabe lo que está haciendo, aquí podrás empezar de nuevo.",
+        Momento::SinHablar if datos.lleno.lleva == 0 => t!("Está vacío: aún no habéis hablado."),
+        Momento::SinHablar => t!("Aún no habéis hablado: lo que lleva son sus instrucciones y sus herramientas."),
+        Momento::Ocupada => t!("Cuando acabe lo que está haciendo, aquí podrás empezar de nuevo."),
         Momento::Quieta => {
-            "Una ficha es un trozo de palabra. Con cada mensaje lo vuelve a leer todo: cuanto más lleva, más gasta."
+            t!("Una ficha es un trozo de palabra. Con cada mensaje lo vuelve a leer todo: cuanto más lleva, más gasta.")
         }
     }
 }
 
 fn que_se_puede(datos: &Datos) -> Vec<(Renglon, AvisoGlobo)> {
-    if datos.momento != Momento::Quieta {
-        return vec![];
-    }
-    let olvida = if datos.de_fondo {
-        "Se olvida de lo hablado y para lo que sigue de fondo. Lo de arriba lo sigues viendo."
-    } else {
-        "Se olvida de lo hablado. Lo de arriba lo sigues viendo."
-    };
     let renglon = |icono, nombre: &'static str, detalle: &'static str| Renglon {
         icono,
         nombre: nombre.into(),
@@ -72,10 +70,24 @@ fn que_se_puede(datos: &Datos) -> Vec<(Renglon, AvisoGlobo)> {
         valor: "".into(),
         marcado: None,
     };
-    let mut hay = vec![(renglon(IconName::RotateCcw, "Empezar de nuevo aquí", olvida), AvisoGlobo::DeNuevo)];
+    let limpia = |detalle| (renglon(IconName::Sparkles, t!("Seguir con el contexto limpio"), detalle), AvisoGlobo::Limpia);
+    if datos.momento != Momento::Quieta {
+        let a_mitad = (datos.momento == Momento::Ocupada && datos.limpia.is_ok())
+            .then(|| limpia(t!("Para en un buen sitio, escribe una nota y sigue con lo que hacía.")));
+        return a_mitad.into_iter().collect();
+    }
+    let olvida = if datos.de_fondo {
+        t!("Se olvida de lo hablado y para lo que sigue de fondo. Lo de arriba lo sigues viendo.")
+    } else {
+        t!("Se olvida de lo hablado. Lo de arriba lo sigues viendo.")
+    };
+    let mut hay = vec![(renglon(IconName::RotateCcw, t!("Empezar de nuevo aquí"), olvida), AvisoGlobo::DeNuevo)];
     if datos.resume {
-        let detalle = "Cambia lo hablado por un resumen. Tarda un poco.";
-        hay.push((renglon(IconName::FoldVertical, "Resumir y seguir", detalle), AvisoGlobo::Resume));
+        let detalle = t!("Cambia lo hablado por un resumen. Tarda un poco.");
+        hay.push((renglon(IconName::FoldVertical, t!("Resumir y seguir"), detalle), AvisoGlobo::Resume));
+    }
+    if datos.limpia.is_ok() {
+        hay.push(limpia(t!("Escribe una nota de lo hablado y sigue solo con ella. Luego puedes volver.")));
     }
     hay
 }
@@ -205,7 +217,14 @@ impl Render for Globo {
             .children(lleno.aviso(nivel).map(|dicho| div().text_color(letra).child(dicho)))
             .child(cifras)
             .child(hebra(lleno, tope, luz, cx))
-            .child(nota(explica(&self.datos), cx).text_sm().line_height(rems(1.3)));
+            .child(nota(explica(&self.datos), cx).text_sm().line_height(rems(1.3)))
+            .children(self.datos.cache.map(|tanto| {
+                let dicho = t!("Caché {tanto} %: esa parte ya la tenía leída, y le cuesta mucho menos.");
+                nota(dicho, cx).text_sm().line_height(rems(1.3))
+            }))
+            .children(self.datos.limpia.err().filter(|porque| !porque.is_empty()).map(|porque| {
+                nota(porque, cx).text_sm().line_height(rems(1.3))
+            }));
         let puesto = |(en, uno): (usize, &Tope)| {
             let (uno, aqui) = (*uno, *uno == tope);
             div()
@@ -236,7 +255,7 @@ impl Render for Globo {
             .border_t_1()
             .border_color(t.hebra())
             .text_sm()
-            .child("Cuándo avisa")
+            .child(t!("Cuándo avisa"))
             .child(div().h_flex().children(Tope::TODOS.iter().enumerate().map(puesto)));
         hoja(cx)
             .id("globo")
@@ -270,7 +289,8 @@ mod pruebas {
     use crate::lleno::Lleno;
 
     fn datos(momento: Momento) -> Datos {
-        Datos { lleno: Lleno::nuevo(76_000, 200_000, true).unwrap(), momento, resume: true, de_fondo: false }
+        let lleno = Lleno::nuevo(76_000, 200_000, true).unwrap();
+        Datos { lleno, momento, resume: true, de_fondo: false, cache: None, limpia: Err("") }
     }
 
     fn se_puede(datos: Datos) -> Vec<AvisoGlobo> {
@@ -281,6 +301,14 @@ mod pruebas {
     fn solo_se_ofrece_lo_que_esa_ia_sabe_hacer() {
         assert_eq!(se_puede(datos(Momento::Quieta)), [AvisoGlobo::DeNuevo, AvisoGlobo::Resume]);
         assert_eq!(se_puede(Datos { resume: false, ..datos(Momento::Quieta) }), [AvisoGlobo::DeNuevo]);
+    }
+
+    #[test]
+    fn limpiar_va_lo_ultimo_y_tambien_a_mitad_de_un_encargo() {
+        let limpia = |momento| se_puede(Datos { limpia: Ok(()), ..datos(momento) });
+        assert_eq!(limpia(Momento::Quieta), [AvisoGlobo::DeNuevo, AvisoGlobo::Resume, AvisoGlobo::Limpia]);
+        assert_eq!(limpia(Momento::Ocupada), [AvisoGlobo::Limpia]);
+        assert_eq!(limpia(Momento::SinHablar), []);
     }
 
     #[test]

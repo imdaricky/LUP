@@ -4,6 +4,7 @@
 
 use super::claves::tapa;
 use crate::historial::Dicho;
+use crate::idioma::t;
 use crate::motor::herramienta::recorta;
 
 /// Lo que se le pide al modelo, si la persona no lo ha cambiado. En la lista solo caben unas 28 letras: por eso lo que
@@ -44,15 +45,15 @@ pub fn lo_que_se_lee(dichos: &[Dicho], tiene: &str) -> Option<String> {
         if anterior.is_some_and(|anterior| anterior + 1 != ix) {
             lineas.push("[…]".into());
         }
-        lineas.push(format!("Persona: {}", en_poco(suyos[ix], DE_CADA_UNO)));
+        lineas.push(t!("Persona: {}", en_poco(suyos[ix], DE_CADA_UNO)));
         anterior = Some(ix);
     }
     if let Some(ultima) = dichos.iter().rev().find(|uno| !uno.es_tuyo) {
-        lineas.push(format!("IA: {}", en_poco(&ultima.texto, DE_LA_RESPUESTA)));
+        lineas.push(t!("IA: {}", en_poco(&ultima.texto, DE_LA_RESPUESTA)));
     }
     lineas.push("</charla>".into());
     if !tiene.trim().is_empty() {
-        lineas.push(format!("Título que tiene: {}", en_poco(tiene, LO_MAS_LARGO)));
+        lineas.push(t!("Título que tiene: {}", en_poco(tiene, LO_MAS_LARGO)));
     }
     Some(lineas.join("\n"))
 }

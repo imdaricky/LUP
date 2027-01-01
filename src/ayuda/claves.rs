@@ -33,6 +33,11 @@ pub fn tapa(texto: &str) -> String {
 }
 
 impl Apartadas {
+    /// Si cada marca está, y una sola vez.
+    pub fn estan_todas(&self, texto: &str) -> bool {
+        (0..self.0.len()).all(|n| texto.matches(&marca(n)).count() == 1)
+    }
+
     /// Cada una, donde ha quedado su marca.
     pub fn devuelve(&self, texto: &str) -> String {
         // De la última a la primera, por si alguna llevara dentro la marca de otra.
@@ -52,9 +57,32 @@ fn parece_clave(palabra: &str) -> bool {
     con_nombre || en_un_sitio || larguisima
 }
 
+/// Si ahí se dice una clave, aunque sea con palabras: «la contraseña es perrito». Es para lo que Lup vuelve a enseñar
+/// por su cuenta, así que ante la duda, sí.
+pub fn lleva_una_clave(texto: &str) -> bool {
+    const LAS_DICEN: [&str; 21] = [
+        "sk-", "sk_", "pk_", "rk_", "ghp_", "gho_", "ghs_", "github_pat_", "glpat-", "xox", "akia", "aiza", "eyj", "contraseña",
+        "contrasena", "password", "passwd", "clave", "token", "secret", "credencial",
+    ];
+    texto.split_whitespace().any(|palabra| {
+        let sola = palabra.trim_matches(|letra: char| !letra.is_alphanumeric()).to_lowercase();
+        parece_clave(palabra) || sola == "pin" || LAS_DICEN.iter().any(|una| sola.starts_with(una))
+    })
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn se_nota_que_ahi_se_dice_una_clave() {
+        for dicho in ["la contraseña es perrito", "usa «sk-inventada»", "Password: uno", "el PIN, 4567", "pon TOKEN=uno", "ghp_inventada"] {
+            assert!(lleva_una_clave(dicho), "{dicho}");
+        }
+        for dicho in ["Arregla el lateral", "mira src/tema.rs y https://ejemplo.es/a?b=c", "ponle un pino"] {
+            assert!(!lleva_una_clave(dicho), "{dicho}");
+        }
+    }
 
     #[test]
     fn las_claves_no_se_mandan() {

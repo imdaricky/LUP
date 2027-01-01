@@ -4,11 +4,13 @@
 //! seguido y el detalle está a un toque.
 
 use crate::charla::{Paso, Pieza};
+use crate::idioma::t;
 use crate::motor::ACABA_DE_FONDO;
 use crate::motor::herramienta::{Cambio, Clase, cambios, describe};
 use crate::motor::texto;
+use crate::piezas::{con_mayuscula, seguido};
 
-use super::imagen::es_imagen;
+use crate::imagenes::es_imagen;
 
 /// Unos pasos que van juntos: del primero al último, los dos incluidos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +54,7 @@ impl Tandas {
 
     /// Desde qué pieza van las dos últimas: solo esas pueden cambiar al llegar algo.
     pub fn de_las_ultimas(&self) -> Option<usize> {
-        self.todas.iter().rev().take(2).last().map(|tanda| tanda.primero)
+        self.todas.iter().rev().take(2).next_back().map(|tanda| tanda.primero)
     }
 
     /// En la que va esa pieza, si va en una.
@@ -104,12 +106,6 @@ pub fn los_pasos(tanda: Tanda, piezas: &[Pieza]) -> impl DoubleEndedIterator<Ite
     })
 }
 
-/// «uno, dos y tres».
-fn seguido(mut cosas: Vec<String>) -> String {
-    let ultima = cosas.pop().unwrap_or_default();
-    if cosas.is_empty() { ultima } else { format!("{} y {ultima}", cosas.join(", ")) }
-}
-
 /// Lo que ha hecho, en el orden en el que empezó cada cosa.
 pub fn dicho(tanda: Tanda, piezas: &[Pieza]) -> Dicho {
     #[derive(PartialEq, Clone, Copy)]
@@ -159,23 +155,23 @@ pub fn dicho(tanda: Tanda, piezas: &[Pieza]) -> Dicho {
             n => format!("{verbo} {n} {varios}"),
         };
         match cosa {
-            Cosa::Lee => cuantos("leído", "un archivo", "archivos"),
-            Cosa::Mira => cuantos("mirado", "una imagen", "imágenes"),
-            Cosa::Busca => cuantos("buscado", "en los archivos", "veces en los archivos"),
-            Cosa::Ejecuta => cuantos("ejecutado", "un comando", "comandos"),
+            Cosa::Lee => cuantos(t!("leído"), t!("un archivo"), t!("archivos")),
+            Cosa::Mira => cuantos(t!("mirado"), t!("una imagen"), t!("imágenes")),
+            Cosa::Busca => cuantos(t!("buscado"), t!("en los archivos"), t!("veces en los archivos")),
+            Cosa::Ejecuta => cuantos(t!("ejecutado"), t!("un comando"), t!("comandos")),
             // De uno solo se dice cuál: es lo que más interesa.
-            Cosa::Edita => cuantos("editado", &suyas[0], "archivos"),
-            Cosa::Internet => cuantos("buscado", "en internet", "veces en internet"),
-            Cosa::Abre => cuantos("abierto", "una página", "páginas"),
-            Cosa::Encarga => cuantos("encargado", "una tarea", "tareas"),
-            Cosa::Usa => cuantos("usado", "una herramienta", "herramientas"),
+            Cosa::Edita => cuantos(t!("editado"), &suyas[0], t!("archivos")),
+            Cosa::Internet => cuantos(t!("buscado"), t!("en internet"), t!("veces en internet")),
+            Cosa::Abre => cuantos(t!("abierto"), t!("una página"), t!("páginas")),
+            Cosa::Encarga => cuantos(t!("encargado"), t!("una tarea"), t!("tareas")),
+            Cosa::Usa => cuantos(t!("usado"), t!("una herramienta"), t!("herramientas")),
         }
     };
     sale.dicho = match (cosas.is_empty(), tanda.avisos) {
-        (false, _) => format!("Ha {}", seguido(cosas.iter().map(frase).collect())),
-        (true, 0) if tanda.pasos == 0 => "Lo ha pensado".into(),
-        (true, 0) => "Ha preparado sus herramientas".into(),
-        (true, _) => "Ha acabado lo que hacía de fondo".into(),
+        (false, _) => con_mayuscula(&t!("Ha {}", seguido(cosas.iter().map(frase).collect()))),
+        (true, 0) if tanda.pasos == 0 => t!("Lo ha pensado").into(),
+        (true, 0) => t!("Ha preparado sus herramientas").into(),
+        (true, _) => t!("Ha acabado lo que hacía de fondo").into(),
     };
     sale
 }
@@ -183,7 +179,7 @@ pub fn dicho(tanda: Tanda, piezas: &[Pieza]) -> Dicho {
 /// Lo que está haciendo en este momento. Si no usa nada, es que piensa.
 pub fn ahora(tanda: Tanda, piezas: &[Pieza]) -> String {
     let sin_acabar: Vec<&Paso> = los_pasos(tanda, piezas).filter(|paso| paso.resultado.is_none()).collect();
-    let Some(ultimo) = sin_acabar.last() else { return "Pensando".into() };
+    let Some(ultimo) = sin_acabar.last() else { return t!("Pensando").into() };
     let clase = |paso: &Paso| describe(&paso.nombre, &paso.entrada).clase;
     let suya = clase(ultimo);
     let cuantos = sin_acabar.iter().filter(|paso| clase(paso) == suya).count();
@@ -191,16 +187,16 @@ pub fn ahora(tanda: Tanda, piezas: &[Pieza]) -> String {
         if cuantos == 1 { format!("{verbo} {uno}") } else { format!("{verbo} {cuantos} {varios}") }
     };
     match suya {
-        Clase::Orden => dice("Ejecutando", "un comando", "comandos"),
-        Clase::Edicion => dice("Editando", &describe(&ultimo.nombre, &ultimo.entrada).objeto, "archivos"),
-        Clase::Lectura if es_imagen(texto(&ultimo.entrada, "file_path")) => dice("Mirando", "una imagen", "imágenes"),
-        Clase::Lectura => dice("Leyendo", "un archivo", "archivos"),
-        Clase::Busqueda => "Buscando en los archivos".into(),
-        Clase::Web if ultimo.nombre == "WebSearch" => "Buscando en internet".into(),
-        Clase::Web => dice("Abriendo", "una página", "páginas"),
-        Clase::Encargo => dice("Repartiendo", "una tarea", "tareas"),
-        _ if ultimo.nombre == "ToolSearch" => "Preparando sus herramientas".into(),
-        _ => dice("Usando", "una herramienta", "herramientas"),
+        Clase::Orden => dice(t!("Ejecutando"), t!("un comando"), t!("comandos")),
+        Clase::Edicion => dice(t!("Editando"), &describe(&ultimo.nombre, &ultimo.entrada).objeto, t!("archivos")),
+        Clase::Lectura if es_imagen(texto(&ultimo.entrada, "file_path")) => dice(t!("Mirando"), t!("una imagen"), t!("imágenes")),
+        Clase::Lectura => dice(t!("Leyendo"), t!("un archivo"), t!("archivos")),
+        Clase::Busqueda => t!("Buscando en los archivos").into(),
+        Clase::Web if ultimo.nombre == "WebSearch" => t!("Buscando en internet").into(),
+        Clase::Web => dice(t!("Abriendo"), t!("una página"), t!("páginas")),
+        Clase::Encargo => dice(t!("Repartiendo"), t!("una tarea"), t!("tareas")),
+        _ if ultimo.nombre == "ToolSearch" => t!("Preparando sus herramientas").into(),
+        _ => dice(t!("Usando"), t!("una herramienta"), t!("herramientas")),
     }
 }
 
@@ -232,7 +228,7 @@ mod pruebas {
     }
 
     fn dice() -> Pieza {
-        Pieza::Respuesta { texto: "Voy".into(), acabada: true }
+        Pieza::Respuesta { texto: "Voy".into(), acabada: true, cuando: None }
     }
 
     fn con_fin(mut pieza: Pieza, error: bool) -> Pieza {

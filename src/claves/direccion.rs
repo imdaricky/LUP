@@ -1,6 +1,8 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Una dirección a la que se puede mandar una clave: entera, sin trampas y cifrada, salvo que no salga de casa.
 
+use crate::idioma::t;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Direccion {
     pub cifrada: bool,
@@ -21,8 +23,8 @@ pub enum NoVale {
 impl NoVale {
     pub fn dicho(self) -> &'static str {
         match self {
-            Self::NoEsDireccion => "Eso no es una dirección. Es la que da su página, como https://api.ejemplo.com/v1.",
-            Self::SinCifrar => "Esa dirección va sin cifrar (http) y tu clave viajaría a la vista. Usa la que empieza por https://.",
+            Self::NoEsDireccion => t!("Eso no es una dirección. Es la que da su página, como https://api.ejemplo.com/v1."),
+            Self::SinCifrar => t!("Esa dirección va sin cifrar (http) y tu clave viajaría a la vista. Usa la que empieza por https://."),
         }
     }
 }

@@ -12,9 +12,12 @@ use serde_json::{Value, json};
 
 use super::{
     Capacidades, ClaseOpcion, ClasePermiso, DeSiempre, FUERA, Lengua, Modelo, OpcionPermiso, Orden, OrdenDeIa,
-    PACIENCIA, Permiso, RESUME, Respuesta, SIN_PREGUNTAR, Suceso, cae_fuera, texto,
+    PACIENCIA, Permiso, RESUME, Respuesta, SIN_PREGUNTAR, Suceso, YA_NO_ESTA, cae_fuera, texto, ya_no_la_tiene,
 };
 use super::herramienta::FUERA_DEL_PROYECTO;
+use super::imagenes::las_trae;
+use crate::idioma::{di, t};
+use crate::largos::cache::Cache;
 use crate::lleno::Lleno;
 
 /// Qué se estaba esperando con cada número de petición.
@@ -44,6 +47,8 @@ pub struct Acp {
     /// Lo que se sabe de cada herramienta: se anuncia, y luego va llegando a trozos.
     herramientas: HashMap<String, Value>,
     elegibles: Elegibles,
+    /// Si sabe abrir una conversación de antes: las que no, empiezan otra cada vez.
+    sabe_retomar: bool,
 }
 
 /// Con qué nombre se cambia el modelo, el modo y cuánto piensa: cada IA lo llama a su manera.
@@ -92,6 +97,7 @@ impl Acp {
             pendientes: vec![],
             herramientas: HashMap::new(),
             elegibles: Elegibles::default(),
+            sabe_retomar: false,
         }
     }
 
@@ -130,6 +136,7 @@ impl Acp {
         match espera {
             Some(Espera::Saludo) => {
                 let sabe_retomar = resultado["agentCapabilities"]["loadSession"] == true;
+                self.sabe_retomar = sabe_retomar;
                 let carpeta = self.carpeta.clone();
                 let pedido = match self.retoma.clone().filter(|_| sabe_retomar) {
                     Some(sesion) => {
@@ -167,12 +174,13 @@ impl Acp {
             }
             Some(Espera::Turno) => {
                 let error = match texto(resultado, "stopReason") {
-                    "refusal" => Some("No ha querido contestar a esto.".to_string()),
-                    "max_tokens" => Some("Ha llegado al límite de una respuesta.".to_string()),
-                    "max_turn_requests" => Some("Ha llegado al límite de pasos seguidos.".to_string()),
+                    "refusal" => Some(t!("No ha querido contestar a esto.").to_string()),
+                    "max_tokens" => Some(t!("Ha llegado al límite de una respuesta.").to_string()),
+                    "max_turn_requests" => Some(t!("Ha llegado al límite de pasos seguidos.").to_string()),
                     _ => None,
                 };
-                (vec![Suceso::FinTexto, Suceso::FinTurno { error }], vec![])
+                let cache = Cache::de_la_comun(&resultado["usage"]).map(Suceso::Cache);
+                ([Suceso::FinTexto].into_iter().chain(cache).chain([Suceso::FinTurno { error }]).collect(), vec![])
             }
             Some(Espera::Cambio(queda)) => {
                 let mut sucesos = self.como_ha_quedado(resultado);
@@ -188,6 +196,9 @@ impl Acp {
     fn dice_que_no(&mut self, a: Option<Espera>, dicho: String) -> (Vec<Suceso>, Vec<Value>) {
         match a {
             Some(Espera::Turno) => (vec![Suceso::FinTurno { error: Some(dicho) }], vec![]),
+            Some(Espera::Sesion) if self.retoma.is_some() && ya_no_la_tiene(&dicho) => {
+                (vec![Suceso::FinTurno { error: Some(YA_NO_ESTA.into()) }], vec![])
+            }
             Some(Espera::Saludo | Espera::Sesion) => (vec![Suceso::Cerrado(Some(dicho))], vec![]),
             Some(Espera::Cambio(pedido)) => {
                 if matches!(pedido, Suceso::Modelo(_)) {
@@ -369,11 +380,11 @@ impl Acp {
             .flatten()
             .map(|o| {
                 let (clase, de_serie) = match texto(o, "kind") {
-                    "allow_once" => (ClaseOpcion::Permitir, "Permitir"),
-                    "reject_once" => (ClaseOpcion::Negar, "No"),
-                    "reject_always" => (ClaseOpcion::NegarSiempre, "No, nunca"),
+                    "allow_once" => (ClaseOpcion::Permitir, t!("Permitir")),
+                    "reject_once" => (ClaseOpcion::Negar, t!("No")),
+                    "reject_always" => (ClaseOpcion::NegarSiempre, t!("No, nunca")),
                     // Si es de una clase que no se conoce, que no salga nunca por un atajo.
-                    _ => (ClaseOpcion::PermitirSiempre, "Permitir siempre"),
+                    _ => (ClaseOpcion::PermitirSiempre, t!("Permitir siempre")),
                 };
                 let nombre = Some(texto(o, "name")).filter(|n| !n.is_empty()).unwrap_or(de_serie);
                 OpcionPermiso::nueva(texto(o, "optionId"), nombre, clase)
@@ -387,7 +398,7 @@ impl Acp {
             id: linea["id"].to_string(),
             herramienta,
             de: None,
-            avisos: if fuera { vec![FUERA.into()] } else { vec![] },
+            avisos: if fuera { vec![di(FUERA).into()] } else { vec![] },
             entrada,
             opciones,
             clase: ClasePermiso::Accion,
@@ -402,6 +413,10 @@ impl Acp {
 impl Lengua for Acp {
     fn abierta(&self) -> bool {
         self.sesion.is_some() && !self.esperas.values().any(|e| matches!(e, Espera::Saludo | Espera::Sesion))
+    }
+
+    fn sabe_volver(&self) -> bool {
+        self.sabe_retomar
     }
 
     fn saludo(&mut self) -> Vec<Value> {
@@ -494,7 +509,14 @@ impl Acp {
                 salen
             }
             // El protocolo no cuenta si algo se queda de fondo, ni deja escribir a mitad de un turno.
-            Orden::PararFondo | Orden::ParaUno(_) | Orden::Movil(_) | Orden::Conexiones(_) | Orden::AMitad { .. } | Orden::Retira(_) => vec![],
+            Orden::PararFondo
+            | Orden::ParaUno(_)
+            | Orden::Movil(_)
+            | Orden::Conexiones(_)
+            | Orden::AMitad { .. }
+            | Orden::Retira(_)
+            | Orden::Objetivo(_)
+            | Orden::Propone(_) => vec![],
             Orden::Resume => self.en_su_lengua(Orden::Mensaje { texto: RESUME.into(), imagenes: vec![] }),
             Orden::Modelo(modelo) => {
                 let (metodo, datos) = match &self.elegibles.modelo {
@@ -660,11 +682,13 @@ fn traduce(llamada: &Value) -> (String, Value) {
     (nombre.to_string(), entrada)
 }
 
-fn resultado(novedad: &Value) -> Option<Suceso> {
+/// Con las imágenes que traiga delante.
+fn resultado(novedad: &Value) -> Vec<Suceso> {
     let estado = texto(novedad, "status");
     if !matches!(estado, "completed" | "failed") {
-        return None;
+        return vec![];
     }
+    let id = texto(novedad, "toolCallId");
     let trozos: Vec<&str> = novedad["content"]
         .as_array()
         .into_iter()
@@ -673,11 +697,8 @@ fn resultado(novedad: &Value) -> Option<Suceso> {
         .map(|c| texto(&c["content"], "text"))
         .filter(|t| !t.is_empty())
         .collect();
-    Some(Suceso::Resultado {
-        id: texto(novedad, "toolCallId").into(),
-        texto: trozos.join("\n"),
-        error: estado == "failed",
-    })
+    let fin = Suceso::Resultado { id: id.into(), texto: trozos.join("\n"), error: estado == "failed" };
+    las_trae(id, &novedad["content"]).into_iter().chain([fin]).collect()
 }
 
 #[cfg(test)]
@@ -739,6 +760,28 @@ mod pruebas {
         acp.oye(&json!({"id":1,"result":{"protocolVersion":1}}));
         acp.oye(&json!({"id":2,"result":va_con("molde", None)}));
         acp
+    }
+
+    #[test]
+    fn si_ya_no_tiene_la_conversacion_se_sigue_en_otra() {
+        let abre = |dicho: &str| {
+            let mut acp = Acp::nueva("C:\\x", Some("vieja".into()));
+            acp.saludo();
+            acp.oye(&json!({"id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true}}}));
+            acp.oye(&json!({"id":2,"error":{"code":-32002,"message":dicho}})).0
+        };
+        assert_eq!(abre("Session not found: vieja"), [Suceso::FinTurno { error: Some(YA_NO_ESTA.into()) }]);
+        assert_eq!(abre("No hay red"), [Suceso::Cerrado(Some("No hay red".into()))]);
+    }
+
+    #[test]
+    fn dice_lo_que_ya_tenia_guardado_si_lo_sabe() {
+        let mut acp = lista();
+        acp.dice(di("hola"));
+        let gasto = json!({"totalTokens":1_100,"inputTokens":70,"cachedReadTokens":930,"outputTokens":100});
+        let (sucesos, _) = acp.oye(&json!({"id":3,"result":{"stopReason":"end_turn","usage":gasto}}));
+        let cache = Suceso::Cache(Cache::de_la_comun(&gasto).unwrap());
+        assert_eq!(sucesos, [Suceso::FinTexto, cache, Suceso::FinTurno { error: None }]);
     }
 
     fn no_quiere(id: u64) -> Value {

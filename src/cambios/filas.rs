@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use super::comentarios::Comentario;
 use super::leer::Parche;
+use crate::idioma::di;
 use crate::repo::Tocado;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,7 +81,7 @@ pub fn arma(archivos: &[Uno], comentarios: &[Comentario], escribe: Option<&Comen
     let sueltos = todos.iter().filter(falta);
     let sueltos: Vec<Fila> = sueltos.map(|uno| fila_de(uno)).collect();
     if !sueltos.is_empty() {
-        filas.push(Fila::Grupo(SIN_ARCHIVO));
+        filas.push(Fila::Grupo(di(SIN_ARCHIVO)));
         filas.extend(sueltos);
     }
     filas

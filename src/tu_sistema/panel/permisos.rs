@@ -12,6 +12,7 @@ use gpui_kit::*;
 use super::Contexto;
 use super::piezas::{SeMira, fallo, gesto, grupo, pregunta, tarjeta, tenue};
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::piezas::nombre_de;
 use crate::tema::ConTintes as _;
 use crate::tu_sistema::Donde;
@@ -85,7 +86,7 @@ impl Vista {
         if self.quita.as_ref() == Some(regla) {
             let (este, otra) = (cx.entity().downgrade(), cx.entity().downgrade());
             let suya = regla.clone();
-            let detalle = format!(
+            let detalle = t!(
                 "{}. {} Está en {}: {}",
                 regla.dicha,
                 regla.al_quitarla(),
@@ -95,7 +96,7 @@ impl Vista {
             return pregunta(
                 regla.quitarla(),
                 detalle,
-                if trato_de_permiso(regla) { "Quitarlo" } else { "Quitarla" },
+                if trato_de_permiso(regla) { t!("Quitarlo") } else { t!("Quitarla") },
                 move |_, _, cx| {
                     este.update(cx, |este, cx| este.la_quita(suya.clone(), cx)).ok();
                 },
@@ -111,7 +112,7 @@ impl Vista {
         }
         // En «Para todo» todas son de la persona: no hace falta decirlo.
         let de_quien =
-            (self.con.donde == Donde::Proyecto).then(|| if regla.privada { "Solo tú" } else { "Va con el proyecto" });
+            (self.con.donde == Donde::Proyecto).then_some(if regla.privada { t!("Solo tú") } else { t!("Va con el proyecto") });
         let suya = regla.clone();
         div()
             .h_flex()
@@ -123,7 +124,7 @@ impl Vista {
             .border_color(t.hebra())
             .child(div().flex_1().min_w_0().truncate().child(regla.dicha.clone()))
             .children(de_quien.map(|dice| tenue(dice, cx).flex_none()))
-            .child(gesto(("quita-regla", n), IconName::X, format!("Quitar: {}", regla.dicha)).on_click(cx.listener(
+            .child(gesto(("quita-regla", n), IconName::X, t!("Quitar: {}", regla.dicha)).on_click(cx.listener(
                 move |este, _, _, cx| {
                     este.quita = Some(suya.clone());
                     este.pega = None;
@@ -150,7 +151,7 @@ impl Vista {
                         Button::new(("mas-reglas", desde))
                             .small()
                             .ghost()
-                            .label(format!("Ver las otras {quedan}"))
+                            .label(t!("Ver las otras {quedan}"))
                             .on_click(cx.listener(move |este, _, _, cx| {
                                 este.enteros.push(trato);
                                 cx.notify();
@@ -171,7 +172,7 @@ impl Vista {
         Button::new(id)
             .small()
             .outline()
-            .label("Abrir")
+            .label(t!("Abrir"))
             .accessibility_label(dice.into())
             .on_click(cx.listener(move |este, _, _, cx| este.con.abre(ruta.clone(), cx)))
     }
@@ -195,16 +196,16 @@ impl Render for Vista {
                     .justify_between()
                     .gap(px(10.))
                     .child(fallo(porque.clone(), cx).flex_1().min_w_0())
-                    .child(self.abre(("roto", n), format!("Abrir {}", nombre_de(ruta)), ruta.clone(), cx))
+                    .child(self.abre(("roto", n), t!("Abrir {}", nombre_de(ruta)), ruta.clone(), cx))
             })
             .collect();
         let nada = (hay.is_empty() && self.rotos.is_empty()).then(|| {
             tarjeta(cx)
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(match self.con.donde {
-                    Donde::ParaTodo => "No le has dado permiso para siempre a nada",
-                    Donde::Proyecto => "En este proyecto no hay ningún permiso guardado",
+                    Donde::ParaTodo => t!("No le has dado permiso para siempre a nada"),
+                    Donde::Proyecto => t!("En este proyecto no hay ningún permiso guardado"),
                 }))
-                .child(tenue("Cuando Claude te pida permiso y elijas que no te pregunte más, saldrá aquí.", cx))
+                .child(tenue(t!("Cuando Claude te pida permiso y elijas que no te pregunte más, saldrá aquí."), cx))
         });
         let otras: Vec<Div> = self
             .de_otras
@@ -220,7 +221,7 @@ impl Render for Vista {
                     .child(tenue(self.con.sitios.en_corto(ruta), cx).flex_1().min_w_0().truncate())
                     .child(self.abre(
                         ("de-otra", n),
-                        format!("Abrir los permisos de {}", ia.nombre()),
+                        t!("Abrir los permisos de {}", ia.nombre()),
                         ruta.clone(),
                         cx,
                     ))
@@ -238,8 +239,8 @@ impl Render for Vista {
                     div()
                         .v_flex()
                         .pt(px(6.))
-                        .child(grupo("Las demás").pl(px(8.)))
-                        .child(tenue("Cada una los guarda a su manera, en este archivo.", cx).pl(px(8.)))
+                        .child(grupo(t!("Las demás")).pl(px(8.)))
+                        .child(tenue(t!("Cada una los guarda a su manera, en este archivo."), cx).pl(px(8.)))
                         .children(otras),
                 )
             })

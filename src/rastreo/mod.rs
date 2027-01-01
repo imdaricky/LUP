@@ -17,6 +17,7 @@ use gpui_kit::*;
 
 use crate::archivo::{Archivo, Punto};
 use crate::disco;
+use crate::idioma::t;
 use busca::{Hallado, busca};
 use cambia::{Hecho, Motivo, cambia, vuelve_atras};
 use patron::{Patron, Pide, Plantilla};
@@ -87,8 +88,8 @@ impl Focusable for Rastreo {
 
 impl Rastreo {
     pub fn nuevo(abiertos: Abiertos, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let cuadro = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar en los archivos"));
-        let por = cx.new(|cx| InputState::new(window, cx).placeholder("Cambiar por"));
+        let cuadro = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Buscar en los archivos")));
+        let por = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Cambiar por")));
         let _oyen = [
             cx.subscribe(&cuadro, |este, _, suceso: &InputEvent, cx| match suceso {
                 InputEvent::Change => este.ha_escrito(cx),
@@ -328,9 +329,9 @@ impl Rastreo {
             }
             let cuanto = lista::veces_y_archivos(cambiado.veces, cambiado.hechos.len());
             let dicho = match cambiado.veces {
-                0 => "No se ha cambiado nada.".to_string(),
-                1 => format!("Se ha cambiado {cuanto}."),
-                _ => format!("Se han cambiado {cuanto}."),
+                0 => t!("No se ha cambiado nada.").to_string(),
+                1 => t!("Se ha cambiado {cuanto}."),
+                _ => t!("Se han cambiado {cuanto}."),
             };
             let (sin_tocar, hechos) = (cambiado.sin_tocar, cambiado.hechos);
             este.resultado = Some(Resultado { raiz, dicho, al_volver: false, sin_tocar, hechos });
@@ -386,10 +387,10 @@ impl Rastreo {
         });
         self.al_acabar(cx, escribe, |este, (raiz, devueltos, sin_tocar, hechos), cx| {
             let dicho = match (devueltos, sin_tocar.len()) {
-                (_, 0) => "Todo está otra vez como antes.".to_string(),
-                (0, _) => "No se ha devuelto ninguno.".to_string(),
-                (1, _) => "Se ha devuelto 1 archivo a como estaba.".to_string(),
-                (varios, _) => format!("Se han devuelto {varios} archivos a como estaban."),
+                (_, 0) => t!("Todo está otra vez como antes.").to_string(),
+                (0, _) => t!("No se ha devuelto ninguno.").to_string(),
+                (1, _) => t!("Se ha devuelto 1 archivo a como estaba.").to_string(),
+                (varios, _) => t!("Se han devuelto {varios} archivos a como estaban."),
             };
             este.resultado = Some(Resultado { raiz, dicho, al_volver: true, sin_tocar, hechos });
             este.busca(Duration::ZERO, cx);

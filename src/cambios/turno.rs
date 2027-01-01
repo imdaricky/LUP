@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::copias::{self, Comparada, Grande, Retrato};
 use crate::guardado::{Lectura, escribe_json, lee_json};
+use crate::idioma::t;
 use crate::motor::Suceso;
 use crate::motor::herramienta::{self, Clase};
 use crate::motor::{Aparte, texto};
@@ -82,14 +83,19 @@ impl Cuenta {
         let lineas = self.lineas.filter(|lineas| *lineas != (0, 0));
         let lineas = lineas.map_or(String::new(), |(pone, quita)| format!(", +{pone} −{quita}"));
         match (self.archivos, self.otros) {
-            (0, otros) => format!("Mientras tanto {}{lineas}", if otros == 1 { "ha cambiado 1 archivo".into() } else { format!("han cambiado {otros} archivos") }),
+            (0, otros) => t!("Mientras tanto {}{lineas}", if otros == 1 { t!("ha cambiado 1 archivo").into() } else { t!("han cambiado {otros} archivos") }),
             (suyos, 0) => format!("{}{lineas}", super::archivos(suyos)),
-            (suyos, otros) => format!("{}{lineas}, y {otros} más sin que conste quién", super::archivos(suyos)),
+            (suyos, otros) => t!("{}{lineas}, y {otros} más sin que conste quién", super::archivos(suyos)),
         }
     }
 }
 
 impl Turno {
+    /// Los archivos que dice que ha cambiado, con la ruta entera y «/».
+    pub fn tocados(&self) -> &[String] {
+        &self.tocados
+    }
+
     /// Cuánto ha cambiado. `None`: nada, o no se sabe.
     pub fn cuenta(&self) -> Option<Cuenta> {
         let con_retrato = self.compara();

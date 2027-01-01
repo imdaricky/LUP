@@ -6,6 +6,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::texto;
+use crate::idioma::t;
 use crate::red;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,11 +54,11 @@ impl Como {
     pub fn dicho(self) -> Option<&'static str> {
         match self {
             Como::Cambia => None,
-            Como::Nuevo => Some("Es nuevo"),
-            Como::Borra => Some("Lo borra"),
-            Como::Reescribe => Some("Lo reescribe entero"),
-            Como::Igual => Some("Lo deja igual que está"),
-            Como::SoloFinales => Some("Solo cambian los finales de línea"),
+            Como::Nuevo => Some(t!("Es nuevo")),
+            Como::Borra => Some(t!("Lo borra")),
+            Como::Reescribe => Some(t!("Lo reescribe entero")),
+            Como::Igual => Some(t!("Lo deja igual que está")),
+            Como::SoloFinales => Some(t!("Solo cambian los finales de línea")),
         }
     }
 }
@@ -94,34 +95,34 @@ pub fn describe(nombre: &str, entrada: &Value) -> Descripcion {
         if dicho.is_empty() { primera_linea(&de("command")) } else { dicho }
     };
     let (clase, verbo, objeto) = match nombre {
-        "Bash" | "PowerShell" => (Clase::Orden, "Ejecuta", orden()),
-        "Monitor" => (Clase::Orden, "Vigila", orden()),
-        "Read" => (Clase::Lectura, "Lee", archivo("file_path")),
+        "Bash" | "PowerShell" => (Clase::Orden, t!("Ejecuta"), orden()),
+        "Monitor" => (Clase::Orden, t!("Vigila"), orden()),
+        "Read" => (Clase::Lectura, t!("Lee"), archivo("file_path")),
         "Edit" | "MultiEdit" => {
             let cuantos = entrada["archivos"].as_array().map_or(1, Vec::len);
-            let mas = if cuantos > 1 { format!(" y {} más", cuantos - 1) } else { String::new() };
-            (Clase::Edicion, "Edita", archivo("file_path") + &mas)
+            let mas = if cuantos > 1 { t!(" y {} más", cuantos - 1) } else { String::new() };
+            (Clase::Edicion, t!("Edita"), archivo("file_path") + &mas)
         }
-        "Write" => (Clase::Edicion, "Escribe", archivo("file_path")),
-        "NotebookEdit" => (Clase::Edicion, "Edita", archivo("notebook_path")),
-        "Grep" | "Glob" => (Clase::Busqueda, "Busca", de("pattern")),
-        "WebSearch" => (Clase::Web, "Busca en internet", de("query")),
-        "WebFetch" => (Clase::Web, "Abre", de("url")),
-        "Task" | "Agent" => (Clase::Encargo, "Encarga", de("description")),
-        "Workflow" => (Clase::Encargo, "Reparte el trabajo", String::new()),
-        "Skill" => (Clase::Otra, "Usa la habilidad", de("skill")),
-        "TodoWrite" => (Clase::Lista, "Apunta los pasos", String::new()),
-        "TaskCreate" => (Clase::Lista, "Apunta un paso", de("subject")),
-        "TaskUpdate" => (Clase::Lista, "Pone al día un paso", String::new()),
-        "AskUserQuestion" => (Clase::Otra, "Te pregunta", String::new()),
-        "ExitPlanMode" => (Clase::Otra, "Te enseña su plan", String::new()),
-        "ToolSearch" => (Clase::Otra, "Prepara sus herramientas", String::new()),
+        "Write" => (Clase::Edicion, t!("Escribe"), archivo("file_path")),
+        "NotebookEdit" => (Clase::Edicion, t!("Edita"), archivo("notebook_path")),
+        "Grep" | "Glob" => (Clase::Busqueda, t!("Busca"), de("pattern")),
+        "WebSearch" => (Clase::Web, t!("Busca en internet"), de("query")),
+        "WebFetch" => (Clase::Web, t!("Abre"), de("url")),
+        "Task" | "Agent" => (Clase::Encargo, t!("Encarga"), de("description")),
+        "Workflow" => (Clase::Encargo, t!("Reparte el trabajo"), String::new()),
+        "Skill" => (Clase::Otra, t!("Usa la habilidad"), de("skill")),
+        "TodoWrite" => (Clase::Lista, t!("Apunta los pasos"), String::new()),
+        "TaskCreate" => (Clase::Lista, t!("Apunta un paso"), de("subject")),
+        "TaskUpdate" => (Clase::Lista, t!("Pone al día un paso"), String::new()),
+        "AskUserQuestion" => (Clase::Otra, t!("Te pregunta"), String::new()),
+        "ExitPlanMode" => (Clase::Otra, t!("Te enseña su plan"), String::new()),
+        "ToolSearch" => (Clase::Otra, t!("Prepara sus herramientas"), String::new()),
         // OpenCode, cuando quiere salir del proyecto.
         FUERA_DEL_PROYECTO => {
             let donde = ["parentDir", "filepath", "path"].into_iter().map(de).find(|donde| !donde.is_empty());
-            (Clase::Otra, "Sale del proyecto", donde.unwrap_or_default())
+            (Clase::Otra, t!("Sale del proyecto"), donde.unwrap_or_default())
         }
-        _ => (Clase::Otra, "Usa", nombre_de_herramienta(nombre)),
+        _ => (Clase::Otra, t!("Usa"), nombre_de_herramienta(nombre)),
     };
     Descripcion { clase, verbo: verbo.into(), objeto }
 }
@@ -132,7 +133,7 @@ pub const FUERA_DEL_PROYECTO: &str = "external_directory";
 /// `mcp__supabase__run_sql` → «run sql de supabase».
 pub fn nombre_de_herramienta(nombre: &str) -> String {
     match nombre.strip_prefix("mcp__").and_then(|n| n.split_once("__")) {
-        Some((sitio, que)) => format!("{} de {}", que.replace('_', " "), sitio.replace('_', " ")),
+        Some((sitio, que)) => t!("{} de {}", que.replace('_', " "), sitio.replace('_', " ")),
         None => nombre.to_string(),
     }
 }
@@ -357,10 +358,10 @@ pub fn ademas(entrada: &Value) -> Vec<String> {
         .filter(|(clave, valor)| !YA_SE_VE.contains(&clave.as_str()) && !valor.is_null())
         .filter_map(|(clave, valor)| {
             let sabida = match clave.as_str() {
-                "run_in_background" => "Se queda trabajando de fondo.",
-                "persistent" => "Sigue en marcha hasta que se pare.",
-                "dangerouslyDisableSandbox" => "Va sin la caja de protección.",
-                "replace_all" => "En todos los sitios donde aparece.",
+                "run_in_background" => t!("Se queda trabajando de fondo."),
+                "persistent" => t!("Sigue en marcha hasta que se pare."),
+                "dangerouslyDisableSandbox" => t!("Va sin la caja de protección."),
+                "replace_all" => t!("En todos los sitios donde aparece."),
                 _ => return Some(format!("{}: {}", en_claro(clave), en_texto(valor))),
             };
             (*valor != Value::Bool(false)).then(|| sabida.to_string())
@@ -396,14 +397,14 @@ pub fn entera(entrada: &Value, ya_dicho: &[&str]) -> String {
 fn en_claro(clave: &str) -> &str {
     match clave {
         "file_path" | "notebook_path" => "archivo",
-        "path" => "dónde",
-        "url" => "dirección",
+        "path" => t!("dónde"),
+        "url" => t!("dirección"),
         "pattern" | "query" => "busca",
         "prompt" => "encargo",
         "command" => "orden",
         "content" => "contenido",
-        "description" => "descripción",
-        "razon" => "por qué",
+        "description" => t!("descripción"),
+        "razon" => t!("por qué"),
         "skill" => "habilidad",
         otra => otra,
     }
@@ -412,7 +413,7 @@ fn en_claro(clave: &str) -> &str {
 fn en_texto(valor: &Value) -> String {
     match valor {
         Value::String(texto) => texto.clone(),
-        Value::Bool(si) => if *si { "sí" } else { "no" }.into(),
+        Value::Bool(si) => if *si { t!("sí") } else { "no" }.into(),
         Value::Array(_) | Value::Object(_) => serde_json::to_string_pretty(valor).unwrap_or_default(),
         otro => otro.to_string(),
     }

@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use super::escribe::{self, Pega, salto};
+use crate::idioma::t;
 use crate::repo;
 
 /// Una variable y su sitio en el archivo.
@@ -100,7 +101,7 @@ pub fn pega_del_nombre(nombre: &str) -> Option<&'static str> {
     if nombre.is_empty() || (nombre.chars().all(letras) && !nombre.starts_with(|letra: char| letra.is_ascii_digit())) {
         return None;
     }
-    Some("Solo letras sin tilde, números y «_», y sin empezar por un número.")
+    Some(t!("Solo letras sin tilde, números y «_», y sin empezar por un número."))
 }
 
 /// Cómo se escribe ese valor: suelto si se puede y, si no, entre comillas; mejor, las que ya tenía.
@@ -115,14 +116,14 @@ fn escrito(valor: &str, tenia: Option<char>) -> Result<String, Pega> {
         Some(comilla) => Ok(entre(comilla)),
         None if !valor.contains(raro) => Ok(valor.into()),
         None => ['\'', '"'].into_iter().find(|comilla| cabe(*comilla)).map(entre).ok_or_else(|| {
-            Pega::Otra("Ese valor mezcla comillas o barras de una manera que no todos los programas leen igual. Ponlo tú en el archivo.".into())
+            Pega::Otra(t!("Ese valor mezcla comillas o barras de una manera que no todos los programas leen igual. Ponlo tú en el archivo.").into())
         }),
     }
 }
 
 /// Cambia su valor o, si no está, la añade al final.
 pub fn pon(texto: &str, nombre: &str, valor: &str) -> Result<String, Pega> {
-    if let Some(pega) = pega_del_nombre(nombre).or(nombre.is_empty().then_some("Falta el nombre.")) {
+    if let Some(pega) = pega_del_nombre(nombre).or(nombre.is_empty().then_some(t!("Falta el nombre."))) {
         // Si ya estaba, su nombre vale aunque sea raro.
         if !lee(texto).iter().any(|una| una.nombre == nombre) {
             return Err(Pega::Otra(pega.into()));
@@ -340,14 +341,14 @@ pub fn aparta(proyecto: &Path, ruta: &str) -> Result<(), Pega> {
         escribe::cambia(&proyecto.join(".gitignore"), |antes| Ok(apartado_en(antes, ruta)))?;
         if !ya() {
             return Err(Pega::Otra(
-                "Lo he puesto en .gitignore, pero otra regla del proyecto lo deja pasar. Mírala.".into(),
+                t!("Lo he puesto en .gitignore, pero otra regla del proyecto lo deja pasar. Mírala.").into(),
             ));
         }
     }
     if estaba == EnGit::Seguido {
         let mut orden = repo::orden(proyecto, &["rm", "--cached", "--quiet", "--", &format!(":(literal){ruta}")]);
         let hecho = repo::lanza(&mut orden, b"").map_err(anyhow::Error::from).and_then(repo::bien);
-        hecho.map_err(|error| Pega::Otra(format!("Git no ha podido dejar de seguirlo: {error}")))?;
+        hecho.map_err(|error| Pega::Otra(t!("Git no ha podido dejar de seguirlo: {error}")))?;
     }
     Ok(())
 }

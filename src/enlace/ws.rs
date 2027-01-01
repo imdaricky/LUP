@@ -4,6 +4,7 @@
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
+use crate::idioma::t;
 
 /// Lo más largo que puede mandar un móvil. Un mensaje a una IA cabe de sobra.
 pub const TOPE: usize = 128 * 1024;
@@ -79,7 +80,7 @@ fn lee(primera: u8, de: &mut impl Read) -> io::Result<Llega> {
         let control = clase >= 8;
         // Antes de reservar sitio: el largo lo dice el otro lado.
         let largo = usize::try_from(largo).ok().filter(|l| l.saturating_add(ya) <= TOPE && (!control || *l <= 125 && acaba));
-        let largo = largo.ok_or_else(|| malo("demasiado largo"))?;
+        let largo = largo.ok_or_else(|| malo(t!("demasiado largo")))?;
         let mut mascara = [0; 4];
         de.read_exact(&mut mascara)?;
         let mut datos = vec![0; largo];

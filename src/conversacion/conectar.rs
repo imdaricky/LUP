@@ -11,6 +11,7 @@ use crate::charla::Pieza;
 use crate::cuentas::{Cuentas, Paso, Situacion, conexion};
 use crate::hilo::Estado;
 use crate::ias::{Habla, Ia};
+use crate::idioma::t;
 use crate::motor::FALTA_ENTRAR;
 use crate::tema::ConTintes as _;
 
@@ -133,10 +134,10 @@ impl Conversacion {
     pub(super) fn dicho_ya(&self, error: String) -> String {
         let nombre = self.hilo.ia.nombre();
         match error.as_str() {
-            FALTA_ENTRAR => format!("{nombre} aún no sabía quién eras."),
-            FALTA_PROGRAMA => format!("{nombre} aún no estaba en este ordenador."),
+            FALTA_ENTRAR => t!("{nombre} aún no sabía quién eras."),
+            FALTA_PROGRAMA => t!("{nombre} aún no estaba en este ordenador."),
             _ if self.puede_ser_vieja() => {
-                format!("{nombre} se ha cerrado nada más abrirse. Puede ser una versión de antes, que no sabe hablar con Lup.\n\n{error}")
+                t!("{nombre} se ha cerrado nada más abrirse. Puede ser una versión de antes, que no sabe hablar con Lup.\n\n{error}")
             }
             _ => error,
         }
@@ -159,7 +160,7 @@ impl Conversacion {
             .py_2()
             .child(conexion(("conecta", ix), ia, al_pedir))
             .when(falta && !self.enviado.vacio(), |tarjeta| {
-                let dicho = "Lo que has escrito sale solo en cuanto esté.";
+                let dicho = t!("Lo que has escrito sale solo en cuanto esté.");
                 tarjeta.child(div().text_sm().text_color(t.lana_tenue()).child(dicho))
             })
             .when(falta, |tarjeta| tarjeta.children(self.o_con_la_de_windows(cx)));

@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use crate::idioma::t;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum Ia {
@@ -74,7 +75,7 @@ impl Ia {
                 habla: Habla::Claude,
                 instala: Some("winget install --id Anthropic.ClaudeCode -e"),
                 entra: Entra::Con { orden: &["auth", "login"], codigo: None },
-                cuenta: "Plan Pro o superior",
+                cuenta: t!("Plan Pro o superior"),
             },
             Ia::Codex => Ficha {
                 nombre: "Codex",
@@ -83,7 +84,7 @@ impl Ia {
                 habla: Habla::Codex,
                 instala: Some("winget install --id OpenAI.Codex -e"),
                 entra: Entra::Con { orden: &["login"], codigo: Some(&["login", "--device-auth"]) },
-                cuenta: "Cuenta de ChatGPT",
+                cuenta: t!("Cuenta de ChatGPT"),
             },
             Ia::Antigravity => Ficha {
                 nombre: "Antigravity",
@@ -92,7 +93,7 @@ impl Ia {
                 habla: Habla::Comun(&["acp"]),
                 instala: Some("winget install --id Google.AntigravityCLI -e"),
                 entra: Entra::Con { orden: &["login"], codigo: None },
-                cuenta: "Cuenta de Google",
+                cuenta: t!("Cuenta de Google"),
             },
             Ia::Copilot => Ficha {
                 nombre: "Copilot",
@@ -101,16 +102,16 @@ impl Ia {
                 habla: Habla::Comun(&["--acp"]),
                 instala: Some("winget install --id GitHub.Copilot -e"),
                 entra: Entra::Con { orden: &["login"], codigo: Some(&["login", "--device-code"]) },
-                cuenta: "Plan de GitHub Copilot",
+                cuenta: t!("Plan de GitHub Copilot"),
             },
             Ia::OpenCode => Ficha {
                 nombre: "OpenCode",
-                de: "código abierto",
+                de: t!("código abierto"),
                 programa: "opencode",
                 habla: Habla::Comun(&["acp"]),
                 instala: Some("npm install -g @opencode/cli"),
                 entra: Entra::SinCuenta,
-                cuenta: "Sin cuenta: trae modelos gratis",
+                cuenta: t!("Sin cuenta: trae modelos gratis"),
             },
             Ia::Grok => Ficha {
                 nombre: "Grok",
@@ -119,7 +120,7 @@ impl Ia {
                 habla: Habla::Comun(&["--no-auto-update", "agent", "stdio"]),
                 instala: Some("winget install --id xAI.GrokBuild -e"),
                 entra: Entra::Con { orden: &["login"], codigo: Some(&["login", "--device-auth"]) },
-                cuenta: "Cuenta de xAI",
+                cuenta: t!("Cuenta de xAI"),
             },
             Ia::Gemini => Ficha {
                 nombre: "Gemini",
@@ -128,10 +129,10 @@ impl Ia {
                 habla: Habla::Comun(&["--acp"]),
                 instala: Some("npm install -g @google/gemini-cli"),
                 entra: Entra::PorSuLengua { argumentos: &["--acp"], con: "oauth-personal" },
-                cuenta: "Con licencia de empresa. Para tu cuenta de siempre, Antigravity",
+                cuenta: t!("Con licencia de empresa. Para tu cuenta de siempre, Antigravity"),
             },
             Ia::Terminal => Ficha {
-                nombre: "Terminal",
+                nombre: t!("Terminal"),
                 de: "PowerShell",
                 programa: "powershell",
                 habla: Habla::SoloTerminal,
@@ -363,9 +364,9 @@ mod pruebas {
         let base = std::env::temp_dir().join(format!("lup-npm-{}", std::process::id()));
         std::fs::create_dir_all(&base).unwrap();
         std::fs::write(base.join("opencode.cmd"), "").unwrap();
-        let e = busca(Ia::OpenCode, &[base.clone()]).unwrap();
+        let e = busca(Ia::OpenCode, std::slice::from_ref(&base)).unwrap();
         assert!(!e.prestada && e.programa.ends_with("opencode.cmd"));
-        assert_eq!(busca(Ia::Grok, &[base.clone()]), None);
+        assert_eq!(busca(Ia::Grok, std::slice::from_ref(&base)), None);
         std::fs::remove_dir_all(base).ok();
     }
 }

@@ -7,22 +7,26 @@
 //!
 //! Las rutas y los formatos salen de la documentación de cada IA (estudio/claves-e-instrucciones.md, 2026-12-27).
 
+mod cabecera;
+mod como_va;
 mod conexiones;
 mod cosas;
 mod escribe;
 mod instrucciones;
-mod json;
+pub(crate) mod json;
 mod panel;
 mod permisos;
 mod peticion;
 mod portapapeles;
-mod toml;
+mod reglas;
+pub(crate) mod toml;
 mod variables;
 
 use std::path::{Path, PathBuf};
 
+pub(crate) use cosas::cuando_salta;
 pub use panel::{AvisoSistema, PanelSistema, teclas};
-pub use permisos::opencode_ya_lo_tiene_dicho;
+pub use permisos::{opencode_de_siempre, opencode_ya_lo_tiene_dicho};
 
 /// Hasta dónde llega lo que se cambia.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

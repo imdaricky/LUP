@@ -9,6 +9,7 @@ use std::num::NonZeroU64;
 use gpui_kit::{App, Global};
 use serde::{Deserialize, Serialize};
 
+use crate::idioma::t;
 use crate::piezas::con_puntos;
 
 /// Desde aquí queda muy poco sitio, se avise cuando se avise.
@@ -26,6 +27,11 @@ impl Lleno {
     /// Sin saber cuánto cabe no hay nada que enseñar.
     pub fn nuevo(lleva: u64, cabe: u64, se_resume: bool) -> Option<Self> {
         Some(Self { lleva, cabe: NonZeroU64::new(cabe)?, se_resume })
+    }
+
+    /// Lo mismo dentro, en otro sitio.
+    pub fn donde_caben(self, cabe: u64) -> Option<Self> {
+        Some(Self { cabe: NonZeroU64::new(cabe)?, ..self })
     }
 
     /// El mismo sitio, con otra cosa dentro.
@@ -55,14 +61,14 @@ impl Lleno {
     pub fn aviso(&self, nivel: Nivel) -> Option<&'static str> {
         match nivel {
             Nivel::Bien => None,
-            Nivel::Toca => Some("Conviene empezar de nuevo"),
-            Nivel::Casi if self.se_resume => Some("Pronto resumirá sola lo anterior"),
-            Nivel::Casi => Some("Se está quedando sin sitio"),
+            Nivel::Toca => Some(t!("Conviene empezar de nuevo")),
+            Nivel::Casi if self.se_resume => Some(t!("Pronto resumirá sola lo anterior")),
+            Nivel::Casi => Some(t!("Se está quedando sin sitio")),
         }
     }
 
     pub fn en_fichas(&self) -> String {
-        format!("Lleva {} de {} fichas", en_miles(self.lleva), en_miles(self.cabe.get()))
+        t!("Lleva {} de {} fichas", en_miles(self.lleva), en_miles(self.cabe.get()))
     }
 }
 
@@ -95,7 +101,7 @@ impl Tope {
     }
 
     pub fn nombre(&self) -> String {
-        self.0.map_or("No avisar".into(), |tanto| format!("{tanto} %"))
+        self.0.map_or(t!("No avisar").into(), |tanto| format!("{tanto} %"))
     }
 
     /// El de al lado en la fila. En las puntas se queda donde está.

@@ -15,6 +15,7 @@ use ignore::WalkBuilder;
 
 use super::almacen::Almacen;
 use crate::guardado::insiste;
+use crate::idioma::t;
 
 /// Con más que esto no es un proyecto: es la carpeta personal, o un disco.
 const CUANTOS: usize = 40_000;
@@ -66,7 +67,7 @@ pub fn en_nanos(cuando: SystemTime) -> u64 {
 }
 
 /// Lo que suele llevar claves: se guarda cifrado.
-fn es_secreto(ruta: &str) -> bool {
+pub fn es_secreto(ruta: &str) -> bool {
     let nombre = ruta.rsplit('/').next().unwrap_or(ruta).to_lowercase();
     nombre.starts_with(".env")
         || nombre.starts_with("id_")
@@ -97,12 +98,12 @@ fn recorre(raiz: &Path) -> anyhow::Result<Vec<Suelto>> {
     for uno in anda.build() {
         // Una carpeta que no se deja abrir no quita las demás.
         let Ok(uno) = uno else { continue };
-        anyhow::ensure!(empezo.elapsed() < PACIENCIA, "En esta carpeta se tarda demasiado en mirar.");
+        anyhow::ensure!(empezo.elapsed() < PACIENCIA, t!("En esta carpeta se tarda demasiado en mirar."));
         if !uno.file_type().is_some_and(|tipo| tipo.is_file()) {
             continue;
         }
         let (Ok(datos), Ok(ruta)) = (uno.metadata(), uno.path().strip_prefix(raiz)) else { continue };
-        anyhow::ensure!(sueltos.len() < CUANTOS, "En esta carpeta hay demasiados archivos.");
+        anyhow::ensure!(sueltos.len() < CUANTOS, t!("En esta carpeta hay demasiados archivos."));
         sueltos.push(Suelto {
             // Con un nombre que no se puede escribir bien, al volver se haría otro distinto.
             ruta: match ruta.to_str() {
@@ -151,7 +152,7 @@ pub fn haz(almacen: &Almacen, raiz: &Path, sabido: &mut Sabido, desde: Option<Sy
         }
     }
     let ocupan: u64 = por_leer.iter().map(|uno| uno.ocupa).sum();
-    anyhow::ensure!(ocupan <= ENTRE_TODOS, "Lo que hay en esta carpeta ocupa demasiado.");
+    anyhow::ensure!(ocupan <= ENTRE_TODOS, t!("Lo que hay en esta carpeta ocupa demasiado."));
     for (suelto, huella) in lee(almacen, raiz, por_leer, desde)? {
         match huella {
             Some(huella) => {
@@ -185,7 +186,7 @@ fn lee(almacen: &Almacen, raiz: &Path, sueltos: Vec<Suelto>, desde: Option<u64>)
     let cada = sueltos.len().div_ceil(A_LA_VEZ);
     let huellas: Vec<anyhow::Result<Vec<Option<String>>>> = std::thread::scope(|hilos| {
         let van: Vec<_> = sueltos.chunks(cada).map(|trozo| hilos.spawn(|| trozo.iter().map(uno).collect())).collect();
-        van.into_iter().map(|hilo| hilo.join().unwrap_or_else(|_| Err(anyhow::anyhow!("No se ha podido leer.")))).collect()
+        van.into_iter().map(|hilo| hilo.join().unwrap_or_else(|_| Err(anyhow::anyhow!(t!("No se ha podido leer."))))).collect()
     });
     let mut todas = Vec::with_capacity(sueltos.len());
     for trozo in huellas {

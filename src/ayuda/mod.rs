@@ -1,18 +1,21 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! Lo que el lobo hace por la persona con un modelo barato de los suyos. Todo viene apagado, nada se manda sin que lo
-//! haya encendido ella, y lo que gasta se le dice.
+//! Lo que el lobo hace por la persona con un modelo barato de los suyos. Nada se manda sin que lo haya encendido o lo
+//! pida ella, y lo que gasta se le dice.
 
 pub mod al_dia;
 mod claves;
 mod elige;
+mod fiel;
 mod panel;
 pub mod peticion;
 mod preparador;
 mod quien;
 mod recado;
+mod siguiente;
 pub mod tarjeta;
 pub mod titulos;
 
+pub use claves::lleva_una_clave;
 pub use panel::{AvisoAyuda, PanelAyuda};
 pub use preparador::{AvisoPreparador, Borrador, Preparador};
 pub use quien::Quien;
@@ -27,6 +30,7 @@ use crate::claves::Elegido;
 use crate::guardado;
 use crate::historial::{self, Dicho};
 use crate::ias::Ia;
+use crate::idioma::{di, t};
 use crate::motor::Modelo;
 
 /// Los que tiene cualquier Claude, aunque el de la persona no haya dicho aún los suyos.
@@ -49,9 +53,9 @@ impl Titulos {
 
     pub fn nombre(self) -> &'static str {
         match self {
-            Self::No => "Apagado",
-            Self::DeClaude => "En los de Claude",
-            Self::Todos => "En todos",
+            Self::No => t!("Apagado"),
+            Self::DeClaude => t!("En los de Claude"),
+            Self::Todos => t!("En todos"),
         }
     }
 }
@@ -67,9 +71,9 @@ pub enum Cosa {
 impl Cosa {
     pub fn el_de_siempre(self) -> &'static str {
         match self {
-            Self::Titulo => titulos::ENCARGO,
-            Self::AlDia => al_dia::ENCARGO,
-            Self::Peticion => peticion::ENCARGO,
+            Self::Titulo => di(titulos::ENCARGO),
+            Self::AlDia => di(al_dia::ENCARGO),
+            Self::Peticion => di(peticion::ENCARGO),
         }
     }
 }
@@ -88,15 +92,17 @@ pub struct Ayuda {
     /// Un botón para que cuente lo que ha hecho una IA mientras no había nadie delante, y lo que se le pide.
     pub al_dia: bool,
     pub encargo_al_dia: Option<String>,
-    /// Un botón para ordenar una petición antes de mandarla, y lo que se le pide.
-    pub peticion: bool,
+    /// El botón para ordenar lo escrito antes de mandarlo, y lo que se le pide. Viene puesto: solo gasta si se pulsa.
+    pub ordena: bool,
     pub encargo_peticion: Option<String>,
     /// Que Claude se apunte los pasos que le quedan. Suma fichas a cada chat: por eso él lo trae apagado.
     pub pasos: bool,
+    /// Que Claude proponga el mensaje siguiente, y si ya se le ha explicado a la persona qué es eso gris.
+    pub propone: bool,
+    pub propone_visto: bool,
     /// Lo que ya se le ha ofrecido una vez, que no se le vuelve a decir: los títulos y lo demás.
     pub ofrecida: bool,
     pub al_dia_ofrecido: bool,
-    pub peticion_ofrecida: bool,
     /// Lo que lleva hecho y gastado.
     pub veces: u64,
     pub fichas: u64,
@@ -119,12 +125,13 @@ impl Default for Ayuda {
             encargo: None,
             al_dia: false,
             encargo_al_dia: None,
-            peticion: false,
+            ordena: true,
             encargo_peticion: None,
             pasos: false,
+            propone: true,
+            propone_visto: false,
             ofrecida: false,
             al_dia_ofrecido: false,
-            peticion_ofrecida: false,
             veces: 0,
             fichas: 0,
             dolares: 0.,
@@ -194,7 +201,7 @@ impl Ayuda {
 
     /// Quien ya ha visto todo lo que hay no necesita que se lo ofrezcan.
     pub fn ya_lo_ha_visto(&mut self) {
-        (self.ofrecida, self.al_dia_ofrecido, self.peticion_ofrecida) = (true, true, true);
+        (self.ofrecida, self.al_dia_ofrecido) = (true, true);
     }
 
     /// Los títulos se ofrecen una vez, cuando ya son muchos, y sin leer nada.
@@ -262,16 +269,16 @@ pub fn pon_al_dia(quien: &Quien, ayuda: &Ayuda, piezas: &[Pieza]) -> Result<Trai
     pregunta(quien, ayuda, Cosa::AlDia, al_dia::lo_que_se_lee(piezas), al_dia::entiende)
 }
 
-/// Ordena una petición y propone con qué modelo hacerla.
+/// Ordena una petición y propone con qué modelo hacerla, o dice por qué lo que ha salido no vale.
 fn prepara(
     quien: &Quien,
     ayuda: &Ayuda,
     escrito: &str,
     antes: &[Dicho],
     modelos: &[Modelo],
-) -> Result<Traido<peticion::Propuesta>, String> {
-    let (dice, claves) = peticion::lo_que_se_lee(escrito, antes, modelos);
-    pregunta(quien, ayuda, Cosa::Peticion, Some(dice), |dicho| peticion::entiende(dicho, escrito, &claves, modelos))
+) -> Result<Traido<Result<peticion::Propuesta, String>>, String> {
+    let (dice, apartado) = peticion::lo_que_se_lee(escrito, antes, modelos);
+    pregunta(quien, ayuda, Cosa::Peticion, Some(dice), |dicho| peticion::entiende(dicho, escrito, &apartado, modelos))
 }
 
 fn pregunta<T>(
@@ -338,7 +345,7 @@ mod pruebas {
             let resultado = Some(crate::charla::Fin { texto: dice.into(), error });
             Pieza::Paso(crate::charla::Paso { id: "p".into(), nombre: nombre.into(), entrada, resultado, ayudante: vec![] })
         };
-        let respuesta = |texto: &str| Pieza::Respuesta { texto: texto.into(), acabada: true };
+        let respuesta = |texto: &str| Pieza::Respuesta { texto: texto.into(), acabada: true, cuando: None };
         let charla = [
             Pieza::Persona { texto: "la lista de la izquierda tarda mucho con ochenta chats, arréglalo y pasa las pruebas".into(), imagenes: 0, cuando: None, numero: None },
             respuesta("Voy a medir primero."),
@@ -354,14 +361,17 @@ mod pruebas {
     }
 
     #[test]
-    fn viene_todo_apagado() {
+    fn lo_que_lee_chats_viene_apagado() {
         let ayuda = Ayuda::default();
         assert_eq!((ayuda.titulos, ayuda.pasos, ayuda.veces), (Titulos::No, false, 0));
-        assert!(!ayuda.al_dia && !ayuda.peticion);
+        assert!(!ayuda.al_dia && !ayuda.propone_visto);
         assert!(!ayuda.titula_a(Ia::Claude) && !ayuda.titula_a(Ia::Codex));
         // Lo de una versión que aún no se conoce no lo enciende.
         let rara: Ayuda = serde_json::from_str(r#"{"titulos":"SoloLosBuenos","otra":1}"#).unwrap();
         assert_eq!(rara, ayuda);
+        // Lo guardado por la versión de antes, que lo de ordenar lo llamaba de otra manera.
+        let vieja: Ayuda = serde_json::from_str(r#"{"peticion":false,"peticion_ofrecida":true,"al_dia":true}"#).unwrap();
+        assert!(vieja.ordena && vieja.propone && vieja.al_dia);
     }
 
     #[test]
@@ -403,7 +413,7 @@ mod pruebas {
         let piezas = vec![
             Pieza::Persona { texto: "Hola".into(), imagenes: 0, cuando: None, numero: None },
             Pieza::Aviso("Se ha parado".into()),
-            Pieza::Respuesta { texto: "Voy".into(), acabada: true },
+            Pieza::Respuesta { texto: "Voy".into(), acabada: true, cuando: None },
         ];
         let dicho = |es_tuyo, texto: &str| Dicho { es_tuyo, texto: texto.into() };
         assert_eq!(lo_dicho(&piezas), [dicho(true, "Hola"), dicho(false, "Voy")]);

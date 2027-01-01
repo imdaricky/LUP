@@ -1,6 +1,6 @@
 [package]
 name = "lup"
-version = "0.6.1"
+version = "0.7.0"
 edition = "2024"
 description = "Lup: un sitio para trabajar con muchas IA a la vez"
 publish = false
@@ -24,6 +24,7 @@ path = "src/bin/mrlup.rs"
 manejo = ["gpui-kit/driver"]
 
 [dependencies]
+lup-idioma = { path = "idioma" }
 gpui-kit = { version = "=1.1.0", features = ["syntect"] }
 alacritty_terminal = "=0.26.0"
 qrcodegen = "=1.8.0"
@@ -43,7 +44,7 @@ image = { version = "=0.25.10", default-features = false, features = ["png", "bm
 ignore = "0.4.35"
 sha2 = "0.11.3"
 flate2 = "1.1.11"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinHttp", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_StationsAndDesktops", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinHttp", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_StationsAndDesktops", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 embed-resource = "3"

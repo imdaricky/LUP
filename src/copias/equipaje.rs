@@ -9,6 +9,8 @@ use anyhow::Context as _;
 
 use super::leer::es_de_windows;
 use super::{Copia, Git, dentro, sitios};
+use crate::idioma::t;
+use crate::otro_lado::{self, enlace_de_paso};
 
 /// Una lista como la de `.gitignore`, en la carpeta de arriba. Otros programas miran la misma.
 const LISTA: &str = ".worktreeinclude";
@@ -25,7 +27,9 @@ pub(super) fn apuntado(git: Git) -> anyhow::Result<Vec<String>> {
 
 /// Solo archivos: ni accesos a otro sitio, ni los nombres que Windows se guarda.
 fn se_puede_llevar(raiz: &Path, ruta: &str) -> bool {
-    !es_de_windows(ruta) && dentro(raiz, ruta).symlink_metadata().is_ok_and(|datos| datos.is_file())
+    !es_de_windows(ruta)
+        && dentro(raiz, ruta).symlink_metadata().is_ok_and(|datos| datos.is_file())
+        && enlace_de_paso(raiz, ruta).is_none()
 }
 
 /// De lo que git no sigue, los archivos de claves: «.env», «web/.env.local».
@@ -41,11 +45,13 @@ pub(super) fn pon(de_verdad: &Path, copia: &Copia) -> anyhow::Result<()> {
         if destino.symlink_metadata().is_ok() {
             continue;
         }
+        otro_lado::comprueba(de_verdad, ruta)?;
+        otro_lado::comprueba(&copia.raiz, ruta)?;
         let pon = || {
             fs::create_dir_all(destino.parent().unwrap_or(&copia.raiz))?;
             fs::copy(dentro(de_verdad, ruta), &destino)
         };
-        pon().with_context(|| format!("«{ruta}» no se deja copiar"))?;
+        pon().with_context(|| t!("«{ruta}» no se deja copiar"))?;
     }
     Ok(())
 }

@@ -12,7 +12,8 @@ use super::comprobaciones::{self, Como, Una};
 use super::subir::{self, CORTADO, EnCurso, Rama};
 use super::tocar::Dicho;
 use super::{AvisoCambios, Cambios, Hoja};
-use crate::piezas::{Pulsable as _, hace, nota};
+use crate::idioma::{di, t};
+use crate::piezas::{Pulsable as _, es_ahora, es_ayer, hace, nota};
 use crate::tema::ConTintes as _;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +39,7 @@ pub struct Subida {
 
 impl Subida {
     pub fn nueva(window: &mut Window, cx: &mut Context<Cambios>) -> Self {
-        let nueva = cx.new(|cx| InputState::new(window, cx).placeholder("Nombre de la rama nueva"));
+        let nueva = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Nombre de la rama nueva")));
         let _oye = cx.subscribe_in(&nueva, window, |este, _, suceso: &InputEvent, window, cx| match suceso {
             InputEvent::PressEnter { .. } => este.crea_la_rama(window, cx),
             _ => cx.notify(),
@@ -49,20 +50,20 @@ impl Subida {
 
 /// «3 sin subir y 2 sin bajar».
 fn como_va(rama: &Rama) -> String {
-    let Some(destino) = &rama.destino else { return "solo en este ordenador".into() };
+    let Some(destino) = &rama.destino else { return t!("solo en este ordenador").into() };
     if destino.es_nueva {
-        return format!("aún no está en {}", destino.remoto);
+        return t!("aún no está en {}", destino.remoto);
     }
     match (rama.sin_subir, rama.sin_bajar) {
-        (0, 0) => "al día".into(),
-        (sube, 0) => format!("{sube} sin subir"),
-        (0, baja) => format!("{baja} sin bajar"),
-        (sube, baja) => format!("{sube} sin subir y {baja} sin bajar"),
+        (0, 0) => t!("al día").into(),
+        (sube, 0) => t!("{sube} sin subir"),
+        (0, baja) => t!("{baja} sin bajar"),
+        (sube, baja) => t!("{sube} sin subir y {baja} sin bajar"),
     }
 }
 
 fn guardados(cuantos: usize) -> String {
-    if cuantos == 1 { "1 guardado".into() } else { format!("{cuantos} guardados") }
+    if cuantos == 1 { "1 guardado".into() } else { t!("{cuantos} guardados") }
 }
 
 /// La principal no se le pide a nadie que la junte: es con la que se juntan las demás.
@@ -127,7 +128,7 @@ impl Cambios {
                 este.subida.dicho = Some(match hecho {
                     Ok(dicho) => Dicho::bien(dicho),
                     // Pararlo no es un fallo.
-                    Err(error) if error.to_string() == CORTADO => Dicho::bien(CORTADO.into()),
+                    Err(error) if error.to_string() == CORTADO => Dicho::bien(di(CORTADO).into()),
                     Err(error) => Dicho::mal(error),
                 });
                 este.mira_la_rama(cx);
@@ -148,7 +149,7 @@ impl Cambios {
         let Some(destino) = rama.destino.clone() else { return };
         let haz = move |raiz: &std::path::Path, en_curso: &EnCurso| {
             subir::sube(raiz, &rama, en_curso)?;
-            Ok(format!("Subido a {}, rama «{}».", destino.en_corto(), destino.rama))
+            Ok(t!("Subido a {}, rama «{}».", destino.en_corto(), destino.rama))
         };
         self.con_la_rama(Hace::Sube, haz, cx);
     }
@@ -171,7 +172,7 @@ impl Cambios {
             Hace::Baja,
             move |raiz, _| {
                 subir::baja(raiz, &destino)?;
-                Ok(format!("Ya tienes {} de allí.", guardados(cuantos)))
+                Ok(t!("Ya tienes {} de allí.", guardados(cuantos)))
             },
             cx,
         );
@@ -184,7 +185,7 @@ impl Cambios {
         }
         self.subida.nueva.update(cx, |nueva, cx| nueva.set_value("", window, cx));
         let haz = move |raiz: &std::path::Path, _: &EnCurso| {
-            subir::crea(raiz, &escrito).map(|nombre| format!("Ya estás en la rama «{nombre}». Lo que tenías sin guardar sigue aquí."))
+            subir::crea(raiz, &escrito).map(|nombre| t!("Ya estás en la rama «{nombre}». Lo que tenías sin guardar sigue aquí."))
         };
         self.con_la_rama(Hace::Crea, haz, cx);
     }
@@ -199,7 +200,7 @@ impl Cambios {
         if self.subida.mirando {
             return franja;
         }
-        let nombre = rama.nombre.clone().unwrap_or_else(|| "Sin rama".into());
+        let nombre = rama.nombre.clone().unwrap_or_else(|| t!("Sin rama").into());
         let por_subir = rama.ultimo.is_some() && rama.destino.as_ref().is_some_and(|destino| destino.es_nueva || rama.sin_subir > 0);
         franja
             .child(
@@ -207,7 +208,7 @@ impl Cambios {
                     .ghost()
                     .small()
                     .min_w_0()
-                    .accessibility_label(format!("Rama {nombre}, {}", como_va(rama)))
+                    .accessibility_label(t!("Rama {nombre}, {}", como_va(rama)))
                     .icon(Icon::new(IconName::GitBranch))
                     .child(div().min_w_0().truncate().child(nombre))
                     .child(div().flex_none().text_xs().text_color(t.lana_tenue()).child(como_va(rama)))
@@ -219,8 +220,8 @@ impl Cambios {
                     Button::new("subir")
                         .outline()
                         .small()
-                        .label("Subir…")
-                        .tooltip("Antes ves adónde va")
+                        .label(t!("Subir…"))
+                        .tooltip(t!("Antes ves adónde va"))
                         .on_click(cx.listener(|este, _, window, cx| este.abre_la_rama(window, cx))),
                 )
             })
@@ -231,7 +232,7 @@ impl Cambios {
 
     pub(super) fn la_hoja_de_la_rama(&self, cx: &mut Context<Self>) -> (String, AnyElement, Option<AnyElement>) {
         let rama = &self.subida.rama;
-        let titulo = rama.nombre.as_ref().map_or("Sin rama".into(), |nombre| format!("Rama «{nombre}»"));
+        let titulo = rama.nombre.as_ref().map_or(t!("Sin rama").into(), |nombre| t!("Rama «{nombre}»"));
         let ocupada = self.subida.haciendo.is_some();
         let dentro = div()
             .v_flex()
@@ -249,18 +250,18 @@ impl Cambios {
         let fila = div().v_flex().gap_1();
         let Some(destino) = &rama.destino else {
             let dicho = match rama.nombre {
-                Some(_) => "Este proyecto solo está en este ordenador. Para subirlo hay que decirle antes a git adónde, y eso se hace \
-                            una vez desde un terminal, con «git remote add origin» y la dirección.",
-                None => "No estás en ninguna rama, sino mirando un guardado suelto. Crea una para poder seguir desde aquí.",
+                Some(_) => t!("Este proyecto solo está en este ordenador. Para subirlo hay que decirle antes a git adónde, y eso se hace \
+                            una vez desde un terminal, con «git remote add origin» y la dirección."),
+                None => t!("No estás en ninguna rama, sino mirando un guardado suelto. Crea una para poder seguir desde aquí."),
             };
             return fila.text_color(t.lana_media()).child(dicho);
         };
         let mirado = rama.mirado.and_then(|cuando| cuando.duration_since(std::time::UNIX_EPOCH).ok());
         let mirado = match mirado.map(|cuando| hace(cuando.as_secs())) {
             None => None,
-            Some(rato) if rato == "ahora" => Some("Mirado ahora mismo.".into()),
-            Some(rato) if rato == "ayer" => Some("Mirado ayer.".into()),
-            Some(rato) => Some(format!("Mirado hace {rato}.")),
+            Some(rato) if es_ahora(&rato) => Some(t!("Mirado ahora mismo.").into()),
+            Some(rato) if es_ayer(&rato) => Some(t!("Mirado ayer.").into()),
+            Some(rato) => Some(t!("Mirado hace {rato}.")),
         };
         let pregunta = self.subida.haciendo.as_ref().is_some_and(|(que, _)| *que == Hace::Pregunta);
         fila.child(
@@ -268,10 +269,10 @@ impl Cambios {
                 .h_flex()
                 .flex_wrap()
                 .gap_x_1p5()
-                .child(div().text_color(t.lana_tenue()).child("Va a"))
+                .child(div().text_color(t.lana_tenue()).child(t!("Va a")))
                 // Si es una carpeta puede ser larga, y hay que poder leerla entera.
                 .child(div().max_w_full().font_weight(FontWeight::SEMIBOLD).child(destino.en_corto()))
-                .child(div().text_color(t.lana_tenue()).child("rama"))
+                .child(div().text_color(t.lana_tenue()).child(t!("rama")))
                 .child(div().max_w_full().font_weight(FontWeight::SEMIBOLD).child(destino.rama.clone())),
         )
         .child(
@@ -285,7 +286,7 @@ impl Cambios {
                     Button::new("pregunta-alli")
                         .link()
                         .xsmall()
-                        .label(if pregunta { "Preguntando…" } else { "Preguntar ahora qué hay allí" })
+                        .label(if pregunta { t!("Preguntando…") } else { t!("Preguntar ahora qué hay allí") })
                         .on_click(cx.listener(|este, _, _, cx| este.pregunta_alli(cx))),
                 ),
         )
@@ -304,16 +305,16 @@ impl Cambios {
         });
         let mas = rama.sin_subir.saturating_sub(rama.dicen.len());
         let titulo = match (rama.sin_subir, destino.es_nueva) {
-            (0, true) => "Allí esta rama es nueva. No lleva nada que no esté ya en otra.".to_string(),
-            (cuantos, true) => format!("Allí esta rama es nueva. Lleva {}:", guardados(cuantos)),
-            (0, false) => "No hay nada por subir.".into(),
-            (cuantos, false) => format!("Se {} {}:", if cuantos == 1 { "sube" } else { "suben" }, guardados(cuantos)),
+            (0, true) => t!("Allí esta rama es nueva. No lleva nada que no esté ya en otra.").to_string(),
+            (cuantos, true) => t!("Allí esta rama es nueva. Lleva {}:", guardados(cuantos)),
+            (0, false) => t!("No hay nada por subir.").into(),
+            (cuantos, false) => t!("Se {} {}:", if cuantos == 1 { t!("sube") } else { t!("suben") }, guardados(cuantos)),
         };
         let sin_guardar = if rama.sin_subir > 0 { self.foto.tocados.len() } else { 0 };
-        let faltan = (sin_guardar > 0).then(|| format!("Lo que tienes sin guardar no va: {}.", super::archivos(sin_guardar)));
+        let faltan = (sin_guardar > 0).then(|| t!("Lo que tienes sin guardar no va: {}.", super::archivos(sin_guardar)));
         let alli = (rama.sin_bajar > 0).then(|| match rama.sin_subir {
-            0 => format!("Allí hay {} que aquí no tienes.", guardados(rama.sin_bajar)),
-            _ => format!(
+            0 => t!("Allí hay {} que aquí no tienes.", guardados(rama.sin_bajar)),
+            _ => t!(
                 "Allí hay {} que aquí no tienes, así que no dejará subir. Hay que juntarlo antes: pídeselo a una IA o hazlo en un terminal.",
                 guardados(rama.sin_bajar)
             ),
@@ -324,7 +325,7 @@ impl Cambios {
                 .gap_1()
                 .child(titulo)
                 .children(dicen)
-                .children((mas > 0).then(|| div().text_color(t.lana_tenue()).child(format!("y {mas} más"))))
+                .children((mas > 0).then(|| div().text_color(t.lana_tenue()).child(t!("y {mas} más"))))
                 .children(alli.map(|alli| div().pt_1().text_color(t.lana_media()).child(alli)))
                 .children(faltan.map(|faltan| div().pt_1().text_color(t.lana_tenue()).child(faltan))),
         )
@@ -349,7 +350,7 @@ impl Cambios {
                 .child(Icon::new(icono).xsmall())
                 .child(div().min_w_0().truncate().child(una.nombre.clone()))
                 .when(!pagina.is_empty(), |fila| {
-                    fila.pulsable(format!("Abrir «{}» en el navegador", una.nombre))
+                    fila.pulsable(t!("Abrir «{}» en el navegador", una.nombre))
                         .cursor_pointer()
                         .hover(|fila| fila.underline())
                         .on_click(move |_, _, cx| abre_en_el_navegador(&pagina, cx))
@@ -359,8 +360,11 @@ impl Cambios {
             div()
                 .v_flex()
                 .gap_1()
-                .child(format!("Comprobaciones: {}.", comprobaciones::en_corto(todas)))
-                .children(todas.iter().take(12).enumerate().map(una)),
+                .child(t!("Comprobaciones: {}.", comprobaciones::en_corto(todas)))
+                .children(todas.iter().take(12).enumerate().map(|(ix, cual)| {
+                    let arreglo = (cual.como == Como::Falla).then(|| self.arreglalo(ix, cual, cx));
+                    div().h_flex().gap_3().child(una((ix, cual))).children(arreglo)
+                })),
         )
     }
 
@@ -380,12 +384,12 @@ impl Cambios {
                         Button::new("crea-la-rama")
                             .outline()
                             .small()
-                            .label("Crear rama")
+                            .label(t!("Crear rama"))
                             .disabled(quedaria.is_empty() || ocupada)
                             .on_click(cx.listener(|este, _, window, cx| este.crea_la_rama(window, cx))),
                     ),
             )
-            .children(distinto.then(|| nota(format!("Se llamará «{quedaria}»."), cx)))
+            .children(distinto.then(|| nota(t!("Se llamará «{quedaria}»."), cx)))
     }
 
     fn botones_de_la_rama(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -398,16 +402,16 @@ impl Cambios {
         let fila = div().h_flex().flex_wrap().justify_end().gap_2();
         if let Some((que, en_curso)) = haciendo {
             let (dice, se_para) = match que {
-                Hace::Sube => ("Subiendo…", true),
-                Hace::Pregunta => ("Preguntando…", true),
-                Hace::Baja => ("Trayéndolo…", false),
-                Hace::Crea => ("Creándola…", false),
+                Hace::Sube => (t!("Subiendo…"), true),
+                Hace::Pregunta => (t!("Preguntando…"), true),
+                Hace::Baja => (t!("Trayéndolo…"), false),
+                Hace::Crea => (t!("Creándola…"), false),
             };
             let en_curso = en_curso.clone();
-            let espera = "Si git tiene que pedirte que entres, se abre su ventana.";
+            let espera = t!("Si git tiene que pedirte que entres, se abre su ventana.");
             return Some(
                 fila.child(div().flex_1().child(dice).children((*que == Hace::Sube).then(|| nota(espera, cx)))).children(
-                    se_para.then(|| Button::new("para-de-subir").outline().small().label("Parar").on_click(move |_, _, _| en_curso.corta())),
+                    se_para.then(|| Button::new("para-de-subir").outline().small().label(t!("Parar")).on_click(move |_, _, _| en_curso.corta())),
                 ),
             );
         }
@@ -426,8 +430,8 @@ impl Cambios {
                     Button::new("pide-que-lo-junten")
                         .outline()
                         .small()
-                        .label("Pedir que lo junten")
-                        .tooltip("Abre la página en tu navegador, ya preparada. No se pide nada hasta que lo hagas allí")
+                        .label(t!("Pedir que lo junten"))
+                        .tooltip(t!("Abre la página en tu navegador, ya preparada. No se pide nada hasta que lo hagas allí"))
                         .on_click(move |_, _, cx| abre_en_el_navegador(&pagina, cx))
                 }))
                 .when(por_bajar, |fila| {
@@ -435,12 +439,12 @@ impl Cambios {
                         Button::new("baja")
                             .primary()
                             .small()
-                            .label(format!("Traer {}", guardados(rama.sin_bajar)))
+                            .label(t!("Traer {}", guardados(rama.sin_bajar)))
                             .on_click(cx.listener(|este, _, _, cx| este.baja(cx))),
                     )
                 })
                 .when(por_subir, |fila| {
-                    let nombre = if rama.sin_subir > 0 { format!("Subir {}", guardados(rama.sin_subir)) } else { "Subir la rama".into() };
+                    let nombre = if rama.sin_subir > 0 { t!("Subir {}", guardados(rama.sin_subir)) } else { t!("Subir la rama").into() };
                     fila.child(
                         Button::new("sube").primary().small().label(nombre).on_click(cx.listener(|este, _, _, cx| este.sube(cx))),
                     )

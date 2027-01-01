@@ -119,6 +119,10 @@ pub fn pregunta_si_esta(ia: Ia, programa: &Path) -> Option<Encargo> {
     Some(Encargo::nuevo(programa, argumentos))
 }
 
+pub fn pregunta_la_version(programa: &Path) -> Encargo {
+    Encargo::nuevo(programa, &["--version"])
+}
+
 /// Con un 0 dice que sí y con un 1 que no. Con otra cosa es que no ha entendido la pregunta.
 pub fn esta_dentro(codigo: Option<i32>) -> Option<bool> {
     match codigo? {

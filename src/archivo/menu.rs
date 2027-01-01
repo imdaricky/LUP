@@ -10,6 +10,7 @@ use gpui_kit::*;
 use super::comentario::de_archivo;
 use super::teclado::{Comentar, IrALinea, Preguntar};
 use super::Archivo;
+use crate::idioma::t;
 use crate::tema::{ConTintes as _, FIJA};
 
 impl Archivo {
@@ -45,18 +46,18 @@ fn senala(editor: &mut EditorState, donde: Point<Pixels>, window: &mut Window, c
 fn opciones(menu: PopupMenu, editor: &Entity<EditorState>, se_comenta: bool, cx: &App) -> PopupMenu {
     let foco = editor.focus_handle(cx);
     let hay_marcado = editor.read(cx).selections().iter().any(|(marca, _)| !marca.is_empty());
-    let pregunta = if hay_marcado { "Preguntar por esto" } else { "Preguntar por este archivo" };
+    let pregunta = if hay_marcado { t!("Preguntar por esto") } else { t!("Preguntar por este archivo") };
     let opcion = |nombre, tecla, icono, accion| opcion(nombre, tecla, icono, accion, &foco);
     menu.min_w(px(280.))
-        .item(opcion(pregunta, "Ctrl Mayús L", IconName::MessageCircle, Box::new(Preguntar)))
+        .item(opcion(pregunta, t!("Ctrl Mayús L"), IconName::MessageCircle, Box::new(Preguntar)))
         .separator()
-        .item(opcion("Cortar", "Ctrl X", IconName::Scissors, Box::new(Cut)))
-        .item(opcion("Copiar", "Ctrl C", IconName::Copy, Box::new(Copy)))
-        .item(opcion("Pegar", "Ctrl V", IconName::Clipboard, Box::new(Paste)))
+        .item(opcion(t!("Cortar"), t!("Ctrl X"), IconName::Scissors, Box::new(Cut)))
+        .item(opcion(t!("Copiar"), t!("Ctrl C"), IconName::Copy, Box::new(Copy)))
+        .item(opcion(t!("Pegar"), t!("Ctrl V"), IconName::Clipboard, Box::new(Paste)))
         .separator()
-        .item(opcion("Ir a una línea", "Ctrl G", IconName::Hash, Box::new(IrALinea)))
-        .item(opcion("Comentar", "Ctrl Ç", IconName::MessageSquareCode, Box::new(Comentar)).disabled(!se_comenta))
-        .item(opcion("Buscar en este archivo", "Ctrl F", IconName::Search, Box::new(Search)))
+        .item(opcion(t!("Ir a una línea"), t!("Ctrl G"), IconName::Hash, Box::new(IrALinea)))
+        .item(opcion(t!("Comentar"), t!("Ctrl Ç"), IconName::MessageSquareCode, Box::new(Comentar)).disabled(!se_comenta))
+        .item(opcion(t!("Buscar en este archivo"), t!("Ctrl F"), IconName::Search, Box::new(Search)))
 }
 
 fn opcion(

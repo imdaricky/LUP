@@ -18,6 +18,7 @@ use serde_json::Value;
 
 use crate::charla::Pieza;
 use crate::guardado::HiloGuardado;
+use crate::largos::Limpieza;
 use crate::lleno::Lleno;
 use crate::motor::Retoma;
 
@@ -44,11 +45,14 @@ pub struct Tramo {
     /// La siguiente no empezó de cero: sigue desde un resumen de esta, y lo lleva al principio.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sigue: bool,
+    /// La siguiente empezó con una nota de esta.
+    #[serde(default, deserialize_with = "crate::guardado::si_se_conoce", skip_serializing_if = "Option::is_none")]
+    pub limpio: Option<Limpieza>,
 }
 
 impl Tramo {
     pub fn entero(sesion: &str) -> Self {
-        Self { sesion: sesion.into(), hasta: None, sigue: false }
+        Self { sesion: sesion.into(), hasta: None, sigue: false, limpio: None }
     }
 }
 
@@ -98,7 +102,7 @@ impl HiloGuardado {
         let Some(Corte { hasta: Some(_), resumio: Some(resumio), .. }) = self.corte.take() else { return };
         let ya_esta = self.antes.last().is_some_and(|tramo| tramo.hasta.as_ref() == Some(&resumio));
         if let Some(sesion) = venia.filter(|_| !ya_esta) {
-            self.antes.push(Tramo { sesion, hasta: Some(resumio), sigue: true });
+            self.antes.push(Tramo { hasta: Some(resumio), sigue: true, ..Tramo::entero(&sesion) });
         }
     }
 
@@ -106,7 +110,7 @@ impl HiloGuardado {
     pub fn empieza_otra(&mut self) {
         let corte = self.corte.take();
         if let Some(sesion) = self.sesion.take() {
-            self.antes.push(Tramo { sesion, hasta: corte.and_then(|corte| corte.antes_de), sigue: false });
+            self.antes.push(Tramo { hasta: corte.and_then(|corte| corte.antes_de), ..Tramo::entero(&sesion) });
         }
     }
 
@@ -196,7 +200,7 @@ mod pruebas {
         assert_eq!(hilo.retoma(), Some(Retoma { sesion: "a", hasta: None }));
         hilo.corte = Some(Corte { hasta: Some("m3".into()), antes_de: Some("m4".into()), resumio: Some("r".into()) });
         assert_eq!(hilo.retoma(), Some(Retoma { sesion: "a", hasta: Some("m3") }));
-        let de_antes = [Tramo { sesion: "a".into(), hasta: Some("r".into()), sigue: true }];
+        let de_antes = [Tramo { hasta: Some("r".into()), sigue: true, ..Tramo::entero("a") }];
         hilo.esta_en("b".into());
         assert_eq!((hilo.sesion.as_deref(), &hilo.corte, &hilo.antes[..]), (Some("b"), &None, &de_antes[..]));
         // Si se vuelve otra vez sin que haya vuelto a resumir, lo de antes del resumen ya se sabe dónde está.
@@ -241,7 +245,7 @@ mod pruebas {
     #[test]
     fn el_turno_de_antes_es_el_del_ultimo_mensaje_que_empezo_uno() {
         use TurnoDeAntes::*;
-        let respuesta = || Pieza::Respuesta { texto: "Vale".into(), acabada: true };
+        let respuesta = || Pieza::Respuesta { texto: "Vale".into(), acabada: true, cuando: None };
         let de = |piezas: &[Pieza]| turno_de_antes(piezas, piezas.len() - 1);
         assert_eq!(de(&[persona(Some("t1"))]), Ninguno);
         assert_eq!(de(&[persona(Some("t1")), respuesta(), persona(Some("t2"))]), Este("t1".into()));

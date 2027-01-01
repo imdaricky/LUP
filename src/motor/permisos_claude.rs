@@ -5,6 +5,7 @@
 
 use serde_json::Value;
 
+use crate::idioma::{di, t};
 use super::herramienta::{a_la_vista, nombre_de_archivo, nombre_de_herramienta, recorta};
 use super::texto;
 
@@ -35,7 +36,7 @@ pub fn siempre(sugerencias: &Value) -> Option<(String, String)> {
         })
         .collect();
     let entero: Vec<String> = todo.iter().map(|c| format!("· {} {}", c.entero, c.donde)).collect();
-    (!todo.is_empty()).then(|| (format!("Permitir siempre {}", grupos.join(" y ")), entero.join("\n")))
+    (!todo.is_empty()).then(|| (t!("Permitir siempre {}", grupos.join(t!(" y "))), entero.join("\n")))
 }
 
 /// «a», «a y b», «a, b y 3 cosas más».
@@ -43,27 +44,27 @@ fn seguidos(cosas: &[&str]) -> String {
     match cosas {
         [] => String::new(),
         [una] => una.to_string(),
-        [una, otra] => format!("{una} y {otra}"),
-        [una, otra, ..] => format!("{una}, {otra} y {} más", cosas.len() - 2),
+        [una, otra] => t!("{una} y {otra}"),
+        [una, otra, ..] => t!("{una}, {otra} y {} más", cosas.len() - 2),
     }
 }
 
 fn una(sugerencia: &Value) -> Option<Vec<Concede>> {
     let donde = match texto(sugerencia, "destination") {
-        "session" => "en este hilo",
-        "localSettings" => "en esta carpeta",
-        "projectSettings" => "en esta carpeta, también para quien la comparta",
-        "userSettings" => "en todas tus carpetas",
+        "session" => t!("en este hilo"),
+        "localSettings" => t!("en esta carpeta"),
+        "projectSettings" => t!("en esta carpeta, también para quien la comparta"),
+        "userSettings" => t!("en todas tus carpetas"),
         _ => return None,
     };
     let lista = |clave: &str| sugerencia[clave].as_array().filter(|lista| !lista.is_empty());
     let pares: Vec<(String, String)> = match texto(sugerencia, "type") {
         "setMode" => match texto(sugerencia, "mode") {
             "acceptEdits" => vec![(
-                "cambiar y borrar archivos".into(),
-                "crear, cambiar y borrar archivos sin preguntar".into(),
+                t!("cambiar y borrar archivos").into(),
+                t!("crear, cambiar y borrar archivos sin preguntar").into(),
             )],
-            "bypassPermissions" => vec![("todo".into(), "todo, también borrar y ejecutar cualquier orden".into())],
+            "bypassPermissions" => vec![("todo".into(), t!("todo, también borrar y ejecutar cualquier orden").into())],
             _ => return None,
         },
         "addRules" if texto(sugerencia, "behavior") == "allow" => {
@@ -73,7 +74,7 @@ fn una(sugerencia: &Value) -> Option<Vec<Concede>> {
             .iter()
             .map(|carpeta| {
                 let carpeta = a_la_vista(carpeta.as_str()?);
-                Some((format!("entrar en «{}»", nombre_de_archivo(&carpeta)), format!("entrar en «{carpeta}»")))
+                Some((t!("entrar en «{}»", nombre_de_archivo(&carpeta)), t!("entrar en «{carpeta}»")))
             })
             .collect::<Option<_>>()?,
         _ => return None,
@@ -95,7 +96,7 @@ pub fn en_llano(escrita: &str) -> String {
     match contenido.strip_suffix("/**").map(|carpeta| carpeta.trim_start_matches("./")) {
         Some(carpeta) if !carpeta.is_empty() => {
             let suya = carpeta.strip_prefix('/').filter(|resto| !resto.starts_with('/')).unwrap_or(carpeta);
-            entera.replace(&format!("«{contenido}»"), &format!("lo que hay en «{suya}»"))
+            entera.replace(&format!("«{contenido}»"), &t!("lo que hay en «{suya}»"))
         }
         _ => entera,
     }
@@ -106,21 +107,21 @@ fn regla(regla: &Value) -> Option<(String, String)> {
     let herramienta = Some(texto(regla, "toolName")).filter(|h| !h.is_empty())?;
     let contenido = a_la_vista(texto(regla, "ruleContent"));
     let (verbo, sin_nada) = match herramienta {
-        "Bash" | "PowerShell" | "Monitor" => ("", "cualquier orden"),
-        "Read" => ("leer ", "leer cualquier archivo"),
-        "Edit" | "MultiEdit" | "NotebookEdit" => ("cambiar ", "cambiar cualquier archivo"),
-        "Write" => ("escribir ", "escribir cualquier archivo"),
-        "WebFetch" => ("abrir ", "abrir cualquier página"),
-        "WebSearch" => ("buscar en internet ", "buscar en internet"),
-        "Skill" => ("usar la habilidad ", "usar cualquier habilidad"),
-        "Task" | "Agent" => ("encargar trabajo a ", "encargar trabajo a cualquier ayudante"),
+        "Bash" | "PowerShell" | "Monitor" => ("", t!("cualquier orden")),
+        "Read" => ("leer ", t!("leer cualquier archivo")),
+        "Edit" | "MultiEdit" | "NotebookEdit" => ("cambiar ", t!("cambiar cualquier archivo")),
+        "Write" => ("escribir ", t!("escribir cualquier archivo")),
+        "WebFetch" => ("abrir ", t!("abrir cualquier página")),
+        "WebSearch" => (t!("buscar en internet "), t!("buscar en internet")),
+        "Skill" => (t!("usar la habilidad "), t!("usar cualquier habilidad")),
+        "Task" | "Agent" => (t!("encargar trabajo a "), t!("encargar trabajo a cualquier ayudante")),
         _ => {
             let todo_lo_de = herramienta
                 .strip_prefix("mcp__")
                 .and_then(|h| h.strip_suffix("__*").or(Some(h).filter(|h| !h.contains("__"))));
             let que = match todo_lo_de {
-                Some(sitio) => format!("usar todo lo de {}", sitio.replace('_', " ")),
-                None => format!("usar {}", nombre_de_herramienta(herramienta)),
+                Some(sitio) => t!("usar todo lo de {}", sitio.replace('_', " ")),
+                None => t!("usar {}", nombre_de_herramienta(herramienta)),
             };
             let que = if contenido.is_empty() { que } else { format!("{que} ({contenido})") };
             return Some((recorta(&que, 60), que));
@@ -134,7 +135,7 @@ fn regla(regla: &Value) -> Option<(String, String)> {
             return format!("{verbo}{}", recorta(sitio, tope));
         }
         match contenido.strip_suffix(":*").or(contenido.strip_suffix(" *")) {
-            Some(principio) if verbo.is_empty() => format!("lo que empiece por «{}»", en_una(principio, tope)),
+            Some(principio) if verbo.is_empty() => t!("lo que empiece por «{}»", en_una(principio, tope)),
             _ => format!("{verbo}«{}»", en_una(&contenido, tope)),
         }
     };
@@ -157,36 +158,36 @@ pub fn avisos(pedido: &Value) -> Vec<String> {
     const FUERA: &str = "Está fuera de la carpeta de este proyecto.";
     let mut avisos: Vec<String> = vec![];
     if let Some(sitio) = pedido["link_outside"]["landing"].as_str() {
-        avisos.push(format!("Es un enlace a otro sitio: en realidad toca {sitio}"));
+        avisos.push(t!("Es un enlace a otro sitio: en realidad toca {sitio}"));
     }
     match (texto(pedido, "protected_file"), texto(pedido, "decision_reason_type")) {
-        ("claude_config", _) => avisos.push("Es un archivo delicado: con él se cambia cómo trabaja Claude Code.".into()),
-        ("", "safetyCheck") => avisos.push(DELICADO.into()),
-        ("", "workingDir") => avisos.push(FUERA.into()),
+        ("claude_config", _) => avisos.push(t!("Es un archivo delicado: con él se cambia cómo trabaja Claude Code.").into()),
+        ("", "safetyCheck") => avisos.push(di(DELICADO).into()),
+        ("", "workingDir") => avisos.push(di(FUERA).into()),
         ("", _) => {}
-        _ => avisos.push(DELICADO.into()),
+        _ => avisos.push(di(DELICADO).into()),
     }
     if pedido["no_sandbox"] == true {
-        avisos.push("Va sin la caja de protección.".into());
+        avisos.push(t!("Va sin la caja de protección.").into());
     }
     for clave in ["decision_reason", "tool_warning", "command_reason"] {
         let dicho = texto(pedido, clave).trim();
         let aviso = match dicho {
             "A nested command in this command can't be checked before it runs" => {
-                "Lleva otra orden dentro que no se puede mirar antes.".to_string()
+                t!("Lleva otra orden dentro que no se puede mirar antes.").to_string()
             }
-            "Path is outside allowed working directories" => FUERA.into(),
+            "Path is outside allowed working directories" => di(FUERA).into(),
             // Estas solo dicen que hay que preguntar, y ya se está preguntando.
             "" | "This command requires approval" => continue,
             _ if dicho.starts_with("Claude requested permissions to ") => continue,
-            _ => format!("Claude Code avisa: {dicho}"),
+            _ => t!("Claude Code avisa: {dicho}"),
         };
         if !avisos.contains(&aviso) {
             avisos.push(aviso);
         }
     }
     if avisos.is_empty() && texto(pedido, "tool_name") == "Bash" && solo_es_por_las_letras(texto(&pedido["input"], "command")) {
-        avisos.push("Lleva acentos o «ñ», y con esas letras Claude Code pregunta aunque la orden solo lea.".into());
+        avisos.push(t!("Lleva acentos o «ñ», y con esas letras Claude Code pregunta aunque la orden solo lea.").into());
     }
     avisos.iter().map(|aviso| a_la_vista(aviso)).collect()
 }

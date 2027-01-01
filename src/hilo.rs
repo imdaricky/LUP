@@ -9,6 +9,7 @@ use std::time::Duration;
 use gpui_kit::*;
 
 use crate::efectos::{self, SeMueve};
+use crate::idioma::t;
 use crate::tema::Tintes;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -30,10 +31,10 @@ impl Estado {
     pub fn palabra(self) -> &'static str {
         match self {
             Estado::Duerme | Estado::Quieta => "",
-            Estado::Trabaja => "Trabajando",
-            Estado::Espera => "Te espera",
-            Estado::Lista => "Ha terminado",
-            Estado::Fallo => "Ha fallado",
+            Estado::Trabaja => t!("Trabajando"),
+            Estado::Espera => t!("Te espera"),
+            Estado::Lista => t!("Ha terminado"),
+            Estado::Fallo => t!("Ha fallado"),
         }
     }
 

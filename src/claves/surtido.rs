@@ -4,6 +4,7 @@
 use super::conocidos::Suya;
 use super::lista::{Suyo, precio_dicho};
 use crate::ias::Ia;
+use crate::idioma::t;
 use crate::motor::{Capacidades, DeSiempre, Modelo};
 
 /// Los que se ven sin pedir más.
@@ -28,12 +29,12 @@ fn el_ultimo(id: &str) -> Option<String> {
         "gpt" | "glm" => una.to_uppercase(),
         _ => una.chars().take(1).flat_map(char::to_uppercase).chain(una.chars().skip(1)).collect(),
     };
-    Some(format!("{} (el último)", nombre.split('-').map(palabra).collect::<Vec<_>>().join(" ")))
+    Some(t!("{} (el último)", nombre.split('-').map(palabra).collect::<Vec<_>>().join(" ")))
 }
 
 fn detalle(uno: &Suyo) -> String {
     let precio = uno.precio.map(precio_dicho);
-    let no_guarda = uno.no_guarda.then(|| "No guarda nada".to_string());
+    let no_guarda = uno.no_guarda.then(|| t!("No guarda nada").to_string());
     no_guarda.into_iter().chain(precio).collect::<Vec<_>>().join(". ")
 }
 
@@ -86,25 +87,6 @@ pub fn para_el_lobo(modelos: &[Suyo]) -> (Vec<&Suyo>, usize) {
     (todos, delante)
 }
 
-/// Con más que estos a la vista no se elige: se busca.
-const DEMASIADOS: usize = 40;
-
-/// OpenCode los da todos seguidos, y con un proveedor de los grandes son cientos. De cada uno se dejan ver los primeros;
-/// los demás, buscando. `None` si caben todos.
-pub fn unos_cuantos<'a>(modelos: impl Iterator<Item = &'a str> + Clone) -> Option<Vec<bool>> {
-    const DE_CADA_UNO: usize = 4;
-    if modelos.clone().count() <= DEMASIADOS {
-        return None;
-    }
-    let mut van: std::collections::HashMap<&str, usize> = Default::default();
-    let se_ve = |modelo: &'a str| {
-        let van = van.entry(modelo.split_once('/').map_or("", |(de, _)| de)).or_default();
-        *van += 1;
-        *van <= DE_CADA_UNO
-    };
-    Some(modelos.map(se_ve).collect())
-}
-
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -149,14 +131,6 @@ mod pruebas {
         assert_eq!(a_la_vista(&sabe), ["qwen3:8b", "gemma4"]);
         assert_eq!(sabe.de_siempre.unwrap().modelo, "qwen3:8b");
         assert_eq!(con_los_suyos(Ia::Claude, &suya, &[], &Capacidades::default()), Capacidades::default());
-    }
-
-    #[test]
-    fn con_cientos_en_opencode_se_ven_unos_cuantos_de_cada_proveedor() {
-        let muchos: Vec<String> = (0..60).map(|n| format!("openrouter/x/{n}")).chain(["groq/pan".into(), "groq/hogaza".into()]).collect();
-        let ven = unos_cuantos(muchos.iter().map(String::as_str)).unwrap();
-        assert_eq!((ven.iter().filter(|si| **si).count(), ven[3], ven[4], ven[61]), (6, true, false, true));
-        assert_eq!(unos_cuantos(["groq/pan", "groq/hogaza"].into_iter()), None);
     }
 
     #[test]

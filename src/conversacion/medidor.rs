@@ -9,9 +9,12 @@ use gpui_kit::*;
 use super::globo::{AvisoGlobo, Datos, Globo, Momento};
 use super::{AvisoHilo, Conversacion, Recado};
 use crate::charla::Pieza;
+use crate::claves::{Tarifas, cabe_en_opencode};
 use crate::escribir::ajuste;
 use crate::hilo::Estado;
 use crate::ias::{Ia, Instaladas};
+use crate::idioma::t;
+use crate::largos::cache::Cache;
 use crate::lleno::{Enterada, Lleno, Nivel, Tope};
 use crate::motor::{Orden, Suceso};
 use crate::selector::colgador;
@@ -22,6 +25,9 @@ pub(super) struct Medidor {
     enterada: Enterada,
     /// Si en este turno ya ha dicho cuánto lleva. Hasta entonces se enseña lo de antes.
     al_dia: bool,
+    /// Lo que no ha tenido que leer de cero en el último turno, y si es de uno que ya ha acabado.
+    cache: Option<Cache>,
+    de_antes: bool,
     globo: Option<(Entity<Globo>, Subscription)>,
 }
 
@@ -30,7 +36,24 @@ impl Medidor {
     pub fn de(lleno: Option<Lleno>, cx: &App) -> Self {
         let mut enterada = Enterada::default();
         enterada.de(nivel(lleno, cx));
-        Self { enterada, al_dia: true, globo: None }
+        Self { enterada, al_dia: true, cache: None, de_antes: false, globo: None }
+    }
+
+    pub fn cache(&self) -> Option<Cache> {
+        self.cache
+    }
+
+    /// La que empieza no ha leído nada todavía.
+    pub fn sin_cache(&mut self) {
+        (self.cache, self.de_antes) = (None, false);
+    }
+
+    pub fn dice_la_cache(&mut self, dicha: Cache) {
+        self.cache = Some(match self.cache {
+            Some(llevaba) if std::mem::take(&mut self.de_antes) => llevaba.y_luego(dicha),
+            Some(llevaba) => llevaba.con(dicha),
+            None => dicha,
+        });
     }
 
     pub fn abierto(&self) -> bool {
@@ -64,6 +87,7 @@ impl Conversacion {
         self.medidor.al_dia = true;
         self.medidor.enterada.ha_cambiado(nivel(Some(lleno), cx));
         self.pon_lleno(Some(lleno), cx);
+        self.mira_si_limpia(lleno.tanto(), cx);
     }
 
     /// Ha acabado sin decir cuánto lleva ahora: lo de antes ya no vale. A Claude se le pregunta justo después.
@@ -85,6 +109,18 @@ impl Conversacion {
         cx.notify();
     }
 
+    /// Con otro modelo, lo hablado es lo mismo y el sitio no. OpenCode no lo dice hasta acabar el mensaje siguiente:
+    /// mientras, lo que diga el catálogo y, si no está, nada antes que lo del otro.
+    pub(super) fn cambia_de_sitio(&mut self, cx: &mut Context<Self>) {
+        let (Ia::OpenCode, Some(lleno)) = (self.hilo.ia, self.hilo.lleno) else { return };
+        let de_siempre = || self.sabe(cx).de_siempre.as_ref().map(|suyo| suyo.modelo.clone());
+        let cabe = self.hilo.modelo.clone().or_else(de_siempre).and_then(|modelo| cabe_en_opencode(&Tarifas::catalogo(cx), &modelo));
+        match cabe.and_then(|cabe| lleno.donde_caben(cabe)) {
+            Some(lleno) => self.se_llena(lleno, cx),
+            None => self.pon_lleno(None, cx),
+        }
+    }
+
     /// Lo que llevaba según su propio archivo: puede haber seguido en otro programa.
     pub(super) fn llevaba(&mut self, lleva: Option<u64>, cx: &mut Context<Self>) {
         // Si ya está abierta, sabe más ella.
@@ -103,6 +139,7 @@ impl Conversacion {
     }
 
     pub(super) fn se_ha_vaciado(&mut self, cx: &mut Context<Self>) {
+        self.medidor.sin_cache();
         if let Some(lleno) = self.hilo.lleno {
             self.se_llena(lleno.con(0), cx);
         }
@@ -120,18 +157,21 @@ impl Conversacion {
         let aviso = lleno.aviso(nivel);
         let letra = if nivel == Nivel::Bien { t.lana_media() } else { t.azul_letra() };
         let tanto = format!("{} %", lleno.tanto());
-        let explica: Vec<String> = aviso.map(String::from).into_iter().chain([lleno.en_fichas()]).collect();
+        let cache = self.medidor.cache.map(|cache| t!("Caché {} %", cache.tanto()));
+        let explica: Vec<String> = aviso.map(String::from).into_iter().chain([lleno.en_fichas()]).chain(cache.clone()).collect();
         let explica = explica.join(". ");
-        let a_la_vista = aviso.filter(|_| self.medidor.enterada.falta_decirle(nivel));
+        let a_la_vista = aviso.filter(|_| self.medidor.enterada.falta_decirle(nivel)).map(SharedString::from);
+        // Si no cabe todo, lo de la caché es lo primero que sobra.
+        let a_la_vista = a_la_vista.into_iter().chain(cache.map(|cache| format!("· {cache}").into()));
         let percha = self.medidor.globo.as_ref().map(|(globo, _)| globo.read(cx).percha());
         let boton = ajuste("medidor", false, cx)
             .flex_initial()
             .min_w_0()
-            .accessibility_label(format!("Este chat va al {tanto}. {explica}"))
+            .accessibility_label(t!("Este chat va al {tanto}. {explica}"))
             .child(
                 lo_que_quepa(
                     SharedString::from(tanto),
-                    [SharedString::from("de memoria")].into_iter().chain(a_la_vista.map(SharedString::from)),
+                    [SharedString::from(t!("de memoria"))].into_iter().chain(a_la_vista),
                 )
                 .text_color(letra),
             )
@@ -160,7 +200,14 @@ impl Conversacion {
         };
         let ordenes = &self.sabe(cx).ordenes;
         let resume = self.hilo.ia == Ia::Codex || ordenes.iter().any(|orden| orden.nombre == "compact");
-        Some(Datos { lleno: self.hilo.lleno?, momento, resume, de_fondo: !self.de_fondo.is_empty() })
+        Some(Datos {
+            lleno: self.hilo.lleno?,
+            momento,
+            resume,
+            de_fondo: !self.de_fondo.is_empty(),
+            cache: self.medidor.cache.map(|cache| cache.tanto()),
+            limpia: self.se_puede_limpiar(),
+        })
     }
 
     fn abre_o_cierra_el_globo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -175,6 +222,7 @@ impl Conversacion {
             match aviso {
                 AvisoGlobo::DeNuevo => este.empieza_de_nuevo(cx),
                 AvisoGlobo::Resume => este.resume(cx),
+                AvisoGlobo::Limpia => este.limpia(cx),
                 AvisoGlobo::Cierra => {}
             }
         });
@@ -230,7 +278,7 @@ impl Conversacion {
         }
         // Si falla no hay mensaje que volver a mandar.
         self.enviado = Recado::default();
-        self.nueva_pieza(Pieza::Aviso("Le has pedido que resuma lo anterior y siga.".into()), cx);
+        self.nueva_pieza(Pieza::Aviso(t!("Le has pedido que resuma lo anterior y siga.").into()), cx);
         self.lista.update(cx, |lista, cx| lista.scroll_to_end(cx));
         self.le_manda(Orden::Resume, cx);
     }
@@ -246,7 +294,7 @@ impl Conversacion {
             motor.dice(orden);
         }
         self.linea.update(cx, |linea, cx| linea.manda(cx));
-        self.medidor.al_dia = false;
+        (self.medidor.al_dia, self.medidor.de_antes) = (false, true);
         (self.desde, self.tardo) = (Some(Instant::now()), None);
         self.pasa_a(self.en_marcha(), cx);
         true

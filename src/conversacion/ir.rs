@@ -250,7 +250,7 @@ mod pruebas {
     }
 
     fn respuesta(texto: &str) -> Pieza {
-        Pieza::Respuesta { texto: texto.into(), acabada: true }
+        Pieza::Respuesta { texto: texto.into(), acabada: true, cuando: None }
     }
 
     fn sitio(es_tuyo: bool, texto: &str, iguales: usize) -> Sitio {

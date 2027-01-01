@@ -1,12 +1,8 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! «Claves y proveedores»: los que tiene puestos la persona, añadir otro y probar que su clave vale.
-//!
-//! `Contenido` es la pieza, sin marco: vale dentro de otra ventana. `VentanaDeClaves` es ella sola con el suyo.
+//! Las claves y los modelos de tu ordenador: los que tiene puestos la persona, añadir otro y probar que su clave vale. Es
+//! una pestaña de «Agentes», y va sin marco.
 
-mod ventana;
 mod vista;
-
-pub use ventana::{AvisoClaves, VentanaDeClaves};
 
 use std::rc::Rc;
 
@@ -21,6 +17,7 @@ use super::prueba::{Probado, prueba};
 use super::{Claves, Proveedor, almacen};
 use crate::flotante::llano;
 use crate::guardado;
+use crate::idioma::{di, t};
 
 /// Con muchos que casan, lo que hace falta es escribir más, no una lista más larga.
 const HALLADOS: usize = 30;
@@ -95,7 +92,7 @@ fn para_anadir(pide: &str, catalogo: &[Hallado], puestos: &[String]) -> Vec<Fila
     let falta = |id: &str| !puestos.iter().any(|puesto| puesto == id);
     let casa = |texto: &str| llano(texto).contains(&llano(pide.trim()));
     let mios = CONOCIDOS.iter().filter(|uno| falta(uno.id) && (casa(uno.nombre) || casa(uno.id)));
-    let mut filas: Vec<Fila> = mios.map(|uno| Fila::Uno { proveedor: uno.into(), detalle: uno.para.into() }).collect();
+    let mut filas: Vec<Fila> = mios.map(|uno| Fila::Uno { proveedor: uno.into(), detalle: di(uno.para).into() }).collect();
     if !pide.trim().is_empty() {
         let otros = catalogo::busca(catalogo, pide).into_iter().filter(|uno| uno.proveedor.conocido().is_none());
         filas.extend(otros.filter(|uno| falta(&uno.proveedor.id)).take(HALLADOS).map(|uno| {
@@ -104,8 +101,8 @@ fn para_anadir(pide: &str, catalogo: &[Hallado], puestos: &[String]) -> Vec<Fila
                 return Fila::PideMas { proveedor };
             }
             let detalle = match uno.modelos {
-                1 => "Un modelo".into(),
-                cuantos => format!("{cuantos} modelos"),
+                1 => t!("Un modelo").into(),
+                cuantos => t!("{cuantos} modelos"),
             };
             Fila::Uno { proveedor, detalle }
         }));
@@ -124,11 +121,11 @@ impl Contenido {
         let cuadro = |pista: &'static str, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| InputState::new(window, cx).placeholder(pista))
         };
-        let clave = cx.new(|cx| InputState::new(window, cx).placeholder("Pega aquí tu clave").masked(true));
-        let busca = cuadro("Busca entre todos los proveedores", window, cx);
-        let nombre = cuadro("Mi servidor", window, cx);
+        let clave = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Pega aquí tu clave")).masked(true));
+        let busca = cuadro(t!("Busca entre todos los proveedores"), window, cx);
+        let nombre = cuadro(t!("Mi servidor"), window, cx);
         let direccion = cuadro("https://api.ejemplo.com/v1", window, cx);
-        let modelos = cuadro("Si no los dice él: qwen3-coder, glm-5", window, cx);
+        let modelos = cuadro(t!("Si no los dice él: qwen3-coder, glm-5"), window, cx);
         let con_intro = |cual: &Entity<InputState>, window: &mut Window, cx: &mut Context<Self>| {
             cx.subscribe_in(cual, window, |este, _, suceso: &InputEvent, window, cx| match suceso {
                 InputEvent::PressEnter { .. } => este.prueba_y_guarda(false, window, cx),
@@ -309,7 +306,7 @@ impl Contenido {
         let nombre = if nombre.is_empty() { direccion.servidor.clone() } else { nombre };
         let suyo = Proveedor::a_mano(&nombre, &direccion, separa(&self.modelos.read(cx).value()));
         match Claves::de(&suyo.id, cx) {
-            Some(otro) => Err(format!("Ya tienes uno que se llama «{}». Ponle otro nombre.", otro.proveedor.nombre)),
+            Some(otro) => Err(t!("Ya tienes uno que se llama «{}». Ponle otro nombre.", otro.proveedor.nombre)),
             None => Ok(suyo),
         }
     }
@@ -318,8 +315,8 @@ impl Contenido {
         let escrita = self.clave.read(cx).value();
         match Clave::nueva(&escrita) {
             Some(clave) => Ok(Some(clave)),
-            None if !escrita.trim().is_empty() => Err("Esa clave lleva espacios o letras raras en medio. Cópiala otra vez.".into()),
-            None if proveedor.necesita_clave() => Err("Falta la clave. Se saca en su página y se pega aquí.".into()),
+            None if !escrita.trim().is_empty() => Err(t!("Esa clave lleva espacios o letras raras en medio. Cópiala otra vez.").into()),
+            None if proveedor.necesita_clave() => Err(t!("Falta la clave. Se saca en su página y se pega aquí.").into()),
             None => Ok(None),
         }
     }
@@ -336,7 +333,7 @@ impl Contenido {
             Err(porque) => return self.como = Como::Mal(porque),
         };
         if sin_probar {
-            let dice = "Guardada. No se ha probado: si no vale, se verá al usarla.".into();
+            let dice = t!("Guardada. No se ha probado: si no vale, se verá al usarla.").into();
             return self.guarda(proveedor, clave, Probado { dice, modelos: vec![] }, window, cx);
         }
         self.como = Como::Probando;
@@ -383,7 +380,7 @@ impl Contenido {
         let prueba = cx.background_spawn(async move {
             let clave = almacen::lee(&proveedor.id);
             let probado = if clave.is_none() && proveedor.necesita_clave() {
-                Err("Su clave ya no está en Windows. Ponla otra vez.".into())
+                Err(t!("Su clave ya no está en Windows. Ponla otra vez.").into())
             } else {
                 prueba_con_precios(&proveedor, clave.as_ref())
             };
@@ -445,7 +442,7 @@ mod pruebas {
 
     fn hallado(id: &str, nombre: &str, pide_mas: bool) -> Hallado {
         let proveedor = Proveedor::del_catalogo(id, nombre, Some("https://a.b/v1".into()), Some("X_KEY".into()), None);
-        Hallado { proveedor, modelos: 2, pide_mas, precios: Default::default() }
+        Hallado { proveedor, modelos: 2, pide_mas, precios: Default::default(), ..Default::default() }
     }
 
     #[test]

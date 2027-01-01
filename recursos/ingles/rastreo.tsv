@@ -1,0 +1,30 @@
+{} no se ha tocado: {}.	{} wasn't touched: {}.
+Buscando	Searching
+Buscar en los archivos	Search in files
+Cambiar {}	Change {}
+Cambiar lo encontrado	Change what was found
+Cambiar por	Replace with
+Distinguir mayúsculas	Match case
+Es una expresión regular	It's a regular expression
+está abierto y sin guardar	it's open and unsaved
+está en otro sitio, al que lleva «{carpeta}»	it is somewhere else, where “{carpeta}” leads
+ha cambiado desde que se buscó	it changed since the search
+ha cambiado después	it changed afterwards
+Hay {varios} archivos sin mirar: son muy grandes o no están en UTF-8.	{varios} files weren't searched: they're very large or not in UTF-8.
+Hay 1 archivo que no se ha podido mirar: es muy grande o no está en UTF-8.	1 file couldn't be searched: it's very large or not in UTF-8.
+Hay más de los que caben en la lista. Escribe algo más para dar con él.	There are more than fit in the list. Type a bit more to find it.
+Hay más de los que caben en la lista. Solo se cambian estos: después, vuelve a buscar.	There are more than fit in the list. Only these get changed: search again afterwards.
+La expresión regular está mal escrita	The regular expression isn't written correctly
+Línea {}: {}	Line {}: {}
+No cambiar esto	Don't change this
+No sale en ningún archivo	It's not in any file
+No se ha cambiado nada.	Nothing was changed.
+No se ha devuelto ninguno.	None were put back.
+Quita de la lista lo que no quieras	Remove what you don't want from the list
+Quitar este aviso	Dismiss this notice
+Se ha cambiado {cuanto}.	{cuanto} changed.
+Se ha devuelto 1 archivo a como estaba.	1 file is back to how it was.
+Se han cambiado {cuanto}.	{cuanto} changed.
+Se han devuelto {varios} archivos a como estaban.	{varios} files are back to how they were.
+Solo palabras enteras	Whole words only
+Todo está otra vez como antes.	Everything is back to how it was.

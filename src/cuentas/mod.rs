@@ -2,15 +2,19 @@
 //! Las cuentas: instalar una IA, entrar con la cuenta de cada persona y ponerla al día, sin abrir un terminal.
 //!
 //! Lo hacen sus propios programas, sin que se vean, y solo cuando la persona lo pide. Aquí se sabe cómo va cada uno,
-//! para contarlo igual en un chat que en «Tus IA». La cuenta se guarda donde la guarde cada IA: aquí no llega.
+//! para contarlo igual en un chat que en «Agentes». La cuenta se guarda donde la guarde cada IA: aquí no llega.
 
+mod agentes;
 mod camino;
 mod ordenes;
 mod panel;
+mod version;
 mod vista;
 
+pub use agentes::{Agentes, AvisoAgentes, Pestana};
 pub use ordenes::Paso;
-pub use panel::{AvisoPanel, Panel};
+use panel::{AvisoPanel, Panel};
+pub use version::{Versiones, pregunta_la_de_claude, se_queda_corta};
 pub use vista::conexion;
 
 use std::collections::{HashMap, HashSet};
@@ -24,6 +28,7 @@ use gpui_kit::{App, AppContext as _, Global, Task};
 
 use crate::claves::Claves;
 use crate::ias::{Entra, Ia, Instaladas, casa};
+use crate::idioma::t;
 use crate::listas::Listas;
 use crate::motor::orden_sin_ventana;
 use crate::sistema::{self, Atadura};
@@ -252,13 +257,14 @@ impl Cuentas {
                 cx.set_global(hay);
                 let fallo = match como {
                     Err(error) if suya.is_none() || suya == antes => Some(error),
-                    Ok(()) if suya.is_none() => Some("Se ha instalado, pero no aparece. Cierra Lup y ábrelo otra vez.".into()),
+                    Ok(()) if suya.is_none() => Some(t!("Se ha instalado, pero no aparece. Cierra Lup y ábrelo otra vez.").into()),
                     _ => None,
                 };
                 if fallo.is_some() {
                     return Self::cambia(ia, cx, |gestion| gestion.fallo = fallo);
                 }
                 Listas::ha_cambiado(ia, cx);
+                version::olvida(cx);
                 let cuentas = cx.default_global::<Self>();
                 cuentas.gestiones.remove(&ia);
                 cuentas.nuevas.remove(&ia);
@@ -369,7 +375,7 @@ fn corre(
     avisa: &smol::channel::Sender<Dicho>,
 ) -> Result<(), String> {
     let codigo = ejecuta(encargo, por_libre, tope, |dicho| avisa.send_blocking(dicho).is_ok())?;
-    if ordenes::ha_ido_bien(codigo) { Ok(()) } else { Err("Se ha cerrado sin decir por qué.".into()) }
+    if ordenes::ha_ido_bien(codigo) { Ok(()) } else { Err(t!("Se ha cerrado sin decir por qué.").into()) }
 }
 
 /// Lo mismo, y devuelve con qué ha acabado. Si `avisa` dice que no, es que ya no interesa: se cierra.
@@ -380,7 +386,7 @@ fn ejecuta(
     avisa: impl Fn(Dicho) -> bool,
 ) -> Result<Option<i32>, String> {
     let es_winget = encargo.programa.as_os_str() == "winget";
-    let programa = if es_winget { winget().ok_or("Aquí no hay winget.")? } else { encargo.programa.clone() };
+    let programa = if es_winget { winget().ok_or(t!("Aquí no hay winget."))? } else { encargo.programa.clone() };
     let mut orden = orden_sin_ventana(&programa);
     Claves::solo_con_la_cuenta().viste(&mut orden);
     orden
@@ -390,7 +396,7 @@ fn ejecuta(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let abre = if por_libre { sistema::abre_solo } else { sistema::abre_atado };
-    let (mut hijo, atadura) = abre(&mut orden).map_err(|error| format!("No ha podido abrirse: {error}"))?;
+    let (mut hijo, atadura) = abre(&mut orden).map_err(|error| t!("No ha podido abrirse: {error}"))?;
     let abierto = Abierto { pid: hijo.id(), atadura: Arc::new(atadura) };
     let mut sigue = avisa(Dicho::Abierto(abierto.clone()));
     // Sin soltarla: quedarse sin entrada, para algunas, es que hay que cerrarse.
@@ -432,7 +438,7 @@ fn ejecuta(
     let codigo = hijo.wait().ok().and_then(|estado| estado.code());
     match ha_contestado {
         Some(como) => como.map(|()| Some(0)),
-        None if !sigue => Err("Se ha parado.".into()),
+        None if !sigue => Err(t!("Se ha parado.").into()),
         None => Ok(codigo),
     }
 }

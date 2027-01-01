@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::idioma::{di, t};
 use super::conocidos::{Comprueba, Conocido, conocido};
 use super::direccion::Direccion;
 
@@ -77,16 +78,16 @@ impl Proveedor {
 
     pub fn para(&self) -> &str {
         match self.conocido() {
-            Some(uno) => uno.para,
-            None if self.es_a_mano() => "El que has puesto tú, con su dirección.",
-            None => "Está en el catálogo de models.dev.",
+            Some(uno) => di(uno.para),
+            None if self.es_a_mano() => t!("El que has puesto tú, con su dirección."),
+            None => t!("Está en el catálogo de models.dev."),
         }
     }
 
     /// Qué hace con lo que se le manda, según él y con su fecha. `None` si no lo dice.
     pub fn lo_que_guarda(&self) -> Option<String> {
         let datos = self.conocido()?.datos?;
-        Some(format!("{} (Lo dice {}, {}.)", datos.dice, self.nombre, datos.cuando))
+        Some(t!("{} (Lo dice {}, {}.)", di(datos.dice), self.nombre, di(datos.cuando)))
     }
 
     /// Los de casa suelen ir sin ella. Si la pide, se le puede poner.

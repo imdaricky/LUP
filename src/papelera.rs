@@ -28,22 +28,28 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::core::{GUID, HRESULT};
 
 use crate::disco::{Clase, porque};
+use crate::idioma::t;
+use crate::otro_lado;
 
-/// `ocupa` es lo que mide; `ventana`, la de Lup, por si Windows tiene algo que preguntar. Si no ha podido ser, por qué:
-/// entonces no se ha borrado nada.
-pub fn manda(ruta: &Path, ocupa: u64, ventana: isize) -> Result<(), String> {
+/// `raiz` es la carpeta que se está mirando: lo que solo se ve en ella por un enlace no se borra. `ocupa` es lo que mide;
+/// `ventana`, la de Lup, por si Windows tiene algo que preguntar. Si no ha podido ser, por qué: entonces no se ha borrado
+/// nada.
+pub fn manda(raiz: &Path, ruta: &Path, ocupa: u64, ventana: isize) -> Result<(), String> {
+    if let Some(carpeta) = otro_lado::enlace_hasta(raiz, ruta) {
+        return Err(otro_lado::pega(&ruta.to_string_lossy(), &carpeta));
+    }
     if cfg!(feature = "manejo") {
         return aparta(ruta).map_err(|error| error.to_string());
     }
     let clase = Clase::de(ruta);
     if ruta.symlink_metadata().is_ok_and(|datos| datos.is_symlink()) {
-        return Err("Es un acceso a otro sitio, y no se sabe qué haría Windows con lo que hay allí. Bórralo desde el \
-                    Explorador."
+        return Err(t!("Es un acceso a otro sitio, y no se sabe qué haría Windows con lo que hay allí. Bórralo desde el \
+                    Explorador.")
             .into());
     }
     match cabe_en_la_suya(ruta) {
-        Some(0) => return Err("La papelera de este disco está apagada en Windows, y se borraría del todo.".into()),
-        Some(cabe) if ocupa > cabe => return Err("No cabe en la papelera de Windows, y se borraría del todo.".into()),
+        Some(0) => return Err(t!("La papelera de este disco está apagada en Windows, y se borraría del todo.").into()),
+        Some(cabe) if ocupa > cabe => return Err(t!("No cabe en la papelera de Windows, y se borraría del todo.").into()),
         _ => {}
     }
     // Windows pide que esto se haga en un hilo preparado para ello, y los que presta gpui no lo están.
@@ -53,11 +59,11 @@ pub fn manda(ruta: &Path, ocupa: u64, ventana: isize) -> Result<(), String> {
     })
     .map_err(|fallo| match fallo {
         Fallo::SinPapelera => {
-            "Aquí no hay papelera, como pasa en las unidades de red, y se borraría del todo.".to_string()
+            t!("Aquí no hay papelera, como pasa en las unidades de red, y se borraría del todo.").to_string()
         }
         Fallo::Otro(codigo) => match de_windows(codigo) {
             Some(error) => porque(error, clase),
-            None => format!("Windows no ha querido, y solo dice este código: {codigo:#010x}."),
+            None => t!("Windows no ha querido, y solo dice este código: {codigo:#010x}."),
         },
     })
 }
@@ -331,9 +337,9 @@ mod pruebas {
         pon(&base, "web/a.css", "dos");
         let cogidos = ["suelto.txt", "web/a.css"]
             .map(|ruta| OpenOptions::new().read(true).share_mode(1).open(base.join(ruta)).unwrap());
-        let dicho = manda(&base.join("suelto.txt"), 3, 0);
+        let dicho = manda(&base, &base.join("suelto.txt"), 3, 0);
         assert_eq!(dicho, Err("Lo está usando otro programa.".into()));
-        let dicho = manda(&base.join("web"), 3, 0).unwrap_err();
+        let dicho = manda(&base, &base.join("web"), 3, 0).unwrap_err();
         assert!(dicho.contains("otro programa"), "{dicho}");
         drop(cogidos);
         assert!(base.join("suelto.txt").is_file() && base.join("web/a.css").is_file());
@@ -342,10 +348,10 @@ mod pruebas {
     #[test]
     fn lo_que_ya_no_esta_no_se_puede_borrar_y_lo_que_no_cabe_no_se_intenta() {
         let base = Carpeta::nueva("papelera-no-esta");
-        assert!(manda(&base.join("nada.txt"), 0, 0).unwrap_err().contains("No está en su sitio"));
+        assert!(manda(&base, &base.join("nada.txt"), 0, 0).unwrap_err().contains("No está en su sitio"));
         pon(&base, "enorme.txt", "uno");
         if cabe_en_la_suya(&base).is_some() {
-            assert!(manda(&base.join("enorme.txt"), u64::MAX, 0).is_err());
+            assert!(manda(&base, &base.join("enorme.txt"), u64::MAX, 0).is_err());
         }
         assert!(base.join("enorme.txt").is_file());
     }
@@ -358,7 +364,7 @@ mod pruebas {
         pon(&base, "a.txt", "uno");
         let por_la_red = base.join("a.txt").display().to_string().replacen("C:", r"\\localhost\C$", 1);
         assert!(PathBuf::from(&por_la_red).is_file(), "{por_la_red}");
-        assert!(manda(&PathBuf::from(por_la_red), 3, 0).unwrap_err().contains("no hay papelera"));
+        assert!(manda(&base, &PathBuf::from(por_la_red), 3, 0).unwrap_err().contains("no hay papelera"));
         assert!(base.join("a.txt").is_file());
     }
 
@@ -368,7 +374,7 @@ mod pruebas {
         let base = Carpeta::nueva("papelera");
         pon(&base, "prueba de Lup (se puede vaciar).txt", "Una prueba de Lup.");
         let ruta = base.join("prueba de Lup (se puede vaciar).txt");
-        assert_eq!(manda(&ruta, 19, 0), Ok(()));
+        assert_eq!(manda(ruta.parent().unwrap(), &ruta, 19, 0), Ok(()));
         assert!(!ruta.exists());
     }
 }

@@ -1,0 +1,537 @@
+ (Ctrl Intro)	 (Ctrl Enter)
+ Al mandarlo se cierra lo que tiene de fondo.	 Sending it closes what it has in the background.
+ Es solo el final: el principio no cabe.	 This is only the end: the beginning doesn't fit.
+ fuera de la carpeta	 outside the folder
+ Le ha dicho que no a {otras} cosas.	 It was told no {otras} times.
+ Le ha dicho que no a una cosa.	 It was told no once.
+ lo de fuera de la carpeta	 anything outside the folder
+ Si pones en marcha un servidor para probar algo, usa el puerto {puerto}, que es solo tuyo: lo tienes en las variables LUP_PORT y PORT.	 If you start a server to try something, use port {puerto}, which is yours alone: you have it in the LUP_PORT and PORT variables.
+ Vale del todo desde tu próximo mensaje.	 It fully applies from your next message.
+- Lo último que dijiste: «{}»	- The last thing you said: “{}”
+- Se cambiaron	- Changed
+- Se pidió	- Asked for
+… y {} líneas más	… and {} more lines
+(Nota de Lup: {nota})\n\n{texto}	(Note from Lup: {nota})\n\n{texto}
+{} (Esc)	{} (Esc)
+{} archivos vuelven a como estaban antes de irte: {}.	{} files are back to how they were before you left: {}.
+{} empieza de cero, y Lup le cuenta por escrito lo que os dijisteis hasta aquí.	{} starts from scratch, and Lup tells it in writing what you said up to here.
+{} está en {donde}	{} is in {donde}
+{} Mira cómo ha quedado y sigue por donde ibas.\n\n{normas}\n\nEl objetivo:\n{}	{} Look at how things were left and carry on from where you were.\n\n{normas}\n\nThe goal:\n{}
+{} no sabe seguir una conversación desde la mitad. Lo de arriba se le pasa por escrito con tu primer mensaje.	{} can't continue a conversation from the middle. What's above is passed to it in writing with your first message.
+{} no siempre pregunta antes: con ella es sobre todo un aviso.	{} does not always ask first: with it, this is mostly a warning.
+{} noes	{} things denied
+{} se queda como está: lo ha cambiado alguien más, o no cabía guardarlo.	{} stays as it is: someone else has changed it, or it was too big to save.
+{} vueltas	{} rounds
+{} vuelve a como estaba antes de irte.	{} is back to how it was before you left.
+{archivos} antes de {}. La conversación sigue igual.	{archivos} before {}. The conversation stays the same.
+{como}, como mucho hasta las {}.{noes}	{como}, until {} at most.{noes}
+{cuando}. Así deja lo que hace y contesta ya{tecla}	{cuando}. This way it drops what it's doing and answers now{tecla}
+{cuantas} imágenes	{cuantas} images
+{cuantos} archivos cambiados	{cuantos} files changed
+{cuantos} archivos cambiaron mientras {ia} trabajaba	{cuantos} files changed while {ia} was working
+{cuantos} archivos han cambiado por otro lado	{cuantos} files changed elsewhere
+{cuantos}, ha acabado	{cuantos}, finished
+{cuantos}, han acabado	{cuantos}, finished
+{dice}. Con @ nombras {que} y con / ves las órdenes	{dice}. Use @ to mention {que} and / to see the commands
+{dichas} y {otros} más	{dichas} and {otros} more
+{dicho} ¿Te cuento cómo ha quedado? Lo lee {}.	{dicho} Shall I tell you how it went? {} reads it.
+{dicho}, por uso	{dicho}, pay-per-use
+{dicho}. Aquí se cambia, y también la IA	{dicho}. Change it here, and the AI too
+{ia} no dice hasta dónde llega ese «siempre».	{ia} doesn't say how far that “always” goes.
+{ia} quiere cambiar un archivo	{ia} wants to change a file
+{n} archivos están como	{n} files are as they were
+{n} archivos vuelven a estar como estaban	{n} files go back to how they were
+{nombre} aún no estaba en este ordenador.	{nombre} wasn't on this computer yet.
+{nombre} aún no sabía quién eras.	{nombre} didn't know who you were yet.
+{nombre} lleva una clave puesta en sus ajustes: este chat se paga por uso, no con tu plan.	{nombre} has a key in its settings: this chat is pay-per-use, not your plan.
+{nombre} quiere cambiar un archivo	{nombre} wants to change a file
+{nombre} se ha cerrado nada más abrirse. Puede ser una versión de antes, que no sabe hablar con Lup.\n\n{error}	{nombre} closed as soon as it opened. It may be an old version that can't talk to Lup.\n\n{error}
+{nombre}. Con Ctrl Intro, contesta ya	{nombre}. With Ctrl Enter, it answers now
+{porque} Este mensaje lo manda Lup. Mira cómo ha quedado lo que estabas haciendo y sigue por donde ibas.{}	{porque} This message is from Lup. Look at how what you were doing was left and carry on from where you were.{}
+\n\n{}\n\nEl objetivo:\n{}	\n\n{}\n\nThe goal:\n{}
+\n\nLo que creo que dice: {cree}	\n\nWhat I think it says: {cree}
+1 archivo cambió mientras {ia} trabajaba	1 file changed while {ia} was working
+1 archivo ha cambiado por otro lado	1 file changed elsewhere
+A los apuntes	To my notes
+Abre	Opens
+Abre otro al lado con lo hablado hasta aquí. Este no cambia	Opens another one next to it with the conversation up to here. This one doesn't change
+Abriendo	Opening
+Abrir {corta}	Open {corta}
+Abrir {nombre}	Open {nombre}
+Abrir en el navegador	Open in the browser
+Abrir en el navegador: {}	Open in the browser: {}
+Abrir la carpeta: {nombre}	Open the folder: {nombre}
+Abrirlo en el navegador	Open it in the browser
+Adelante	Go ahead
+Adjuntar	Attach
+Adjuntar archivos o imágenes	Attach files or images
+Ahora mismo	Right now
+Ahora no	Not now
+Ahora no (Esc)	Not now (Esc)
+Ahora solo la nota, sin usar nada.	Just the note now, without using anything.
+Antes de cambiar nada, te enseña lo que va a pasar	Before changing anything, it shows you what will happen
+Antes de explicártelo: ¿qué crees que dice?	Before I explain it: what do you think it says?
+Apagarlo	Turn it off
+Aquí falta un trozo: esta conversación es muy larga y no se trae entera. Lo de abajo es el final.	A piece is missing here: this conversation is very long and isn't loaded in full. What's below is the end.
+Aquí hizo un resumen: de lo de arriba recuerda poco más que eso	It made a summary here: from what's above it remembers little more than that
+archivo cambiado	file changed
+archivo leído	file read
+archivos cambiados	files changed
+archivos leídos	files read
+Aún no habéis hablado: lo que lleva son sus instrucciones y sus herramientas.	You haven't talked yet: what it holds are its instructions and tools.
+Aún se está mirando qué cambia. Prueba otra vez.	Still checking what changes. Try again.
+ayer, {hora}	yesterday, {hora}
+Bien	OK
+Busca	Searches
+Busca en internet	Searches the web
+Buscando en internet	Searching the web
+Buscando en los archivos	Searching the files
+Caché {} %	Cache {}%
+Caché {tanto} %: esa parte ya la tenía leída, y le cuesta mucho menos.	Cache {tanto}%: it had already read that part, and it costs much less.
+Cambia lo hablado por un resumen. Tarda un poco.	Swaps what you talked about for a summary. It takes a little while.
+Cambia, mueve y borra archivos de la carpeta. Pregunta lo demás	Changes, moves and deletes files in the folder. Asks for the rest
+Cambiados	Changed
+Cambiar el modelo o la IA	Change the model or the AI
+Cerrar	Close
+Claude ha intentado usar una herramienta, y en este chat no tiene ninguna. Lo he cerrado. Puedes seguir escribiendo.	Claude tried to use a tool, and in this chat it has none. I have closed it. You can keep writing.
+Claude no ha podido abrirse.	Claude couldn't be opened.
+Claude no puede ir ahora con «{este}»: el modelo es de los de antes, o está apagado en sus ajustes. Sigue con «{queda}».	Claude can’t use “{este}” right now: the model is an older one, or it is turned off in its settings. It carries on with “{queda}”.
+Codex no apuntó por dónde iba entonces: no se puede seguir desde ahí.	Codex didn't note where it was back then: it can't continue from there.
+Codex no puede escribir fuera de la carpeta, pero sí leer.	Codex can’t write outside the folder, but it can read.
+Código {numero}	Exit code {numero}
+como estaba antes de limpiar	as it was before cleaning
+Cómo ha quedado	How it went
+con el modelo de tu ordenador, que no cobra nadie	with the model on your computer, which nobody charges for
+con tu cuenta de {}	with your {} account
+Conectando con el móvil	Connecting to your phone
+Conectando…	Connecting…
+Contarle a {} lo que se intentó, para que no tropiece en lo mismo	Tell {} what was tried, so it doesn't trip over the same thing
+Contestar	Answer
+Contexto limpio	Clean context
+Continuar	Continue
+Conversación y archivos	Conversation and files
+copia de {}	copy of {}
+Copiar el enlace	Copy the link
+Copiar el resumen	Copy the summary
+Copiar esta lista	Copy this list
+Copiar este aviso	Copy this notice
+Copiar este mensaje	Copy this message
+Copiar este paso	Copy this step
+Copiar la nota	Copy the note
+Copiar la respuesta	Copy the answer
+Copiar lo que pide	Copy what it's asking for
+Copiar toda la conversación	Copy the whole conversation
+cosa en otros programas	thing in other programs
+cosas en otros programas	things in other programs
+Ctrl Intro	Ctrl Enter
+Ctrl+Intro permite, Esc dice que no	Ctrl+Enter allows, Esc says no
+Ctrl+Intro permite, Esc dos veces dice que no	Ctrl+Enter allows it, Esc twice says no
+Cuando acabe lo que está haciendo, aquí podrás empezar de nuevo.	When it finishes what it's doing, you can start over here.
+Cuándo avisa	When it warns you
+Cuánta mano le das	How much freedom you give it
+Dame la pista {toca} de {PISTAS}.	Give me hint {toca} of {PISTAS}.
+De {nombres} no hay copia: se quedan como están.	There's no copy of {nombres}: they stay as they are.
+De {uno} no hay copia: se queda como está.	There's no copy of {uno}: it stays as it is.
+de la línea {primera} a la {}	from line {primera} to {}
+de memoria	of memory
+Dejándolo como estaba…	Leaving it as it was…
+Dejar de seguirlo	Stop following it
+Dejarlo	Leave it
+Dejarlos como están	Leave them as they are
+Desde aquí empieza de nuevo: de lo de arriba ya no se acuerda	It starts over from here: it no longer remembers what's above
+Desde ese mensaje no ha cambiado ningún archivo con sus herramientas.	Since that message no file has changed with its tools.
+Desde ese mensaje no ha cambiado ningún archivo de la carpeta.	Since that message no file in the folder has changed.
+Desde tu próximo mensaje, 	From your next message on, 
+Deshecho, menos {}: ha cambiado después de volver y se queda como está.	Undone, except {}: it changed after going back and stays as it is.
+Después, {quedan} más	{quedan} more after this
+Devolviendo los archivos…	Putting the files back…
+Di en qué carpeta: «/encierra src».	Say which folder: “/encierra src”.
+Dime la solución, entera y explicada.	Tell me the solution, in full and explained.
+Edita sin preguntar	Edits without asking
+Editando	Editing
+Ejecutando	Running
+El anterior (Alt ↑)	Previous (Alt ↑)
+El chat sigue aquí, con lo que hayáis hablado.	The chat is still here, with whatever you've talked about.
+El encargo no ha empezado, porque lo anterior ha fallado: {}	The job has not started, because the previous thing failed: {}
+El lobo lo está leyendo…	The wolf is reading it…
+El modo nuevo vale desde tu próximo mensaje.	The new mode applies from your next message.
+El plan de {ia}	{ia}'s plan
+El plan de {nombre}	{nombre}'s plan
+El siguiente (Alt ↓)	Next (Alt ↓)
+Empezar de nuevo aquí	Start over here
+Empieza sabiendo {cuantas} notas de la memoria del proyecto.	It starts out knowing {cuantas} notes from the project’s memory.
+Empieza sabiendo una nota de la memoria del proyecto.	It starts out knowing one note from the project’s memory.
+En {varios} archivos{veces}	In {varios} files{veces}
+En cuanto acabe, se pone con esto: {objetivo}	As soon as it finishes, it starts on this: {objetivo}
+En este chat solo explicas.	In this chat you only explain.
+En gris, lo que Claude cree que le vas a pedir. Tab lo pone. Gasta un poco de tu plan.	In grey, what Claude thinks you will ask next. Tab puts it in. It uses a little of your plan.
+en internet	the web
+en los archivos	in the files
+En un archivo{veces}	In one file{veces}
+Encenderlo	Turn it on
+Encerrado en «{}», pero esto {NO_ES_BARRERA}	Locked to “{}”, but this {NO_ES_BARRERA}
+Encerrado en «{carpeta}»: si quiere cambiar un archivo de fuera, se le dice que no. Las órdenes de consola te las pregunta siempre, porque pueden tocar cualquier cosa: es un aviso, no una barrera.	Locked to “{carpeta}”: if it wants to change a file outside it, it is told no. You are always asked about console commands, because they can touch anything: this is a warning, not a barrier.
+Enfócalo con la cámara. O abre la app de Claude, entra en «Code» y elige «{titulo}».	Point your camera at it. Or open the Claude app, go to “Code” and pick “{titulo}”.
+Es delicado: decir que sí, solo en el ordenador.	It's delicate: saying yes is only possible on the computer.
+Es demasiado largo para leerlo entero aquí: míralo en el ordenador.	It's too long to read in full here: look at it on the computer.
+Es muy largo: que no pase de {CABE} letras. Lo demás puede ir en un archivo y se lo nombras.	It is too long: keep it under {CABE} characters. The rest can go in a file that you mention.
+Esc dice que no	Esc says no
+Esc dos veces dice que no	Esc twice says no
+Esc dos veces para parar	Esc twice to stop
+Escribe a {}	Write to {}
+Escribe aquí	Write here
+Escribe detrás lo que quieres que haga. Por ejemplo: {ORDEN} que pasen todas las pruebas	After it, write what you want done. For example: {ORDEN} make all the tests pass
+Escribe mientras trabaja	Write while it works
+Escribe mientras trabaja: {cuando}	Write while it works: {cuando}
+Escribe una nota de lo hablado y sigue solo con ella. Luego puedes volver	Writes a note of what was said and carries on with just that. You can go back later
+Escribe una nota de lo hablado y sigue solo con ella. Luego puedes volver.	Writes a note of what was said and carries on with just that. You can go back later.
+Escribiendo la nota para seguir con el contexto limpio.	Writing the note to carry on with a clean context.
+Ese chat está abierto en otro programa. Ciérralo allí y mándalos otra vez.	That chat is open in another program. Close it there and send them again.
+Ese chat se está llevando sus cambios a otra carpeta. Prueba cuando acabe.	That chat is taking its changes to another folder. Try when it's done.
+Ese mensaje ya no está en lo que guarda Claude: no se puede seguir desde ahí.	That message is no longer in what Claude keeps: it can't continue from there.
+Eso ya está contestado.	That's already answered.
+Espera a que acabe	Waiting for it to finish
+Espera a que acaben	Waiting for them to finish
+Esperando a que le digas	Waiting for your word
+Esquema	Diagram
+Está abierta en {programa}. Ciérrala allí para seguir aquí.	It's open in {programa}. Close it there to continue here.
+Esta conversación sigue otra desde aquí, y aquella ha seguido por su lado en la misma carpeta. Los archivos pueden no estar como los recuerdas: míralos antes de cambiarlos.	This conversation continues another one from here, and that one went on by itself in the same folder. The files may not be as you remember them: look at them before changing them.
+Esta conversación sigue otra que la persona ya tenía contigo. Esto es lo que os dijisteis, para que sigas desde ahí; no lo repitas ni lo contestes.{falta}\n\n{cabe}	This conversation continues another one the person already had with you. This is what you said to each other, so you can go on from there; don't repeat it or answer it.{falta}\n\n{cabe}
+Está siempre. Si la pides, queda apuntada en tus apuntes	It is always there. If you ask for it, it is written down in your notes
+Está vacío: aún no habéis hablado.	It's empty: you haven't talked yet.
+Estaba en {}: vuelve aquí	It was in {}: it goes back here
+Este chat está abierto en {programa}. Ciérralo allí primero.	This chat is open in {programa}. Close it there first.
+Este chat está cambiando de carpeta.	This chat is moving to another folder.
+Este chat solo explica, y a esta IA no sabemos quitarle las herramientas.	This chat only explains, and we don’t know how to take this AI’s tools away.
+Este chat solo explica: no puede quedarse trabajando. Para eso, abre otro.	This chat only explains: it can't stay working. For that, open another one.
+Este chat va al {tanto} %: con el contexto limpio gasta menos y atiende mejor.	This chat is at {tanto}%: with a clean context it uses less and pays better attention.
+Este chat va al {tanto}. {explica}	This chat is at {tanto}. {explica}
+Este mensaje y el siguiente se quitan de aquí, con sus respuestas. Este queda en el cuadro, para cambiarlo.	This message and the next one are removed from here, with their answers. This one stays in the box, so you can change it.
+Este mensaje y lo que vino después se quitan de aquí. Queda en el cuadro, para cambiarlo.	This message and what came after are removed from here. It stays in the box, so you can change it.
+Este mensaje y los {} siguientes se quitan de aquí, con sus respuestas. Este queda en el cuadro, para cambiarlo.	This message and the {} after it are removed from here, with their answers. This one stays in the box, so you can change it.
+Esto es lo que se intentó después de este punto, y se ha dejado. Tenlo en cuenta para no repetir lo que no funcionó.	This is what was tried after this point, and was dropped. Keep it in mind so you don't repeat what didn't work.
+Estos siguen como quedaron después: {}.	These stay as they ended up later: {}.
+Falta contestar alguna.	Some are still unanswered.
+Faltan {}. Ábrelo para verlo entero.	{} missing. Open it to see it all.
+Funciona mientras Lup siga abierto. Hasta que lo dejes, el ordenador no se duerme solo; si es un portátil, no bajes la tapa.	It works while Lup stays open. Until you stop it, the computer won't go to sleep by itself; if it's a laptop, don't close the lid.
+Ha {}	{}
+Ha acabado lo que hacía de fondo	Finished what it was doing in the background
+Ha cambiado {} archivos	It changed {} files
+Ha cambiado {uno}	It changed {uno}
+Ha cambiado después: se queda como está	It changed later: it stays as it is
+Ha dejado una orden en marcha: hasta que acabe no se puede seguir con el contexto limpio.	It has left a command running: until it finishes it can’t carry on with a clean context.
+Ha preparado sus herramientas	Got its tools ready
+Ha terminado	Finished
+Ha terminado en {}.	It finished in {}.
+Ha terminado.	It finished.
+Hace lo que crea, también borrar. Solo si te fías	Does what it sees fit, deleting included. Only if you trust it
+Han vuelto {} archivos. {quedan} se quedan: han cambiado desde entonces.	{} files are back. {quedan} stay: they have changed since then.
+Has dicho que no	You said no
+Has vuelto a {}. {archivos} entonces.	You went back to {}. {archivos} back then.
+Has vuelto a {}. Los archivos no han cambiado.	You went back to {}. The files haven't changed.
+Hilo nuevo con {}	New chat with {}
+Imagen de un paso	Image from a step
+Intro	Enter
+Ir al final	Go to the end
+La carpeta está como antes de irte.	The folder is as it was before you left.
+La conversación que la persona tenía contigo se ha perdido, y esta la sigue. Esto es lo que os dijisteis; lo último puede estar sin contestar. Los archivos pueden haber cambiado: míralos antes de tocarlos.{falta}\n\n{cabe}	The conversation the person had with you was lost, and this one continues it. This is what you said to each other; the last part may be unanswered. The files may have changed: look at them before touching them.{falta}\n\n{cabe}
+La ha hecho Lup con lo que se ve: {} no la escribió.	Lup wrote it from what can be seen: {} did not.
+La persona ha dejado estos archivos como estaban antes de tu último encargo: {}. Si los vuelves a necesitar, léelos otra vez.	The person has put these files back to how they were before your last job: {}. If you need them again, read them again.
+La persona ha devuelto estos archivos a como estaban antes de su mensaje {}: {cuales}. Lo que recuerdas de ellos ya no vale. {MIRA}	The person has put these files back to how they were before their message {}: {cuales}. What you remember about them no longer holds. {MIRA}
+La persona ha vuelto a este punto de la conversación y lo que vino después ya no lo ves. {} {MIRA}	The person has gone back to this point of the conversation and you no longer see what came after. {} {MIRA}
+La solución	The solution
+Le has pedido que resuma lo anterior y siga.	You asked it to summarize the earlier part and continue.
+Lee y propone, sin tocar nada	Reads and suggests, without touching anything
+leídos	read
+Leídos	Read
+Leyendo	Reading
+Llevas {cuantas} errores parecidos. Suele ayudar leer despacio el primero, o parar un rato.	You have had {cuantas} similar errors. It usually helps to read the first one slowly, or to take a break.
+Lo deja todo y contesta	Drops everything and answers
+Lo dejaste ayer.	You left it yesterday.
+Lo dejaste hace {dicho}.	You left it {dicho} ago.
+Lo está comprobando otra vez	It is checking it once more
+Lo guarda marcado, para la nota de hoy	Saves it marked, for today’s note
+Lo ha pensado	Thought it through
+Lo lee al acabar este paso	It reads it when this step ends
+lo lee al acabar este paso	it reads it when this step finishes
+Lo lee al acabar este paso, lleva {}	It will read it when this step ends, {} so far
+Lo lee cuando le contestes	It reads it when you answer
+lo lee en cuanto acabe	it reads it as soon as it finishes
+Lo lee en cuanto acabe	It reads it as soon as it finishes
+Lo podrás deshacer hasta que mandes algo	You can undo it until you send something
+Lo que crees que dice, con tus palabras	What you think it says, in your own words
+Lo que ha querido hacer y no se le ha dejado	What it wanted to do and was not allowed to
+Lo que ha tardado en contestar	How long it took to answer
+Lo que hagan por dentro los programas que lance no lo puede impedir Lup.	Lup can’t prevent what the programs it runs do on the inside.
+Lo que has escrito sale solo en cuanto esté.	What you wrote goes out by itself as soon as it's ready.
+Lo que lleva trabajando	How long it's been working
+Lo que se habla aquí no se está guardando: se pierde al cerrar Lup. {fallo}	What's said here isn't being saved: it's lost when Lup closes. {fallo}
+Lo que se hizo con órdenes de consola, con agentes o en otros programas sigue hecho.	What was done with console commands, with agents or in other programs stays done.
+Lo que se hizo{donde} con órdenes de consola, con agentes o en otros programas sigue hecho.	What was done{donde} with console commands, agents or in other programs is still done.
+Lo que tenía de fondo se ha parado para empezar el encargo.	What it had in the background has been stopped to start the job.
+Lo que ya le tengas permitido siempre lo sigue haciendo sin preguntar.	Whatever you have always allowed, it still does without asking.
+Los archivos han cambiado después: se quedan como están	The files have changed since: they stay as they are
+Los archivos no han vuelto atrás: siguen como quedaron después.	The files haven't gone back: they stay as they ended up later.
+Los archivos se quedan como están	The files stay as they are
+Los archivos se quedan como están: {} no sabe devolverlos.	The files stay as they are: {} can’t put them back.
+Los archivos se quedan como están: Claude no guarda cómo estaban en ese mensaje.	The files stay as they are: Claude doesn't keep how they were at that message.
+Los archivos se quedan como están: no se han podido mirar. {porque}	The files stay as they are: they couldn't be checked. {porque}
+Los archivos se quedan como están. {porque}	The files stay as they are. {porque}
+Lup le dirá que no a subir nada, borrar ramas, salir de la carpeta y abrir claves, y te lo apunta. No llega a lo que hagan por dentro los programas que lance, {suyo} Tus archivos están guardados por si quieres volver.	Lup will say no to pushing anything, deleting branches, leaving the folder and opening keys, and keeps a note of it for you. It can’t reach what the programs it runs do on the inside, {suyo} Your files are saved in case you want to go back.
+Lup no ha podido guardar su copia de esta conversación. Claude sí la tiene. {fallo}	Lup could not save its copy of this conversation. Claude does have it. {fallo}
+Lup se cerró y te cortó a mitad.	Lup closed and cut you off halfway.
+Lup se cerró y te cortó a mitad. Mira cómo ha quedado y sigue por donde ibas.\n\n{normas}\n\nEl objetivo:\n{}	Lup closed and cut you off halfway. Look at how things were left and carry on from where you were.\n\n{normas}\n\nThe goal:\n{}
+Lup: sigue por donde ibas en cuanto haya plan.	Lup: carry on from where you were as soon as there is plan left.
+Lup: ya hay plan otra vez, sigue por donde ibas.	Lup: there is plan left again, carry on from where you were.
+Mandar (Intro)	Send (Enter)
+Mandar: lo lee en cuanto acabe (Intro)	Send: it reads it as soon as it finishes (Enter)
+Mandar: lo lee sin parar (Intro)	Send: it reads it without stopping (Enter)
+Mantén pulsado para permitir	Hold to allow
+Me ha salido esto:\n\n{}{suyo}	I got this:\n\n{}{suyo}
+Me voy: 	I’m off: 
+Mientras no estás no puede subir nada, borrar ramas, salir de la carpeta ni abrir claves: si lo pide, Lup le dice que no y te lo apunta. {por_dentro} {suyo} Ha guardado cómo están tus archivos, por si quieres dejarlos igual.	While you are away it can’t push anything, delete branches, leave the folder or open keys: if it asks, Lup says no and writes it down for you. {por_dentro} {suyo} It has saved how your files are, in case you want to put them back.
+Mientras se ocupa de lo que le has dejado no se puede seguir con el contexto limpio.	While it is working on what you left it, it can’t switch to a clean context.
+Mira	Looks at
+Mira cada cosa y te pregunta lo que ve peligroso. Es una ayuda: alguna se le escapa	It looks at each thing and asks about what it finds dangerous. It is a help: some slip through
+Mira cómo está cada archivo antes de cambiarlo.	Check how each file is before changing it.
+Mirando	Looking at
+Mirando qué cambia	Checking what changes
+Mirando qué cambiaría…	Checking what would change…
+ni a lo que solo lea fuera de la carpeta.	or anything that only reads outside the folder.
+ni a lo que ya le tengas permitido siempre.	or anything you have already allowed for good.
+ningún archivo cambiado	no files changed
+No	No
+No dice qué archivos cambia.	It doesn't say which files it changes.
+No dice qué quiere ejecutar.	It doesn't say what it wants to run.
+No enseña qué cambia.	It doesn't show what it changes.
+No esperar	Don’t wait
+No está instalado en este ordenador.	It isn't installed on this computer.
+No estaba: se borra	It didn't exist: it's deleted
+No ha podido abrirse: {error}	It couldn't be opened: {error}
+No ha salido nada	Nothing came up
+No han vuelto: {}.	These didn't go back: {}.
+No hay nada que contar.	Nothing to tell.
+No hay ninguna carpeta «{}» en este proyecto.	There is no folder called “{}” in this project.
+No mandarlo	Don’t send it
+No pregunta nada	Never asks
+No puede tocar nada de este ordenador, y en este chat no se cambia. Para que trabaje, abre otro	It can’t touch anything on this computer, and that does not change in this chat. To have it do work, open another
+No puede tocar nada de este ordenador. Solo con Claude: a las demás no sabemos quitarles las herramientas	It can’t touch anything on this computer. Only with Claude: we don’t know how to take the others’ tools away
+No se deshace: {}	It can’t be undone: {}
+No se deshace{donde}: {}	This doesn't undo{donde}: {}
+No se guardó cómo estaban los archivos.	How the files were was not saved.
+No se ha podido deshacer. Prueba otra vez.	It couldn't be undone. Try again.
+No se ha podido encender	It couldn't be turned on
+No se ha podido volver. Prueba otra vez.	It couldn't go back. Try again.
+No se ha vuelto: no se ha podido guardar lo hablado. {error}	It didn't go back: the conversation couldn't be saved. {error}
+No se le ha dejado cambiar «{}»: el chat está encerrado en «{carpeta}».	It was not allowed to change “{}”: the chat is locked to “{carpeta}”.
+No seguir	Don’t carry on
+No tocar nada (Esc)	Don't touch anything (Esc)
+No, nunca	No, never
+O sin cuenta: en las variables de Windows tienes una clave de Anthropic. Con ella se paga por uso.	Or without an account: you have an Anthropic key in the Windows variables. With it you pay per use.
+orden	command
+orden de consola	console command
+órdenes de consola	console commands
+Otra vez Ctrl Intro para permitir	Ctrl Enter again to allow it
+Otra vez Esc para decir que no	Esc again to say no
+Otra vez Esc para parar	Esc again to stop
+Otra vez Intro para contestar con esto	Enter again to answer with this
+Otra vía: 	Another way: 
+página	page
+Páginas	Pages
+Para en un buen sitio, escribe una nota y sigue con lo que hacía.	Stops at a good point, writes a note and carries on with what it was doing.
+Para lo que está haciendo y deja el encargo	Stops what it is doing and drops the job
+Para seguir con el contexto limpio, antes tiene que acabar lo que sigue de fondo.	Before carrying on with a clean context, what is still running in the background has to finish.
+Para seguir desde ahí en otro hilo, antes tiene que acabar de contestar.	To continue from there in another chat, it has to finish answering first.
+Para volver atrás, antes tiene que acabar lo que está haciendo. Con Esc dos veces lo paras.	To go back, what it is doing has to finish first. Esc twice stops it.
+Para volver atrás, antes tiene que acabar lo que está haciendo. Con Esc lo paras.	To go back, it has to finish what it's doing first. Esc stops it.
+Parar (Esc dos veces)	Stop (Esc twice)
+Parar (Esc)	Stop (Esc)
+Parar lo que sigue de fondo	Stop what's running in the background
+Parar solo esto: {}	Stop just this: {}
+Parar todos	Stop all
+Pensando	Thinking
+Permitir	Allow
+Permitir en este hilo	Allow in this chat
+Permitir siempre	Always allow
+pide permiso	asks for permission
+Pide permiso para cambiar archivos y ejecutar órdenes	Asks before changing files and running commands
+Pide permiso: {} {}	Asks permission: {} {}
+Pista {toca} de {PISTAS}	Hint {toca} of {PISTAS}
+Plegar	Collapse
+Plegar el resumen	Collapse the summary
+Plegar la nota	Fold the note
+Plegar lo que ha hecho	Fold what it has done
+Plegar los agentes	Collapse the agents
+Plegar:	Collapse:
+Plegar: {dicho}	Collapse: {dicho}
+Ponerla al día	Update it
+Ponme al día	Catch me up
+Por uso	Pay-per-use
+Pregunta antes	Asks first
+Pregunta solo si hay riesgo	Ask only if there is a risk
+Pregunta, o pega lo que te ha salido	Ask, or paste what you got
+Preparando sus herramientas	Getting its tools ready
+Probar otra vez	Try again
+Propone recordar: 	Suggests remembering: 
+Propone recordar: «{propuesta}»	Suggests remembering: “{propuesta}”
+Puede leer y cambiar lo que hay en esa carpeta.	It can read and change what's in that folder.
+Puedes escribir a {nombre} mientras trabaja: {cuando}	You can write to {nombre} while it works: {cuando}
+Que vuelva también	Take it back too
+Que vuelvan también	Take them back too
+quiere abrir una página	wants to open a page
+quiere buscar en internet	wants to search the web
+quiere buscar en tus archivos	wants to search your files
+quiere ejecutar esto	wants to run this
+quiere encargar algo a un ayudante	wants to give a helper something to do
+quiere leer un archivo	wants to read a file
+quiere usar {}	wants to use {}
+quiere usar la habilidad {}	wants to use the skill {}
+Quitar esta imagen	Remove this image
+Quitarlo	Remove it
+Quitarlo, si aún no lo ha leído	Remove it, if it hasn't read it yet
+Recordar	Remember
+Recordar esto en el proyecto	Remember this in the project
+Repartiendo	Handing out
+Resumir y seguir	Summarize and continue
+Sale con lo próximo que mandes	Goes out with the next thing you send
+Sale en cuanto contestes	It goes out as soon as you answer
+Sale en la app de Claude, con tu misma cuenta: allí lees, escribes y das permisos. El trabajo se sigue haciendo en este ordenador.	It shows up in the Claude app, with your same account: there you read, write and give permissions. The work still happens on this computer.
+Saltar y que me lo explique	Skip and explain it to me
+Se acabó el plan a mitad y ya se ha reiniciado.	The plan ran out halfway and it has reset now.
+Se acabó el plan a mitad.	The plan ran out halfway.
+Se cerró Lup y el encargo se quedó a medias.	Lup closed and the job was left half done.
+Se cerró Lup y esto se quedó a medias.	Lup closed and this was left half done.
+Se ha acabado el plan hasta las {}.	The plan has run out until {}.
+Se ha acabado el plan. Claude espera y sigue a las {}.	The plan has run out. Claude waits and carries on at {}.
+Se ha acabado el plan. Sigue sola a las {}.	The plan has run out. It carries on alone at {}.
+Se ha cerrado a mitad, sin decir por qué.	It closed halfway, without saying why.
+Se ha cortado la conexión con el móvil	The connection with your phone was lost
+Se ha ido la conexión	The connection dropped
+Se ha parado sin terminar.	It stopped without finishing.
+Se ha parado: aquí no puede seguir.	It has stopped: it can’t carry on here.
+Se ha parado: has cambiado de sitio.	It has stopped: you have changed where you are.
+Se mezclará lo que se escriba en los dos sitios	What's written in both places will get mixed up
+Se olvida de lo hablado y para lo que sigue de fondo. Lo de arriba lo sigues viendo.	It forgets what you talked about and stops what's running in the background. You can still see what's above.
+Se olvida de lo hablado. Lo de arriba lo sigues viendo.	It forgets what you talked about. You can still see what's above.
+Se puede hasta que mandes algo	You can until you send something
+se queda como está	it stays as it is
+se quedan como están	they stay as they are
+Se quedan como están {}: los ha cambiado alguien más, o no cabía guardarlos.	These stay as they are {}: someone else has changed them, or they were too big to save.
+Se sigue en el móvil	Continues on your phone
+Seguir con el contexto limpio	Carry on with a clean context
+Seguir dándole vueltas	Keep thinking about it
+Seguir desde aquí en otro hilo	Continue from here in another chat
+Seguir en el móvil	Continue on your phone
+Seguir en otro hilo	Continue in another chat
+Seguir igualmente	Continue anyway
+Seguir limpio	Carry on clean
+Seguir sola a esa hora	Carry on alone at that time
+Sigue con {} cosas de fondo	Still has {} things in the background
+Sigue con la conversación de antes, entera	Carries on with the earlier conversation, in full
+Sigue de fondo: {}	Still running in the background: {}
+Sigue este chat desde el móvil	Follow this chat from your phone
+Sigue por donde ibas.	Carry on from where you were.
+Sigue sola	Carrying on alone
+Sigue sola a las {}	Carries on alone at {}
+Sigue sola, vuelta {} de {VUELTAS}	Carrying on alone, round {} of {VUELTAS}
+Solo cambia archivos de «{carpeta}», y pregunta por cada orden. Tócalo para soltarlo	It only changes files in “{carpeta}”, and asks before every command. Click to unlock it
+Solo da a elegir un «siempre», y eso se decide en el ordenador.	The only choice is an “always”, and that's decided on the computer.
+Solo en {corto}	Only in {corto}
+Solo explica	Explains only
+Solo explica: no puede leer ni cambiar nada de este ordenador.	Explains only: it can’t read or change anything on this computer.
+Solo la conversación	Only the conversation
+Solo los archivos	Only the files
+Solo planea	Only plans
+También puedes contestar abajo con tus palabras	You can also answer below in your own words
+Tarda unos segundos.	It takes a few seconds.
+Te contesta	Answering you
+Te enseña su plan antes de empezar	Shows you its plan before starting
+Te pide permiso	Needs your permission
+Toca un archivo de claves (.env): míralo en el ordenador.	It touches a file with keys (.env): look at it on the computer.
+Todos los pasos, hechos	All steps, done
+Trabaja en {}. Púlsalo para abrirla	It works in {}. Click to open it
+Trabaja en una copia de {}, en {}. Tu carpeta no se toca. Púlsalo para abrirla	It works in a copy of {}, in {}. Your folder is not touched. Click to open it
+Trabajas en una copia del proyecto que Lup ha hecho para ti: {}, en la rama {}. La carpeta de verdad es {}, y ahí no cambies nada: la persona decide luego si se lleva tus cambios. No uses «git stash»: es el mismo para todas las copias y para la carpeta de verdad, y se mezclaría lo de unos con lo de otros. Si tienes que apartar algo, guárdalo en tu rama.	You're working in a copy of the project that Lup made for you: {}, on branch {}. The real folder is {}, and you mustn't change anything there: the person decides later whether to take your changes. Don't use “git stash”: it's shared by all the copies and the real folder, and everyone's work would get mixed up. If you need to set something aside, save it on your branch.
+Trabajas en una copia del proyecto que Lup ha hecho para ti: {}, en la rama {}. La carpeta de verdad es {}, y ahí no cambies nada: la persona decide luego si se lleva tus cambios. No uses «git stash»: es el mismo para todas las copias y para la carpeta de verdad, y se mezclaría lo de unos con lo de otros. Si tienes que apartar algo, guárdalo en tu rama.{}	You are working in a copy of the project that Lup made for you: {}, on branch {}. The real folder is {}, and you must not change anything there: the person decides later whether to take your changes. Don’t use “git stash”: it is shared by all the copies and the real folder, and everyone’s work would get mixed up. If you need to set something aside, commit it to your branch.{}
+Trayendo lo de antes	Loading earlier messages
+Trayendo lo que ya habíais hablado	Loading what you had already talked about
+Tú	You
+Tu carpeta no se toca hasta que te quedes con sus cambios.	Your folder isn't touched until you keep its changes.
+Tu imagen	Your image
+tu mensaje	your message
+Un agente	An agent
+un archivo	a file
+un archivo cambiado	one file changed
+Un archivo está como	One file is as it was
+un archivo o un agente	a file or an agent
+un comando	a command
+Un empujón, de menos a más	A nudge, from small to big
+Un no	One no
+una copia de {}	a copy of {}
+Una ficha es un trozo de palabra. Con cada mensaje lo vuelve a leer todo: cuanto más lleva, más gasta.	A token is a piece of a word. With each message it reads everything again: the more it holds, the more it uses.
+una herramienta	a tool
+una imagen	an image
+Una imagen	An image
+una línea	one line
+una página	a page
+Una página	A page
+Una pregunta	A question
+Una sola vez, y mientras tanto el ordenador no se duerme	Just once, and meanwhile the computer does not go to sleep
+una tarea	a task
+Una vez	Once
+Unas preguntas	Some questions
+Uno falló	One failed
+Usando	Using
+Usar esa clave	Use that key
+Va a parar en un buen sitio, para seguir con el contexto limpio.	It is going to stop at a good point, to carry on with a clean context.
+Vale	OK
+veces en internet	times on the web
+veces en los archivos	times in the files
+Ver a todos en el esquema (Ctrl Mayús E)	See them all in the diagram (Ctrl Shift E)
+Ver a todos y lo que hace cada uno (Ctrl Mayús E)	See everyone and what each one is doing (Ctrl Shift E)
+Ver el que falta	Show the other one
+Ver el que ya ha acabado	Show the one that's already finished
+Ver el resumen	Show the summary
+Ver en grande: {}	View larger: {}
+Ver la nota	See the note
+Ver las {}	Show all {}
+Ver las {} líneas	Show all {} lines
+Ver las {largo} líneas	Show all {largo} lines
+Ver las notas	See the notes
+Ver lo de antes	Show earlier messages
+Ver lo que ha cambiado: {dicho}	See what changed: {dicho}
+Ver lo que ha hecho	See what it has done
+Ver lo que hace: {}	See what it's doing: {}
+Ver los {callan} que ya han acabado	Show the {callan} that have already finished
+Ver los {faltan} que faltan	Show the other {faltan}
+Ver los agentes	Show the agents
+Ver paso a paso: {dicho}	See step by step: {dicho}
+Ver qué cambia en {ruta}	See what changes in {ruta}
+Ver todos los pasos	Show all the steps
+Ver:	Show:
+Ver: {} {}	Show: {} {}
+Volver	Go back
+Volver a {}	Go back to {}
+Volver a como estaba	Put it back as it was
+Volver a mandarlo	Send it again
+Volver al chat	Back to the chat
+Volver al esquema	Back to the diagram
+Volver aquí	Go back here
+Vuelve a estar como estaba	Goes back to how it was
+Vuelve entero	Goes back entirely
+Vuelve sola en cuanto haya internet.	It comes back by itself as soon as there's internet.
+vuelve también	it goes back too
+Vuelve, y se va lo que cambió después	It goes back, and what changed later is lost
+vuelven también	they go back too
+Windows no ha dejado escribir en {}: se queda como está.	Windows wouldn't allow writing to {}: it stays as it is.
+y {} no siempre pregunta antes: es sobre todo un aviso.	and {} doesn’t always ask first: it is mostly a warning.
+y {sobran} más	and {sobran} more
+Y {sobran} más, al abrirlo	And {sobran} more, when you open it
+Y una más, al abrirlo	And one more, when you open it
+y uno más	and one more
+Ya he vuelto	I’m back
+Ya no está encerrado: puede cambiar todo el proyecto.	It is no longer locked: it can change the whole project.
+Ya no está la carpeta de este hilo: {}	This chat's folder is gone: {}
+Ya no está: vuelve	It's gone: it comes back
+Ya no están las copias de los archivos: se quedan como están ahora.	The copies of the files are gone: they stay as they are now.
+Ya tiene un encargo. Páralo y le dejas otro.	It already has a job. Stop it and then give it another.

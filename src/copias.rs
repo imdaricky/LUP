@@ -11,6 +11,7 @@ mod apuntadas;
 mod equipaje;
 mod leer;
 mod llevar;
+pub mod puerto;
 mod quitar;
 
 use std::collections::{HashMap, HashSet};
@@ -24,6 +25,8 @@ use anyhow::Context as _;
 use serde::{Deserialize, Serialize};
 
 use crate::guardado::insiste;
+use crate::idioma::{di, t};
+use crate::otro_lado::enlace_de_paso;
 use crate::piezas::nombre_de;
 use crate::repo::{self, Estado, Foto, Tocado, literal};
 use crate::sistema;
@@ -74,6 +77,9 @@ pub struct Copia {
     /// Lo que va en ella aunque git no lo siga.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub vienen: Vec<String>,
+    /// Donde la IA abre lo que prueba, para no chocar con otra copia.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub puerto: Option<u16>,
 }
 
 impl Copia {
@@ -197,7 +203,7 @@ impl Indice {
         let suyo = PathBuf::from(git.texto(&["rev-parse", "--path-format=absolute", "--git-path", "index"])?);
         // En un repositorio recién hecho todavía no hay.
         if suyo.exists() {
-            insiste(5, || fs::copy(&suyo, &aparte.0)).context("No se ha podido leer el índice de git")?;
+            insiste(5, || fs::copy(&suyo, &aparte.0)).context(t!("No se ha podido leer el índice de git"))?;
         }
         Ok(aparte)
     }
@@ -379,29 +385,29 @@ pub fn se_puede(proyecto: &Path) -> Result<Cabida, String> {
 fn mira_si_se_puede(proyecto: &Path, sitio: &Path) -> Result<Cabida, String> {
     let no_contesta = |error: anyhow::Error| {
         let dicho = error.to_string();
-        if dicho.contains("not a git repository") { SIN_GIT.into() } else { format!("git no ha contestado: {dicho}") }
+        if dicho.contains("not a git repository") { di(SIN_GIT).into() } else { t!("git no ha contestado: {dicho}") }
     };
     let foto = repo::mira(proyecto).map_err(no_contesta)?;
     if foto.traba.is_some() {
-        return Err("en esta git se ha quedado a medias de juntar cambios".into());
+        return Err(t!("en esta git se ha quedado a medias de juntar cambios").into());
     }
     // Se está esperando a esto para empezar: las tres a la vez.
     let git = Git::en(&foto.raiz);
     let [seguidos, nuevos, ignorados] = std::thread::scope(|hilos| {
         let pide = |orden: &'static [&'static str]| hilos.spawn(move || git.trozos(orden));
         let pedidas = [pide(&["ls-files", "--stage", "-z"]), pide(&NUEVOS), pide(&IGNORADOS)];
-        pedidas.map(|una| una.join().unwrap_or_else(|_| Err(anyhow::anyhow!("se ha parado"))))
+        pedidas.map(|una| una.join().unwrap_or_else(|_| Err(anyhow::anyhow!(t!("se ha parado")))))
     });
     let seguidos = seguidos.map_err(no_contesta)?;
     let ruta = |linea: &str| linea.split_once('\t').map(|(_, ruta)| ruta.to_string());
     if let Some(otro) = seguidos.iter().find(|linea| linea.starts_with("160000")).and_then(|linea| ruta(linea)) {
-        return Err(format!("lleva dentro otro proyecto de git, «{otro}», que en la copia iría vacío"));
+        return Err(t!("lleva dentro otro proyecto de git, «{otro}», que en la copia iría vacío"));
     }
     let nuevos = nuevos.map_err(no_contesta)?;
     let sueltos = nuevos.iter().filter(|ruta| !ruta.ends_with('/')).cloned();
     let archivos: HashSet<String> = seguidos.iter().filter_map(|linea| ruta(linea)).chain(sueltos).collect();
     if !foto.prefijo.is_empty() && !archivos.iter().any(|ruta| ruta.starts_with(&foto.prefijo)) {
-        return Err("git no sigue nada de lo que hay en esta".into());
+        return Err(t!("git no sigue nada de lo que hay en esta").into());
     }
     let mut ignorados = ignorados.map_err(no_contesta)?;
     let mut vienen = equipaje::apuntado(git).map_err(no_contesta)?;
@@ -457,13 +463,13 @@ fn prepara_en(
     encargo: u64,
     con_claves: bool,
 ) -> anyhow::Result<Vec<Copia>> {
-    let cabida = mira_si_se_puede(proyecto, sitio).map_err(|porque| anyhow::anyhow!("No se puede, porque {porque}."))?;
-    anyhow::ensure!(cabida.caben(para.len()), "No caben en el disco: libera espacio o trabaja en la misma carpeta.");
+    let cabida = mira_si_se_puede(proyecto, sitio).map_err(|porque| anyhow::anyhow!(t!("No se puede, porque {porque}.")))?;
+    anyhow::ensure!(cabida.caben(para.len()), t!("No caben en el disco: libera espacio o trabaja en la misma carpeta."));
     let mut vienen = cabida.vienen;
     vienen.extend(cabida.claves.into_iter().filter(|_| con_claves));
     let Sitios { raiz, prefijo, .. } = sitios(proyecto)?;
     let git = Git::en(&raiz);
-    let ahora = instantanea(&raiz, &[], "Como estaba la carpeta al hacer la copia")?;
+    let ahora = instantanea(&raiz, &[], t!("Como estaba la carpeta al hacer la copia"))?;
     let lleva = hojas(git, &ahora.arbol)?;
 
     let suyas = sitio.join(nombre_de(proyecto));
@@ -474,7 +480,11 @@ fn prepara_en(
         };
         !suyas.join(nombre).exists() && MARCAS.into_iter().all(no_esta)
     };
-    let nombres = |n: usize| para.iter().map(move |de| format!("{}-{n}", de.to_lowercase().replace(' ', "-")));
+    let nombres = |n: usize| para.iter().enumerate().map(move |(en, de)| {
+        // La misma IA puede ir dos veces con el mismo modelo.
+        let otra = para[..en].iter().filter(|otra| corto(otra) == corto(de)).count();
+        if otra > 0 { format!("{}-{n}-{}", corto(de), otra + 1) } else { format!("{}-{n}", corto(de)) }
+    });
     let numero = (1..).find(|n| nombres(*n).all(|nombre| libre(&nombre))).unwrap_or(1);
 
     let copias: Vec<Copia> = para
@@ -495,13 +505,22 @@ fn prepara_en(
             hilos: vec![],
             sin_leer: ahora.sin_leer.clone(),
             vienen: vienen.clone(),
+            puerto: None,
         })
         .collect();
     let largas = valen_las_largas(git);
     if let Some(ruta) = lleva.keys().chain(&vienen).find(|ruta| !largas && copias.iter().any(|copia| no_cabe(&copia.raiz, ruta))) {
-        anyhow::bail!("En la copia, la ruta de «{ruta}» sería demasiado larga para Windows.");
+        anyhow::bail!(t!("En la copia, la ruta de «{ruta}» sería demasiado larga para Windows."));
     }
     Ok(copias)
+}
+
+/// «Claude con Haiku 5.5» → «claude-con-haiku-5-5»: vale de carpeta y de rama, y deja sitio a las rutas.
+fn corto(de: &str) -> String {
+    const LETRAS: usize = 32;
+    let letras = de.to_lowercase().chars().map(|letra| if letra.is_alphanumeric() { letra } else { '-' }).collect::<String>();
+    let corto: String = letras.split('-').filter(|parte| !parte.is_empty()).collect::<Vec<_>>().join("-").chars().take(LETRAS).collect();
+    corto.trim_end_matches('-').to_string()
 }
 
 /// Si la persona le ha dicho a su git que las admita. Aquí se le dice siempre, pero en la copia también usará git la
@@ -525,16 +544,16 @@ pub fn haz(copias: &[Copia], empieza: impl Fn(usize)) -> anyhow::Result<()> {
         if let Err(error) = haz_una(copia) {
             let queda = copias[..=n].iter().filter_map(|copia| Some(deshaz(copia).err()?.to_string()));
             let queda: Vec<String> = queda.collect();
-            let y_ademas = if queda.is_empty() { String::new() } else { format!(" Además: {}", queda.join(" ")) };
-            return Err(anyhow::anyhow!("No se ha podido hacer la copia para {}: {error}{y_ademas}", copia.de));
+            let y_ademas = if queda.is_empty() { String::new() } else { t!(" Además: {}", queda.join(" ")) };
+            return Err(anyhow::anyhow!(t!("No se ha podido hacer la copia para {}: {error}{y_ademas}", copia.de)));
         }
     }
     Ok(())
 }
 
 fn haz_una(copia: &Copia) -> anyhow::Result<()> {
-    fs::create_dir_all(copia.raiz.parent().context("La copia no tiene dónde ir")?)?;
-    anyhow::ensure!(!copia.raiz.exists(), "Ya hay una carpeta con ese nombre: {}", copia.raiz.display());
+    fs::create_dir_all(copia.raiz.parent().context(t!("La copia no tiene dónde ir"))?)?;
+    anyhow::ensure!(!copia.raiz.exists(), t!("Ya hay una carpeta con ese nombre: {}", copia.raiz.display()));
     // Los ganchos del proyecto podrían tocar cualquier cosa: aquí no se les llama.
     let sin_ganchos = ["-c", "core.hooksPath=/dev/null", "-c", "checkout.workers=0"];
     let aqui = copia.raiz.to_string_lossy();
@@ -573,12 +592,15 @@ fn iguala(de_verdad: &Path, copia: &Copia) -> anyhow::Result<()> {
         git.sobre(&["checkout", "--quiet", "HEAD"], &distintos)?;
     }
     let igual = git.trozos(&["status", "--porcelain", "-z"])?.is_empty();
-    anyhow::ensure!(igual, "La copia no ha quedado igual que la carpeta.");
+    anyhow::ensure!(igual, t!("La copia no ha quedado igual que la carpeta."));
     Ok(())
 }
 
 /// Trae un archivo si en la copia no pesa lo mismo. Si no se deja leer, se queda como lo ha puesto git.
 fn trae(de_verdad: &Path, copia: &Path, ruta: &str) -> bool {
+    if [de_verdad, copia].iter().any(|raiz| enlace_de_paso(raiz, ruta).is_some()) {
+        return false;
+    }
     let (suyo, mio) = (dentro(de_verdad, ruta), dentro(copia, ruta));
     let pesa = |ruta: &Path| ruta.symlink_metadata().ok().filter(|datos| datos.is_file()).map(|datos| datos.len());
     matches!((pesa(&suyo), pesa(&mio)), (Some(suyo), Some(mio)) if suyo != mio) && fs::copy(suyo, mio).is_ok()
@@ -592,11 +614,11 @@ pub fn deshaz(copia: &Copia) -> anyhow::Result<()> {
         if copia.raiz.exists() {
             // Git puede entrar en un acceso a otra carpeta y borrar lo que hay al otro lado.
             quitar::suelta_los_accesos(&fs::canonicalize(&copia.raiz)?)
-                .context("En la copia hay un acceso a otra carpeta que no se deja quitar")?;
+                .context(t!("En la copia hay un acceso a otra carpeta que no se deja quitar"))?;
         }
         git.bruto(&["worktree", "remove", "--force", &copia.raiz.to_string_lossy()], b"")?;
     }
-    anyhow::ensure!(!copia.raiz.exists(), "Ha quedado una carpeta a medio hacer en {}.", copia.raiz.display());
+    anyhow::ensure!(!copia.raiz.exists(), t!("Ha quedado una carpeta a medio hacer en {}.", copia.raiz.display()));
     quita_la_rama(git, copia, &copia.base)
 }
 
@@ -650,9 +672,9 @@ impl Comparada {
 
 /// Que siga ahí y siga siendo ella: sin su git, en esa carpeta contestaría el de más arriba.
 fn comprueba(copia: &Copia) -> anyhow::Result<()> {
-    anyhow::ensure!(copia.raiz.is_dir(), YA_NO_ESTA);
+    anyhow::ensure!(copia.raiz.is_dir(), di(YA_NO_ESTA));
     let de_git = sitios(&copia.raiz).is_ok_and(|sitios| la_misma(&sitios.raiz, &copia.raiz));
-    anyhow::ensure!(de_git, "Git ya no reconoce esta copia. Lo que tiene está en {}", copia.raiz.display());
+    anyhow::ensure!(de_git, t!("Git ya no reconoce esta copia. Lo que tiene está en {}", copia.raiz.display()));
     Ok(())
 }
 

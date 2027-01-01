@@ -12,6 +12,7 @@ use super::clave::Clave;
 use super::lista::Suyo;
 use super::proveedor::Proveedor;
 use super::red::{Peticion, pide};
+use crate::idioma::t;
 use crate::motor::texto;
 
 const PACIENCIA: Duration = Duration::from_secs(60);
@@ -39,14 +40,14 @@ pub struct Contestado {
 pub fn pregunta(a: &Elegido, encargo: &str, dice: &str) -> Result<Contestado, String> {
     let clave = almacen::lee(&a.proveedor.id);
     if clave.is_none() && a.proveedor.necesita_clave() {
-        return Err(format!("Falta la clave de {}. Se pone en «Claves y proveedores».", a.proveedor.nombre));
+        return Err(t!("Falta la clave de {}. Se pone en «Agentes».", a.proveedor.nombre));
     }
     con_esa_clave(a, clave.as_ref(), encargo, dice)
 }
 
 fn con_esa_clave(a: &Elegido, clave: Option<&Clave>, encargo: &str, dice: &str) -> Result<Contestado, String> {
     let nombre = &a.proveedor.nombre;
-    let peticion = peticion(a, clave, encargo, dice).ok_or_else(|| format!("Lup no sabe hablar con {nombre}."))?;
+    let peticion = peticion(a, clave, encargo, dice).ok_or_else(|| t!("Lup no sabe hablar con {nombre}."))?;
     let quien = peticion.a.servidor.clone();
     let trae = pide(&peticion).map_err(|fallo| fallo.dicho(&quien))?;
     let dice = trae.json();
@@ -57,7 +58,7 @@ fn con_esa_clave(a: &Elegido, clave: Option<&Clave>, encargo: &str, dice: &str) 
     }
     entiende(&dice, a.modelo.precio)
         .filter(|contestado| !contestado.dicho.is_empty())
-        .ok_or_else(|| format!("{} no ha contestado nada. Prueba con otro modelo.", a.modelo.nombre))
+        .ok_or_else(|| t!("{} no ha contestado nada. Prueba con otro modelo.", a.modelo.nombre))
 }
 
 fn peticion(a: &Elegido, clave: Option<&Clave>, encargo: &str, dice: &str) -> Option<Peticion> {
@@ -86,15 +87,15 @@ fn peticion(a: &Elegido, clave: Option<&Clave>, encargo: &str, dice: &str) -> Op
 fn que_ha_pasado(estado: u16, dice: &Value, a: &Elegido) -> String {
     let (quien, modelo) = (&a.proveedor.nombre, &a.modelo.nombre);
     match estado {
-        401 | 403 => format!("{quien} no acepta tu clave. Pruébala en «Claves y proveedores»."),
-        402 => format!("En {quien} no te queda saldo."),
-        404 => format!("{quien} ya no tiene {modelo}, o no con lo que se le pide. Elige otro."),
-        429 => format!("{quien} dice que ya has pedido demasiado por ahora. Prueba en un rato."),
-        500.. => format!("{quien} está fallando por su lado. Prueba en un rato."),
+        401 | 403 => t!("{quien} no acepta tu clave. Pruébala en «Agentes»."),
+        402 => t!("En {quien} no te queda saldo."),
+        404 => t!("{quien} ya no tiene {modelo}, o no con lo que se le pide. Elige otro."),
+        429 => t!("{quien} dice que ya has pedido demasiado por ahora. Prueba en un rato."),
+        500.. => t!("{quien} está fallando por su lado. Prueba en un rato."),
         _ => {
             let porque = [&dice["error"]["message"], &dice["message"], &dice["error"]].into_iter().find_map(Value::as_str);
-            let porque: String = porque.unwrap_or("no dice por qué").chars().take(200).collect();
-            format!("{quien} no lo ha querido hacer: {porque}")
+            let porque: String = porque.unwrap_or(t!("no dice por qué")).chars().take(200).collect();
+            t!("{quien} no lo ha querido hacer: {porque}")
         }
     }
 }

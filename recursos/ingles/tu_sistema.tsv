@@ -1,0 +1,254 @@
+ · solo tú	 · only you
+ No se pone en marcha: dentro te dice cómo.	 It doesn't start running: inside it tells you how.
+- {alcance}. Va en `{ruta}`: cambia «nombre» por uno corto, en minúsculas y con guiones.	- {alcance}. It goes in `{ruta}`: replace “nombre” with a short one, in lowercase and with hyphens.
+- El formato lo cuenta {}. Míralo antes de escribir.	- The format is explained by {}. Look at it before writing.
+- Mira primero si ya hay algo parecido, para no hacerlo dos veces.	- First check whether there's already something similar, so you don't do it twice.
+- No escribas dentro ninguna clave. Si hace falta una, que la lea de una variable.	- Don't write any key inside it. If one is needed, have it read from a variable.
+- Pruébalo antes de decir que está, y cuéntame en dos frases cómo se usa.	- Test it before saying it's done, and tell me in two sentences how it's used.
+---\ndescription: Cuándo hay que pasarle trabajo\nmode: subagent\n---\n\n{DE_UN_AGENTE}	---\ndescription: When to give it work\nmode: subagent\n---\n\n{DE_UN_AGENTE}
+---\ndescription: Qué hace, en una frase\n---\n\nHaz esto con $ARGUMENTS:\n\n1. \n2. \n	---\ndescription: What it does, in one sentence\n---\n\nDo this with $ARGUMENTS:\n\n1. \n2. \n
+---\nname: {nombre}\ndescription: Cuándo hay que pasarle trabajo\n---\n\n{DE_UN_AGENTE}	---\nname: {nombre}\ndescription: When to give it work\n---\n\n{DE_UN_AGENTE}
+---\nname: {nombre}\ndescription: Qué hace y cuándo usarla, con las palabras que tú dirías. Con esto decide la IA si le hace falta.\n---\n\n# {nombre}\n\n1. Mira primero:\n2. Haz:\n3. Comprueba:\n\n## Qué no hacer\n\n- \n	---\nname: {nombre}\ndescription: What it does and when to use it, in the words you would use. The AI decides from this whether it needs it.\n---\n\n# {nombre}\n\n1. First look at:\n2. Do:\n3. Check:\n\n## What not to do\n\n- \n
+¿Quito «{}»?	Remove “{}”?
+¿Quito {nombre}?	Remove {nombre}?
+¿Quito esta prohibición?	Remove this ban?
+¿Quito esta regla?	Remove this rule?
+¿Quito este permiso?	Remove this permission?
+{} es demasiado grande.	{} is too large.
+{} está mal escrito (línea {linea}). No lo toco: ábrelo y arréglalo.	{} isn't written correctly (line {linea}). I won't touch it: open it and fix it.
+{} está protegido contra escritura.	{} is write-protected.
+{} ha cambiado mientras tanto. No he escrito nada: míralo y repite.	{} changed in the meantime. I haven't written anything: look at it and try again.
+{} ha cambiado mientras tanto. No he escrito nada.	{} changed in the meantime. I haven't written anything.
+{} no está apartado de git	{} isn't kept out of git
+{} no está escrito como texto normal (UTF-8). No lo toco.	{} isn't written as plain text (UTF-8). I won't touch it.
+{} Puesto en {}.	{} Set in {}.
+{} ya existe: no lo piso.	{} already exists: I won't overwrite it.
+{} ya tiene una conexión que se llama «{nombre}».	{} already has a connection called “{nombre}”.
+{}. {} Está en {}: {}	{}. {} It's in {}: {}
+{nombre} ya está. Cámbiala en su fila.	{nombre} is already there. Change it in its row.
+# Cómo quiero que trabajes\n\n- Contesta en español, claro y sin rodeos.\n- Si lo que pido se puede entender de dos maneras, pregunta antes de empezar.\n- No borres, publiques ni gastes nada sin que te lo diga.\n- Al acabar, di qué has cambiado, qué has comprobado y qué no.\n	# How I want you to work\n\n- Answer in English, clearly and to the point.\n- If what I ask can be understood in two ways, ask before you start.\n- Don’t delete, publish or spend anything unless I tell you to.\n- When you finish, say what you changed, what you checked and what you didn’t.\n
+Abrir	Open
+Abrir {}	Open {}
+Abrir la regla {}	Open the rule {}
+Abrir las de {}	Open the ones from {}
+Abrir los permisos de {}	Open {}'s permissions
+Acaba diciendo qué ha encontrado y dónde.	It ends by saying what it found and where.
+Agente	Agent
+Al acabar un ayudante	When a helper finishes
+Al cerrar	When it closes
+Al empezar	When it starts
+Al empezar un ayudante	When a helper starts
+Al mandarle algo	When you send it something
+Al tocar {}	When touching {}
+Algo que se ejecuta solo en un momento dado, como al cambiar un archivo.	Something that runs by itself at a given moment, like when a file changes.
+Antes de cada acción	Before each action
+Antes de resumir	Before summarizing
+Añadir una	Add one
+Apagada	Off
+Apagar una vale solo para este proyecto, hasta que la enciendas.	Turning one off only applies to this project, until you turn it on.
+Aparte, {quien}	Separately, {quien}
+Aquí no tiene ninguna	It has none here
+Arreglarlo	Fix it
+Aún no está puesto. Para que Claude lo ejecute después de cambiar un archivo, añade esto en AJUSTES:	It isn't on yet. For Claude to run it after changing a file, add this in AJUSTES:
+Aún no tienes ninguna IA	You don't have any AI yet
+Cada proyecto tiene las suyas, en un archivo que se llama .env. Para todo a la vez no hay ninguno.	Each project has its own, in a file called .env. There isn't one for everything at once.
+Cada una los guarda a su manera, en este archivo.	Each one keeps them its own way, in this file.
+Cambiar {nombre}	Change {nombre}
+Claude le pasa lo que ha hecho por la entrada, escrito en JSON.	Claude passes it what it did through the input, written in JSON.
+Comparte carpeta con Gemini: lee también su GEMINI.md.	It shares a folder with Gemini: it also reads its GEMINI.md.
+con «{quien}»	with “{quien}”
+con un ayudante	with a helper
+Con una, tu IA puede mirar tu calendario, una base de datos o lo que sepa hacer ese programa.	With one, your AI can look at your calendar, a database or whatever that program can do.
+Conectada	Connected
+Conectada · {cuantas} herramientas	Connected · {cuantas} tools
+Conectada · 1 herramienta	Connected · 1 tool
+Conexiones	Connections
+Copiada	Copied
+Copiar {nombre}	Copy {nombre}
+Corta: los pasos y lo que no hay que hacer. Lo largo, en otro archivo al lado.	Short: the steps and what not to do. Anything long goes in another file next to it.
+Crear	Create
+Crear .env	Create .env
+Crear las de {}	Create the ones for {}
+Crear y abrir	Create and open
+Crear y cambiar archivos, desde que empieza	Create and change files, from the start
+Crearlo	Create it
+Cuando acaba de contestar	When it finishes answering
+Cuando algo falla	When something fails
+Cuando Claude te pida permiso y elijas que no te pregunte más, saldrá aquí.	When Claude asks for your permission and you choose not to be asked again, it'll show up here.
+Cuando la pides	When you ask for it
+Cuando la pides, aparte, {quien}	When you ask for it, separately, {quien}
+Cuando te avisa	When it notifies you
+Cuando te pide permiso	When it asks for your permission
+Cuéntame antes qué quieres que haga.	First tell me what you want it to do.
+De tu cuenta de Claude	From your Claude account
+De un complemento	From an add-on
+Déjalo escrito sin ponerlo. Enséñame qué línea hay que añadir en los ajustes y no la añadas hasta que te diga que sí.	Leave it written without setting it up. Show me which line has to be added to the settings, and don't add it until I say yes.
+Dejará de estar prohibido.	It will no longer be forbidden.
+description = "Qué hace, en una frase"\n\nprompt = """\nHaz esto con {{args}}:\n\n1. \n2. \n"""\n	description = "What it does, in one sentence"\n\nprompt = """\nDo this with {{args}}:\n\n1. \n2. \n"""\n
+Después de cada acción	After each action
+Después de resumir	After summarizing
+Dice qué hacer con lo que yo escriba detrás del nombre, y qué si no escribo nada.	Say what to do with whatever I type after the name, and what to do if I type nothing.
+Empezar yo	Start it myself
+Empieza con un comentario que diga qué hace y cómo se usa.	It starts with a comment saying what it does and how it's used.
+en este proyecto	in this project
+En este proyecto no hay	None in this project
+En este proyecto no hay ningún permiso guardado	There are no saved permissions in this project
+Entrar en «{carpeta}»	Go into “{carpeta}”
+Entraría en tu próximo guardado, con sus claves. Se arregla con una línea en .gitignore.	It would go into your next save, with its keys. One line in .gitignore fixes it.
+Es para todos mis proyectos	It's for all my projects
+Es rápido, y si falla no deja a medias lo que se estaba haciendo.	It's fast, and if it fails it doesn't leave what was being done halfway.
+Es solo para este proyecto	It's only for this project
+Esa dirección no está entera.	That address isn't complete.
+Esa IA no tiene conexiones.	That AI has no connections.
+Esa IA no tiene de esas.	That AI doesn't have those.
+Escribirlo	Write it
+Escribirlos	Write them
+Ese valor mezcla comillas o barras de una manera que no todos los programas leen igual. Ponlo tú en el archivo.	That value mixes quotes or slashes in a way not every program reads the same. Put it in the file yourself.
+Está escrita de una manera que no sé cambiar sin riesgo. Ábrela y cámbiala ahí.	It's written in a way I can't change safely. Open it and change it there.
+Este es el de ejemplo: aquí no pongas claves de verdad.	This is the example one: don't put real keys here.
+Este proyecto no tiene ninguna	This project has none
+Este proyecto no tiene variables	This project has no variables
+Falta el nombre.	The name is missing.
+Falta el programa, detrás de la clave.	The program is missing, after the key.
+Falta la orden o la dirección.	The command or the address is missing.
+Funciona en Windows con lo que ya hay en este ordenador. Si hiciera falta instalar algo, dímelo antes.	It works on Windows with what's already on this computer. If something had to be installed, tell me first.
+Gana una línea arriba, que trae AGENTS.md. Lo que ya decía {nombre} sigue debajo.	It gains a line at the top, which brings in AGENTS.md. What {nombre} already said stays below.
+Gancho	Hook
+Ganchos	Hooks
+Git está guardando {}	Git is saving {}
+Git no ha podido dejar de seguirlo: {error}	Git couldn't stop tracking it: {error}
+Habilidad	Skill
+Habilidades	Skills
+Haz esto con {}:	Do this with {}:
+Hazme {articulo} {nombre}{para} que haga esto:	Make me {articulo} {nombre}{para} that does this:
+Instrucciones	Instructions
+Junta todas las que encuentra, sin un orden fijo.	Combines all the ones it finds, in no fixed order.
+La descripción dice cuándo pasarle trabajo.	The description says when to give it work.
+La descripción dice qué hace y cuándo usarla, con las palabras que diría yo: con ella se decide si hace falta.	The description says what it does and when to use it, in the words I would use: that's how it's decided whether it's needed.
+La trae Claude	Comes with Claude
+Las claves y los datos que usa tu proyecto. Lup no las guarda ni se las manda a ninguna IA.	The keys and data your project uses. Lup doesn't store them or send them to any AI.
+Las de «Para todo» y estas se suman, y estas las lee después. Si dos se contradicen puede hacer caso a cualquiera: mejor que no choquen.	The ones in “For everything” and these are added together, and these are read afterwards. If two contradict each other it may follow either: better if they don't clash.
+Las demás	The others
+Las lee en todas tus carpetas, y después las de cada proyecto.	It reads them in all your folders, and then each project's own.
+Le falta {}.	It's missing {}.
+Le faltan {cuantas} de las que tienes aquí.	It's missing {cuantas} of the ones you have here.
+Lee hasta 32 KB entre todas; lo que pase de ahí no lo ve. Lo más cercano al archivo que toca va lo último.	It reads up to 32 KB in total; it doesn't see anything beyond that. What's closest to the file it's working on comes last.
+Lee también las de Claude, si están.	It also reads Claude's, if they're there.
+Lleva una clave, y el archivo de {} se comparte con el proyecto. Añádela «Para todo», que se queda en tu ordenador.	It carries a key, and {}'s file is shared with the project. Add it to “For everything”, which stays on your computer.
+Lo he puesto en .gitignore, pero otra regla del proyecto lo deja pasar. Mírala.	I've added it to .gitignore, but another rule in the project lets it through. Take a look at it.
+lo lee	reads it
+lo leen	read it
+Lo que cada IA lee antes de empezar, siempre.	What each AI reads before starting, always.
+Lo que Claude puede hacer sin preguntarte, y lo que no puede hacer nunca.	What Claude can do without asking you, and what it can never do.
+Lo que él mismo dé por seguro, desde que empieza	Whatever it considers safe, from the start
+Lo que les has enseñado: habilidades, órdenes, agentes, ganchos y scripts.	What you've taught them: skills, commands, agents, hooks and scripts.
+Lo que saben hacer	What they know how to do
+Los de {}	The ones from {}
+Los mismos nombres sin ningún valor, para quien use tu proyecto. Ese sí puede ir en git.	The same names without any values, for whoever uses your project. That one can go in git.
+name = "{nombre}"\ndescription = "Cuándo hay que pasarle trabajo"\n\ndeveloper_instructions = """\n{}"""\n	name = "{nombre}"\ndescription = "When to give it work"\n\ndeveloper_instructions = """\n{}"""\n
+Ninguna de las IA que tienes usa de esas.	None of the AIs you have use those.
+No arranca.	It won't start.
+no hay memoria	there's no memory
+No hay ninguna para todo	There are none for everything
+No he podido copiarla: {porque}.	I couldn't copy it: {porque}.
+No le has dado permiso para siempre a nada	You haven't given anything permanent permission
+No puede nunca	Can never
+no se deja vaciar	it can't be emptied
+No todas tus IA leen lo mismo	Your AIs don't all read the same thing
+npx -y @alguien/servidor  o  https://…	npx -y @someone/server  or  https://…
+Ocultar las que no tienes	Hide the ones you don't have
+Órdenes	Commands
+otro programa lo está usando	another program is using it
+Otros programas y servicios que pueden usar tus IA. Ellas las llaman MCP.	Other programs and services your AIs can use. They call them MCP.
+Para entrar en una: en un terminal escribe claude y, cuando arranque, /mcp.	To sign in to one: type claude in a terminal and, once it starts, /mcp.
+para todo	for everything
+Para todo	For everything
+Para todo no hay	None for everything
+Para ver si funcionan las de Claude, abre un chat suyo en este proyecto y vuelve.	To see whether Claude's work, open one of its chats in this project and come back.
+Permisos	Permissions
+Ponerla	Add it
+Ponerlas	Add them
+Por ejemplo: buscar en internet una lista de palabras y guardar los enlaces	For example: search the web for a list of words and save the links
+Por ejemplo: que resuma lo que ha cambiado desde ayer	For example: sum up what changed since yesterday
+Por ejemplo: que suene un aviso cuando acabe de trabajar	For example: play a sound when it finishes working
+Por ejemplo: revisar un texto en español llano antes de publicarlo	For example: check that a text is in plain language before publishing it
+Por ejemplo: uno que repase las cuentas y diga qué no cuadra	For example: one that goes over the accounts and says what doesn't add up
+Preparar la petición	Prepare the request
+Puede sin preguntarte	Can, without asking you
+Puedes darles las mismas instrucciones y escribirlas una sola vez.	You can give them the same instructions and write them just once.
+Qué hace, en una frase	What it does, in one sentence
+Que lo haga una IA	Let an AI do it
+Quien tenga el proyecto tiene estas claves. Puedo ponerlo en .gitignore y que git deje de seguirlo; el archivo se queda aquí. Lo ya guardado sigue en la historia: si lo has subido a algún sitio, cambia esas claves.	Whoever has the project has these keys. I can add it to .gitignore and make git stop tracking it; the file stays here. What's already saved is still in the history: if you've pushed it anywhere, change those keys.
+Quitar {nombre}	Remove {nombre}
+Quitar: {}	Remove: {}
+Reglas de {}	Rules from {}
+Reglas sueltas	Loose rules
+Script	Script
+Scripts	Scripts
+Se borra de {}. {} dejará de poder usarla.	It's deleted from {}. {} will no longer be able to use it.
+Se borra su línea del archivo, con el valor. Si no lo tienes en otro sitio, cópialo antes.	Its line is deleted from the file, value included. If you don't have it elsewhere, copy it first.
+Se crea con lo que hoy dice {nombre}, tal cual.	It's created with what {nombre} says today, as is.
+Se crea con una línea, para que {quien} lea AGENTS.md.	It's created with one line, so {quien} reads AGENTS.md.
+Se crea con una plantilla para rellenar.	It's created with a template to fill in.
+Se creará {}, con su plantilla.	{} will be created, with its template.
+Se crearía en {}, con unas líneas para empezar.	It would be created in {}, with a few lines to start with.
+Se guardará en {ruta}. {quien}	It will be saved in {ruta}. {quien}
+Se queda en tu ordenador.	It stays on your computer.
+Se queda en una línea, que trae AGENTS.md. Lo tuyo solo para {quien}, debajo.	It becomes a single line, which brings in AGENTS.md. What's only for {quien}, below it.
+Seguirá la regla general, y puede que no te pregunte.	It will follow the general rule, and may not ask you.
+Si acaba con 0, sigue; con 2, se para y lee lo que hayas escrito por la salida de errores.	If it ends with 0, it goes on; with 2, it stops and reads whatever you wrote to the error output.
+Si algo falla lo dice claro. No borra ni pisa nada sin preguntar.	If something fails, it says so clearly. It doesn't delete or overwrite anything without asking.
+Si no hay AGENTS.md, lee CLAUDE.md.	If there's no AGENTS.md, it reads CLAUDE.md.
+Si no tiene las suyas, lee las de Claude.	If it doesn't have its own, it reads Claude's.
+Siempre	Always
+Sin orden ni dirección	No command or address
+Sin poner. {}	Not set. {}
+Sola	On its own
+Sola o cuando la pides	On its own or when you ask for it
+Solo {}	Only {}
+Solo letras sin tilde, números y «_», y sin empezar por un número.	Only letters without accents, numbers and “_”, and not starting with a number.
+Solo letras sin tilde, números, «-» y «_».	Only letters without accents, numbers, “-” and “_”.
+Solo puede usar lo que le haga falta. Si le basta con leer, no puede escribir.	It can only use what it needs. If reading is enough, it can't write.
+Solo si se la das	Only if you give it to it
+Solo tú	Only you
+Su nombre	Its name
+Su valor	Its value
+Suma las tuyas de siempre y estas. Cuanto más cortas, más caso hace: mejor por debajo de 200 líneas.	Adds your usual ones and these. The shorter they are, the better it follows them: preferably under 200 lines.
+También {verbo} {}.	{} also {verbo}.
+Tapar	Hide
+Te abro un hilo con la petición ya escrita: qué quieres, dónde va y qué tiene que cumplir. La repasas, eliges qué IA la hace y la mandas tú.	I'll open a chat with the request already written: what you want, where it goes and what it has to meet. You look it over, choose which AI does it, and send it yourself.
+Te encargas de:\n\n- \n\nNo cambies ningún archivo si no te lo piden.\nAl acabar, di qué has mirado, qué has encontrado y dónde.\n	You're in charge of:\n\n- \n\nDon't change any file unless you're asked to.\nWhen you finish, say what you looked at, what you found and where.\n
+Te pide entrar	Asks you to sign in
+Te pregunta siempre	Always asks you
+Todas	All
+Todo, desde que empieza: también borrar y ejecutar cualquier orden	Everything, from the start: including deleting and running any command
+Tuya, para todo	Yours, for everything
+Un agente nuevo	A new agent
+Un ayudante con su propio encargo, al que la IA le pasa trabajo.	A helper with its own job, which the AI hands work to.
+Un gancho nuevo	A new hook
+Un nombre corto	A short name
+Un programa pequeño tuyo, que puedes lanzar tú o una IA.	A small program of yours, which you or an AI can launch.
+Un script nuevo	A new script
+Una conexión nueva, {}	A new connection, {}
+Una copia de las de {}. Si luego cambias unas, las otras no se enteran: {quien} no sabe traerlas de otro sitio.	A copy of the ones from {}. If you change one later, the others won't know: {quien} can't bring them in from elsewhere.
+Una forma de hacer algo, que la IA lee sola cuando le hace falta.	A way of doing something, which the AI reads by itself when it needs it.
+Una habilidad nueva	A new skill
+Una línea que trae las de {}: siempre serán las mismas.	One line that brings in the ones from {}: they'll always be the same.
+Una orden nueva	A new command
+Una orden que arranque el programa, o la dirección si está en internet. Una clave va delante: CLAVE=valor npx …	A command that starts the program, or the address if it's on the internet. A key goes in front: KEY=value npx …
+Una petición guardada, que lanzas tú escribiendo «/» y su nombre.	A saved request, which you launch by typing “/” and its name.
+Usar las mismas	Use the same ones
+Va con el proyecto	Goes with the project
+Va con el proyecto: lo verá quien lo tenga.	It goes with the project: whoever has it will see it.
+Valen en todas tus carpetas. Aquí va cómo quieres que trabajen; lo de cada proyecto, en el suyo.	They apply in all your folders. Here goes how you want them to work; what's particular to each project goes in its own.
+Van en un archivo que se llama .env, uno por proyecto. Lo creo vacío y, si usas git, lo aparto en .gitignore para que no se suba.	They go in a file called .env, one per project. I'll create it empty and, if you use git, keep it out in .gitignore so it isn't pushed.
+Variables	Variables
+Ver	Show
+Ver cómo quedaría	See how it would look
+Ver las de este proyecto	See this project's
+Ver las otras {quedan}	See the other {quedan}
+Ver las que no tienes	See the ones you don't have
+Volver a conectar {nombre}	Reconnect {nombre}
+Volverá a preguntarte.	It will ask you again.
+y {quedan} líneas más	and {quedan} more lines
+y una línea más	and one more line

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::GetLastError;
 use windows_sys::Win32::Networking::WinHttp::*;
 
+use crate::idioma::t;
 use super::direccion::Direccion;
 
 /// Lo que se espera a que alguien coja el teléfono.
@@ -30,10 +31,10 @@ impl Fallo {
     /// `quien` es a quien se llamaba.
     pub fn dicho(self, quien: &str) -> String {
         match self {
-            Self::NoLlega => format!("No consigo llegar a {quien}. Mira si hay internet y si la dirección es esa."),
-            Self::Tarda => format!("{quien} tarda demasiado en contestar."),
-            Self::NoSeFia => format!("{quien} no demuestra ser quien dice, así que no le he mandado nada."),
-            Self::Enorme => format!("Lo que manda {quien} no se acaba nunca. Lo he dejado."),
+            Self::NoLlega => t!("No consigo llegar a {quien}. Mira si hay internet y si la dirección es esa."),
+            Self::Tarda => t!("{quien} tarda demasiado en contestar."),
+            Self::NoSeFia => t!("{quien} no demuestra ser quien dice, así que no le he mandado nada."),
+            Self::Enorme => t!("Lo que manda {quien} no se acaba nunca. Lo he dejado."),
         }
     }
 }
