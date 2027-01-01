@@ -56,6 +56,8 @@ pub struct Linea {
     rota: f32,
     callada: f32,
     parada: f32,
+    /// En el último paso no quedaba nada por mover, y desde entonces no ha pasado nada.
+    quieta: bool,
     segundos: f32,
     luces: Vec<Luz>,
     pellizcos: Pellizcos,
@@ -79,6 +81,7 @@ impl Linea {
             rota: 0.,
             callada: 0.,
             parada: 0.,
+            quieta: false,
             segundos: 0.,
             luces: vec![],
             pellizcos: Pellizcos::default(),
@@ -108,10 +111,13 @@ impl Linea {
     }
 
     pub fn pon_lleno(&mut self, lleno: f32) {
-        self.lleno = lleno.clamp(0., 1.);
+        let lleno = lleno.clamp(0., 1.);
+        self.quieta &= self.lleno == lleno;
+        self.lleno = lleno;
     }
 
     pub fn pon_delante(&mut self, delante: bool) {
+        self.quieta &= self.delante == delante;
         self.delante = delante;
     }
 
@@ -138,6 +144,7 @@ impl Linea {
 
     /// Hay algo que mandar, aunque no se haya escrito: un archivo.
     pub fn hay_algo(&mut self, algo: bool) {
+        self.quieta &= self.escribes == algo;
         self.escribes = algo;
     }
 
@@ -168,7 +175,7 @@ impl Linea {
     }
 
     fn ha_pasado_algo(&mut self, cx: &mut Context<Self>) {
-        self.parada = 0.;
+        (self.parada, self.quieta) = (0., false);
         reloj::mueve(cx);
     }
 
@@ -217,7 +224,8 @@ impl Linea {
         self.pellizcos.pasa(pasa);
         self.luces.retain_mut(|luz| luz.pasa(pasa));
         quieta &= !self.lobo.pasa(pasa);
-        quieta && self.luces.is_empty() && self.pellizcos.quietos()
+        self.quieta = quieta && self.luces.is_empty() && self.pellizcos.quietos();
+        self.quieta
     }
 
     fn pinta(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -340,6 +348,10 @@ impl Raya<'_> {
 }
 
 impl SeMueve for Linea {
+    fn sigue_detras(&self) -> bool {
+        !self.quieta
+    }
+
     fn pasa(&mut self, segundos: f32) -> Duration {
         let quieta = self.paso(segundos);
         match (self.entrado < 1. || !self.luces.is_empty() || !self.pellizcos.quietos(), quieta) {
@@ -354,7 +366,7 @@ impl SeMueve for Linea {
 mod pruebas {
     use gpui_kit::{Bounds, point, px, size};
 
-    use super::{De, Linea};
+    use super::{De, Linea, SeMueve as _};
     use crate::hilo::Estado;
 
     fn puesta() -> Linea {
@@ -382,6 +394,25 @@ mod pruebas {
             linea.estado = estado;
             assert!(!pasan(&mut linea, 5.), "{estado:?}");
         }
+    }
+
+    #[test]
+    fn detras_de_otra_ventana_solo_sigue_si_le_queda_algo() {
+        let mut linea = puesta();
+        linea.hay_algo(true);
+        linea.pon_lleno(0.4);
+        assert!(linea.sigue_detras());
+        // En unos segundos llega a su sitio y se para, y lo que no cambia nada no la despierta.
+        assert!((0..1_000).any(|_| linea.paso(0.03)));
+        assert!(!linea.sigue_detras());
+        linea.hay_algo(true);
+        linea.pon_lleno(0.4);
+        assert!(!linea.sigue_detras());
+        linea.pon_lleno(0.5);
+        assert!(linea.sigue_detras());
+        linea.estado = Estado::Trabaja;
+        assert!(!(0..1_000).any(|_| linea.paso(0.03)));
+        assert!(linea.sigue_detras());
     }
 
     #[test]

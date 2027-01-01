@@ -19,6 +19,12 @@ pub trait SeMueve: Sized + 'static {
     /// Se mueve lo que dan de sí esos segundos y dice cuánto se puede esperar hasta la próxima. De avisar a la
     /// ventana se encarga el reloj.
     fn pasa(&mut self, segundos: f32) -> Duration;
+
+    /// Si se mueve también con otra ventana delante. Lo que cuenta algo, sí; lo que solo acompaña se para, que
+    /// detrás no lo mira nadie y pintarlo gasta.
+    fn sigue_detras(&self) -> bool {
+        true
+    }
 }
 
 /// Pone algo que se mueve encima de lo quieto. Se llama al colocarlo, y con eso está vivo mientras se vea.
@@ -30,7 +36,7 @@ pub fn pon<T: SeMueve>(
 ) {
     let cosa = cosa.clone();
     let pinta = move |window: &mut Window, cx: &mut App| {
-        if !cx.reduce_motion() {
+        if !cx.reduce_motion() && (capas::esta_delante(window) || cosa.read(cx).sigue_detras()) {
             apunta(&cosa, cx);
         }
         cosa.update(cx, |cosa, cx| pinta(cosa, window, cx));

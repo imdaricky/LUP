@@ -58,13 +58,11 @@ impl Taller {
             .size_full()
             .bg(t.nada())
             .child(lanzador)
-            .child(
+            // Lo de debajo no se entera: ahí puede haber una conversación que también se pulsa.
+            .child(div().absolute().top(px(8.)).left(px(8.)).occlude().child(
                 Button::new("vuelve")
                     .ghost()
                     .small()
-                    .absolute()
-                    .top(px(8.))
-                    .left(px(8.))
                     .icon(Icon::new(IconName::ArrowLeft))
                     .accessibility_label("Volver a lo que tenías")
                     .child(
@@ -76,7 +74,7 @@ impl Taller {
                             .child(div().text_xs().text_color(t.lana_tenue()).child("Esc")),
                     )
                     .on_click(cx.listener(|este, _, window, cx| este.deja_el_principio(window, cx))),
-            )
+            ))
             .into_any_element()
     }
 }

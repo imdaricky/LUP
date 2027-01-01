@@ -69,7 +69,7 @@ impl Taller {
         if !self.mesa.pasa_a(cual) {
             return self.deja_el_principio(window, cx);
         }
-        self.agrandado = false;
+        self.agrandado = None;
         if self.mesa.cuantos() == 0 {
             let lanzador = self.el_lanzador(window, cx);
             self.mesa.pone(Puesto::Lanzador(lanzador.clone()), Donde::Aqui);
@@ -85,7 +85,7 @@ impl Taller {
         if !self.mesa.manda_a(hueco, *cual) {
             return;
         }
-        self.agrandado = false;
+        self.agrandado = None;
         if self.mesa.cuantos() == 0 {
             let lanzador = self.el_lanzador(window, cx);
             self.mesa.pone(Puesto::Lanzador(lanzador), Donde::Aqui);
@@ -107,9 +107,13 @@ impl Taller {
         if self.mesa.tapada() || self.mesa.cuantos() < 2 {
             return;
         }
-        self.agrandado = !self.agrandado;
+        self.agrandado = (!self.esta_agrandado()).then(|| self.mesa.escritorio());
         self.a_la_vista = true;
         cx.notify();
+    }
+
+    pub(super) fn esta_agrandado(&self) -> bool {
+        self.agrandado == Some(self.mesa.escritorio())
     }
 
     /// Dónde se pone lo que se abre al lado.
@@ -178,7 +182,7 @@ impl Taller {
                 .on_click(cx.listener(move |este, _, window, cx| este.pasa_a_escritorio(cual, window, cx)))
         };
         let otros = self.mesa.cuantos().saturating_sub(1);
-        let agrandado = self.agrandado && otros > 0 && !self.mesa.tapada();
+        let agrandado = self.esta_agrandado() && otros > 0 && !self.mesa.tapada();
         let cuantos = match otros {
             _ if estrecha => format!("+{otros}"),
             1 => "Hay otro detrás".to_string(),

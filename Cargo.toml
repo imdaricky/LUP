@@ -1,6 +1,6 @@
 [package]
 name = "lup"
-version = "0.1.0"
+version = "0.6.0"
 edition = "2024"
 description = "Lup: un sitio para trabajar con muchas IA a la vez"
 publish = false

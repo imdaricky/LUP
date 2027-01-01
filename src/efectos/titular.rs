@@ -206,6 +206,10 @@ impl Titular {
 }
 
 impl SeMueve for Titular {
+    fn sigue_detras(&self) -> bool {
+        self.llegando
+    }
+
     fn pasa(&mut self, segundos: f32) -> Duration {
         self.lleva += segundos;
         if self.llegando {

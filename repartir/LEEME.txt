@@ -20,9 +20,9 @@ Windows 11 y tu propia cuenta en cada IA. Lo que cueste cada una se lo pagas a e
 
 QUÉ GUARDA
 Tus hilos y tus gustos, en %APPDATA%\Lup, en tu ordenador. Si lo usabas cuando se llamaba Llop, la primera vez los
-trae de %APPDATA%\Llop y no borra nada. Si pones una clave, la guarda Windows, cifrada, en su
-Administrador de credenciales, y no Lup. Si tienes Discord abierto, en tu perfil sale que estás con Lup, con qué IA y cuántos hilos; nunca en qué carpeta ni de qué va. Se
-quita en Ajustes, «Que se vea en Discord».
+trae de %APPDATA%\Llop y no borra nada. Si pones una clave, la guarda Windows, cifrada, en su Administrador de
+credenciales, y no Lup. Si tienes Discord abierto, en tu perfil sale que estás con Lup, con qué IA y cuántos hilos;
+nunca en qué carpeta ni de qué va. Se quita en Ajustes, «Que se vea en Discord».
 
 PARA QUITARLO
 Si has usado las copias del proyecto, quítalas antes desde Lup. Luego borra la carpeta y, si no quieres conservar tus

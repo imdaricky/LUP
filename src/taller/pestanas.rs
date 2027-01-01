@@ -69,11 +69,12 @@ impl Taller {
         }
     }
 
-    /// Donde van los que se abren: el panel en el que estás o, si no es de archivos, el primero que lo sea.
+    /// Donde van los que se abren: el panel en el que estás o, si no es de archivos, el primero que lo sea. Los de
+    /// otro escritorio no cuentan: abrir algo no te saca del que ves.
     pub(super) fn panel_de_archivos(&self) -> Option<u64> {
         let activo = self.mesa.activo().map(|hueco| hueco.id);
-        let mut suyos = self.los_archivos().map(|(hueco, _)| hueco);
-        self.los_archivos().map(|(hueco, _)| hueco).find(|hueco| Some(*hueco) == activo).or_else(|| suyos.next())
+        let suyos = || self.mesa.huecos().filter(|hueco| matches!(hueco.cosa, Puesto::Archivos(..))).map(|hueco| hueco.id);
+        suyos().find(|hueco| Some(*hueco) == activo).or_else(|| suyos().next())
     }
 
     /// Ya no está de paso: se ha escrito en él, o se ha pedido que se quede.

@@ -42,6 +42,7 @@ pub struct Memoria {
     #[serde(deserialize_with = "columna_a_columna")]
     pub mesa: Vec<Vec<HuecoGuardado>>,
     /// Cuál de los escritorios se ve: lo suyo va en `mesa`.
+    #[serde(deserialize_with = "si_se_conoce")]
     pub escritorio: usize,
     /// Lo que hay en los otros.
     #[serde(deserialize_with = "los_conocidos", skip_serializing_if = "Vec::is_empty")]
@@ -775,6 +776,14 @@ mod pruebas {
         assert_eq!(memoria.gustos, [Gusto { modelo: Some("gpt-6".into()), ..Gusto::de_serie(Ia::Codex) }]);
         assert_eq!(memoria.mesa, [[HuecoGuardado::Hilo(2)], [HuecoGuardado::Archivo("C:\\ñu\\a".into())]]);
         fs::remove_dir_all(sitio).ok();
+    }
+
+    #[test]
+    fn un_escritorio_que_no_se_entiende_no_se_lleva_lo_demas() {
+        for raro in [r#""dos""#, "-1", "null", "{}"] {
+            let (_, memoria) = Cuaderno::abre(con_memoria("escritorio", &format!(r#"{{"escritorio":{raro},"lateral":false}}"#)));
+            assert_eq!((memoria.escritorio, memoria.lateral), (0, false), "{raro}");
+        }
     }
 
     #[test]

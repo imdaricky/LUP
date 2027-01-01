@@ -44,7 +44,7 @@ impl Taller {
     }
 
     pub(super) fn pinta_la_mesa(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if self.mesa.cuantos() == 1 || self.agrandado {
+        if self.mesa.cuantos() == 1 || self.esta_agrandado() {
             // Uno solo, o el que se ha agrandado.
             let solo = self.mesa.cuantos() == 1;
             let Some(hueco) = self.mesa.activo().map(|hueco| (hueco.id, hueco.cosa.clone())) else {
@@ -235,7 +235,7 @@ impl Taller {
             }
         };
         // Que trabaja en una copia hay que verlo: si hay sitio, antes se corta el título.
-        let ancha = || self.agrandado || self.columna_de_un_hueco(id).is_some_and(|cual| self.lo_que_miden(cx)[cual] >= px(560.));
+        let ancha = || self.esta_agrandado() || self.columna_de_un_hueco(id).is_some_and(|cual| self.lo_que_miden(cx)[cual] >= px(560.));
         let suyo = if let Puesto::Hilo(hilo) = puesto { self.guardado(*hilo) } else { None };
         let en_copia = suyo.is_some_and(|hilo| Copias::de(&hilo.proyecto, cx).is_some());
         let (de_mas, que_se_vea) = if en_copia && ancha() { (None, de_mas) } else { (de_mas, None) };
@@ -245,7 +245,7 @@ impl Taller {
         let archivos = if let Puesto::Archivos(pestanas, _) = puesto { Some(pestanas) } else { None };
         let de_paso = archivos.filter(|pestanas| pestanas.todas()[0].de_paso).map(|pestanas| pestanas.activa().clone());
         let varios = self.mesa.cuantos() > 1;
-        div()
+        let cabecera = div()
             .id(("cabecera", id))
             .group("cabecera")
             .relative()
@@ -261,7 +261,9 @@ impl Taller {
                 }
             }))
             .on_click(cx.listener(move |este, clic: &ClickEvent, window, cx| {
-                if clic.click_count() > 1 {
+                if clic.click_count() < 2 {
+                    este.pulsada = Some(id);
+                } else if este.pulsada == Some(id) {
                     match &de_paso {
                         Some(archivo) => {
                             este.se_queda(archivo);
@@ -301,7 +303,14 @@ impl Taller {
             )
             .children(que_se_vea.map(|texto| div().flex_none().text_sm().text_color(t.lana_tenue()).child(texto)))
             .children(importa.map(|(texto, color)| div().flex_none().text_sm().text_color(color).child(texto)))
-            .child(div().flex_1())
+            .child(div().flex_1());
+        // Lo que se pulsa aquí no llega a la cabecera: con dos clics seguidos se agrandaría el panel.
+        let mandos = div()
+            .id(("mandos", id))
+            .h_flex()
+            .flex_none()
+            .gap_2()
+            .on_click(|_, _, cx| cx.stop_propagation())
             .children(archivos.and_then(|pestanas| boton_de_guardar(id, pestanas.activa(), cx)))
             .when_some(if let Puesto::Hilo(hilo) = puesto { Some(*hilo) } else { None }, |fila, hilo| {
                 let este = cx.entity().downgrade();
@@ -332,7 +341,7 @@ impl Taller {
                 )
             })
             .when(varios, |fila| {
-                let (icono, nombre) = match self.agrandado {
+                let (icono, nombre) = match self.esta_agrandado() {
                     true => (IconName::Minimize2, "Volver a verlos todos (Alt F)"),
                     false => (IconName::Maximize2, "Agrandar este panel (Alt F)"),
                 };
@@ -343,8 +352,15 @@ impl Taller {
             })
             .child(
                 boton(("cierra", id), IconName::X, "Cerrar este panel (Ctrl W)")
-                    .on_click(cx.listener(move |este, _, window, cx| este.cierra_hueco(id, window, cx))),
-            )
+                    // Con dos seguidos, el segundo caería en el panel que se haya puesto en su sitio.
+                    .on_click(cx.listener(move |este, clic: &ClickEvent, window, cx| {
+                        if clic.click_count() < 2 {
+                            este.pulsada = None;
+                            este.cierra_hueco(id, window, cx);
+                        }
+                    })),
+            );
+        cabecera.child(mandos)
     }
 
     /// Lo que se puede hacer con un hilo, igual desde su cabecera que desde la lista.

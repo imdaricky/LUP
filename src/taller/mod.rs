@@ -190,7 +190,9 @@ pub struct Taller {
     /// Los de las columnas de cada escritorio.
     anchos: [Entity<ResizableState>; ESCRITORIOS],
     /// Solo se ve el panel que se tiene delante, aunque haya más.
-    agrandado: bool,
+    agrandado: Option<usize>,
+    /// La última cabecera que se ha pulsado: dos clics son suyos solo si los dos han caído en ella.
+    pulsada: Option<u64>,
     /// El borde de arriba de los paneles, y las marcas de la lista.
     crestas: Entity<Crestas>,
     regla: Entity<Regla>,
@@ -286,7 +288,8 @@ impl Taller {
             repetidas: Repetidas::default(),
             cuerpo: cx.new(|_| ResizableState::default()),
             anchos: std::array::from_fn(|_| cx.new(|_| ResizableState::default())),
-            agrandado: false,
+            agrandado: None,
+            pulsada: None,
             crestas: cx.new(|_| Crestas::default()),
             regla: cx.new(|_| Regla::default()),
             corre: ScrollHandle::new(),
@@ -849,7 +852,7 @@ impl Taller {
         let antes = self.cuantas_columnas();
         let donde = if donde == Donde::AlLado { self.donde_al_lado(window) } else { donde };
         let (id, _) = self.mesa.pone(puesto, donde);
-        self.agrandado = false;
+        self.agrandado = None;
         self.iguala(antes, cx);
         self.enfoca(id, window, cx);
         self.guarda(cx);
@@ -966,7 +969,7 @@ impl Taller {
         }
         self.iguala(antes, cx);
         if self.mesa.cuantos() < 2 {
-            self.agrandado = false;
+            self.agrandado = None;
         }
         if self.mesa.tapada() {
             // Se ha quitado desde la lista: aquí se sigue en el principio, si debajo queda algo más.
@@ -1019,7 +1022,7 @@ impl Taller {
                         return self.empieza_en_copias(ias.clone(), recado.clone(), proyecto, modo, window, cx);
                     }
                     let ias = ias.iter().map(|gusto| (gusto.clone(), proyecto.clone())).collect();
-                    self.empieza(ias, recado, modo, window, cx);
+                    self.empieza(ias, recado, modo, self.sitio_para_un_hilo(), window, cx);
                 }
             }
             AvisoLanzador::Sigue(vieja) => self.sigue(vieja, window, cx),
@@ -1045,12 +1048,12 @@ impl Taller {
         ias: Vec<(Gusto, PathBuf)>,
         recado: &Recado,
         modo: String,
+        primer_sitio: Donde,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let ancho = f32::from(window.viewport_size().width) - if self.memoria.lateral { 270. } else { 0. };
         // Lo que ya hay en la mesa también ocupa, menos lo que deja su sitio.
-        let primer_sitio = self.sitio_para_un_hilo();
         let ocupadas = self.mesa.columnas().len() - usize::from(primer_sitio == Donde::Aqui);
         let caben = ((ancho / ANCHO_COMODO) as usize).saturating_sub(ocupadas);
         // Si no salen iguales, la que va más holgada es la primera.
@@ -1500,7 +1503,7 @@ impl Taller {
             return self.al_principio(&AlPrincipio, window, cx);
         }
         if let Some(hueco) = self.mesa.busca_aqui(Puesto::es_el_lanzador) {
-            self.agrandado = false;
+            self.agrandado = None;
             return self.enfoca(hueco, window, cx);
         }
         let lanzador = self.el_lanzador(window, cx);

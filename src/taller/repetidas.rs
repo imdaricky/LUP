@@ -39,6 +39,13 @@ impl<Q: PartialEq> Repetidas<Q> {
             "escape" => true,
             "enter" => !tecla.modifiers.shift,
             "w" => tecla.modifiers.control,
+            "q" => tecla.modifiers.alt,
+            // Alt Mayús 1, 2 y 3 mandan un panel a otro escritorio: apretada, se irían todos detrás.
+            "1" | "2" | "3" if tecla.modifiers.alt && tecla.modifiers.shift => {
+                let repite = !self.tecla.nueva(ahora);
+                self.ultima.get_or_insert(Oida { cual: cual.to_string(), quien, en_el_principio, cuando: ahora });
+                return repite;
+            }
             _ => false,
         };
         if !quita {
@@ -46,8 +53,8 @@ impl<Q: PartialEq> Repetidas<Q> {
         }
         let repite = !self.tecla.nueva(ahora);
         let de_otro = self.ultima.as_ref().is_some_and(|ultima| {
-            // Ctrl+W es de la mesa entera: quitar varias columnas seguidas está bien, si se están viendo.
-            let otro = if cual == "w" { ultima.en_el_principio != en_el_principio } else { ultima.quien != quien };
+            // Ctrl+W y Alt+Q son de la mesa entera: quitar varias columnas seguidas está bien, si se están viendo.
+            let otro = if matches!(cual, "w" | "q") { ultima.en_el_principio != en_el_principio } else { ultima.quien != quien };
             otro && (repite || ahora.duration_since(ultima.cuando) < SEGUIDAS)
         });
         // El Esc que quita una lista no sale, además, del principio.
@@ -112,9 +119,10 @@ mod pruebas {
     }
 
     /// Lo que está delante y se quita, y con qué tecla.
-    const SE_QUITA: [(&str, &str); 5] = [
+    const SE_QUITA: [(&str, &str); 6] = [
         ("escape", "principio"),
         ("ctrl-w", "principio"),
+        ("alt-q", "principio"),
         ("escape", "buscador"),
         ("escape", "menú"),
         ("enter", "buscador"),
@@ -181,6 +189,16 @@ mod pruebas {
         assert!(!teclado.sobra(0, "ctrl-w", "un hilo"));
         teclado.suelta("ctrl-w");
         assert!(!teclado.sobra(150, "ctrl-w", "otro hilo"));
+    }
+
+    #[test]
+    fn apretada_solo_manda_un_panel_a_otro_escritorio() {
+        let mut teclado = Teclado::nuevo();
+        assert_eq!([0, 500, 533, 566].map(|ms| teclado.sobra(ms, "alt-shift-2", "un hilo")), [false, true, true, true]);
+        teclado.suelta("alt-shift-2");
+        assert!(!teclado.sobra(700, "alt-shift-2", "otro hilo"));
+        // Escribir un dos no tiene nada que ver.
+        assert_eq!([800, 833].map(|ms| teclado.sobra(ms, "2", "un hilo")), [false; 2]);
     }
 
     #[test]

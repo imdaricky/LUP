@@ -17,6 +17,7 @@ use crate::guardado::{Gusto, HiloGuardado};
 use crate::historial;
 use crate::ias::Ia;
 use crate::lanzador::Lanzador;
+use crate::mesa::Donde;
 use crate::motor::herramienta::{primera_linea, recorta};
 use crate::piezas::{nombre_de, peso};
 
@@ -152,11 +153,21 @@ impl Taller {
             este.update_in(cx, |este, window, cx| match hechas {
                 Ok(copias) => {
                     lanzador.update(cx, |lanzador, cx| lanzador.ha_empezado(window, cx));
-                    if let Some(hueco) = este.mesa.busca_aqui(Puesto::es_el_lanzador) {
+                    let ias = ias.into_iter().zip(copias.iter().map(Copia::carpeta)).collect();
+                    let aqui = este.mesa.busca_aqui(Puesto::es_el_lanzador);
+                    if let Some(hueco) = aqui {
                         este.mesa.activa(hueco);
                     }
-                    let ias = ias.into_iter().zip(copias.iter().map(Copia::carpeta)).collect();
-                    este.empieza(ias, &recado, modo, window, cx);
+                    if aqui.is_some() || este.mesa.tapada() {
+                        este.empieza(ias, &recado, modo, este.sitio_para_un_hilo(), window, cx);
+                    } else {
+                        // Mientras se hacían se ha puesto con otra cosa: van al lado, y el teclado no se mueve.
+                        let estaba = este.mesa.activo().map(|hueco| hueco.id);
+                        este.empieza(ias, &recado, modo, Donde::AlLado, window, cx);
+                        if let Some(hueco) = estaba {
+                            este.enfoca(hueco, window, cx);
+                        }
+                    }
                     // Todas salen de lo mismo.
                     let faltan = copias.first().map_or(&[][..], |copia| &copia.sin_leer);
                     if !faltan.is_empty() {
