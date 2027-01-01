@@ -7,15 +7,19 @@
 >
 > **Look, don't take.** The code is public so that you can check it is safe. You may not modify it, copy it or publish it, under this name or any other. [What you can and cannot do](PERMISSIONS.md)
 
-![Lup con varios hilos abiertos, uno al lado del otro](lup-hilos.png)
+![La pantalla de empezar: una duna de noche, a la luz de la luna, y la línea donde se escribe](lup-inicio.png)
 
-- **Cada conversación es un hilo.** Abre varios, uno al lado del otro, y manda lo mismo a varias IA para comparar.
+![Lup con varios chats a la vez, cada uno en su panel](lup-hilos.png)
+
+- **Cada conversación es un hilo.** Abre varios y manda lo mismo a varias IA para comparar.
+- **Muchos chats a la vez, como en Arch.** Los paneles se colocan solos y se llevan con el teclado, en tres escritorios. De fondo, siempre, una duna de noche que se mueve.
+- **Un chat que se lee como una conversación:** lo que hace la IA entre medias va en una línea, y la abres si quieres verlo.
 - **Claude, Codex, Copilot, Gemini, OpenCode, Grok y Antigravity,** con tu propia cuenta en cada una, o con tu clave de OpenRouter, Anthropic, OpenAI y muchos más.
 - **Cada IA en su copia del proyecto.** Trabajan a la vez, cada una en sus archivos; comparas lo que han hecho y te quedas con la que más te guste.
 - **Encuentra lo que se dijo** en cualquier conversación, y te lleva a ese mensaje.
 - **Dice cuánto lleva lleno cada chat** y cuándo conviene empezar de nuevo.
 - **Sigue en el móvil,** con cualquier IA y sin cuentas: enfocas un código y lees, contestas y das permiso desde el sofá, en la red de tu casa.
-- **Un esquema en vivo de tus agentes,** en el mismo chat: quién ha mandado a quién, con qué modelo, qué hace cada uno ahora mismo y cuál te necesita.
+- **Tus agentes, en vivo, al lado del chat:** qué hace cada uno ahora mismo, con qué modelo y cuál te necesita. Y un esquema de quién ha mandado a quién.
 - **Revisa lo que ha cambiado una IA:** comentas las líneas, se las mandas juntas, quitas lo que no quieras y lo subes.
 - **Vuelve atrás** a cualquier mensaje tuyo, con sus archivos, o sigue desde ahí en otro hilo.
 - **Dice si te llega lo que queda de tu plan** al ritmo que llevas, y cuándo se reinicia.
@@ -39,6 +43,11 @@
 ¿Lo usabas cuando se llamaba Llop? Ciérralo y abre este: tus hilos y tus gustos pasan solos.
 
 Hace falta Windows 11.
+
+## Mr. Lup
+Es la segunda edición: el mismo programa, con otra cara, para aprender ciberseguridad con una IA que te acompaña. Su código ya está aquí. Aún se está haciendo lo que tendrá de más, un laboratorio con su máquina virtual, y por eso todavía no hay descarga.
+
+![Mr. Lup al empezar: una duna color brasa y un eclipse](mrlup-inicio.png)
 
 ## Qué guarda
 Tus hilos y tus gustos, en tu ordenador. Si pones una clave, la guarda Windows, cifrada, y no Lup. Si tienes Discord abierto, en tu perfil sale que estás con Lup, con qué IA y cuántos hilos; nunca en qué carpeta ni de qué va. Se quita en Ajustes.

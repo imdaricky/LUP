@@ -583,7 +583,8 @@ impl Taller {
 
     fn renglon_de_archivo(&self, renglon: &Renglon, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.t();
-        let sangria = px(8. + 14. * renglon.nivel as f32);
+        // El nombre cae donde los de las demás filas: el dibujo y su aire van por delante.
+        let sangria = px(super::lateral::SANGRIA - 27. + 14. * renglon.nivel as f32);
         if let Some(nombra) = self.lista.nombra.as_ref().filter(|nombra| nombra.es_de(renglon)) {
             return renglon_por_nombrar(nombra, renglon, sangria, cx).into_any_element();
         }

@@ -14,22 +14,26 @@ Sacado de `cargo metadata` el 2026-12-26, menos los efectos, que se han leído a
 | noble-ciphers (el cifrado, en la página del móvil) | 1.0.0 | MIT, en `recursos/movil/noble-ciphers/` |
 | noble-hashes (sus claves, en la página del móvil) | 2.5.1 | MIT, en `recursos/movil/noble-hashes/` |
 | Iconos Lucide, dentro de gpui-kit | la de gpui-kit 1.1.0 | ISC |
-| Letra Wix Madefor Text | en `recursos/letras/` | SIL OFL 1.1 |
+| Letras Mona Sans y Hubot Sans, de GitHub | en `recursos/letras/` | SIL OFL 1.1 |
+| ttf-parser (lee los contornos de una letra, para el titular de arena) | 0.25.1 | MIT o Apache-2.0 |
 | Letra Cascadia Mono | en `recursos/letras/` | SIL OFL 1.1 |
 | Logos de las empresas de cada modelo, de [Lobe Icons](https://github.com/lobehub/lobe-icons) (© 2023 LobeHub; copia del 2026-12-27) | en `recursos/logos/`, con su licencia | MIT |
 
 **Los logos son marcas de sus dueños** (Anthropic, OpenAI, Google, GitHub, xAI, OpenCode y Alibaba). Lup los usa solo para nombrar de quién es cada modelo, en una tinta y sin cambiarlos; no quiere decir que esas empresas lo hagan ni lo apoyen. La licencia MIT es del dibujo, no de la marca. `otra.svg`, el de lo desconocido, es propio.
 
-El icono y la marca son propios. **El lobo** es un dibujo propio en vectores, calcado de una imagen que se eligió y que salió de `openai/gpt-image-2` a través de fal.ai el 2026-12-27. La página del modelo dice «Commercial use», pero las condiciones de fal no aseguran que lo que sale sea original (leído ese día). Para usarlo aquí no hace falta más; si un día Lup se vende o se registra la marca, antes hay que buscar lobos parecidos en los registros.
+El icono y la marca son de Lup. **El lobo**, el que mira de frente, está dibujado otra vez en vectores (`recursos/marca/de-frente.svg`) siguiendo el icono que Lup llevaba a finales de diciembre de 2026, que salió de una imagen hecha con IA en fal.ai y pagada por el autor. Las condiciones de fal no aseguran que lo que sale sea original (leídas el 2026-12-27). Para usarlo aquí no hace falta más; si un día Lup se vende o se registra la marca, antes hay que buscar lobos parecidos en los registros. La duna del icono y la del fondo están hechas con código propio (`src/duna/`), sin imágenes de nadie.
 
 ## Los efectos
 Los de `src/efectos/` están hechos a partir de [React Bits](https://github.com/DavidHDev/react-bits), de David Haz (copia del 2026-12-26, `43b795261859066fc528b547e0104a1e00524eb3`). Son piezas para páginas web, así que aquí están escritas de nuevo en Rust: no se ha copiado ningún archivo.
 
 | Aquí | De dónde sale la idea |
 |---|---|
-| `hebras.rs`, `haz.rs` y `viva.rs`: las hebras del cuadro de empezar y las de cada chat | Threads |
-| `letras.rs`: letras que se encienden | SplitText |
-| `borde.rs`: luz en el borde junto al ratón y dando una vuelta | BorderGlow y StarBorder |
+| `linea.rs`: la línea en la que se escribe | PromptBar |
+| `titular.rs`: el titular hecho de arena | GradientASCII y SplitText |
+| `regla.rs`: las marcas de la lista, que se alargan junto al ratón | LineSidebar |
+| `cresta.rs` y `ramas.rs`: las dunas que avanzan cuando alguien trabaja | ActivityRibbon y AgentRelay |
+| `reluce.rs`: el texto por el que pasa la luz | ShinyText |
+| `letras.rs`:
 | `mantener.rs`: el botón que hay que mantener apretado | HoldButton |
 | `../esfuerzo.rs`: la regla de cuánto piensa, que cede en los extremos | ElasticSlider (copia del 2026-12-27, `7b3b7c299dcb84a213443be19245cbdf9df617a4`) |
 

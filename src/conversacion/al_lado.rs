@@ -180,18 +180,22 @@ impl Conversacion {
                     )
                     .children(para.map(|para| {
                         let nombre = format!("Parar solo esto: {}", suyo.tarea);
-                        div().invisible().group_hover(grupo.clone(), |boton| boton.visible()).child(
-                            Button::new(SharedString::from(format!("para-{}", suyo.id)))
-                                .ghost()
-                                .xsmall()
-                                .child(div().text_sm().text_color(t.lana_media()).child("Parar"))
-                                .accessibility_label(nombre.clone())
-                                .tooltip(nombre)
-                                .on_click(cx.listener(move |este, _, _, cx| {
-                                    cx.stop_propagation();
-                                    este.para_a(para.clone(), cx);
-                                })),
-                        )
+                        Button::new(SharedString::from(format!("para-{}", suyo.id)))
+                            .ghost()
+                            .xsmall()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(t.lana_tenue())
+                                    .group_hover(grupo.clone(), move |letra| letra.text_color(blanco))
+                                    .child("Parar"),
+                            )
+                            .accessibility_label(nombre.clone())
+                            .tooltip(nombre)
+                            .on_click(cx.listener(move |este, _, _, cx| {
+                                cx.stop_propagation();
+                                este.para_a(para.clone(), cx);
+                            }))
                     })),
             )
             .child(

@@ -16,7 +16,7 @@ click label:"El de siempre"
 pausa 700
 screenshot 04-no-dice-cuales.png
 # Al quitar una IA, la lista de sus modelos se va con ella.
-key alt-2
+key ctrl-2
 pausa 400
 screenshot 05-quitada.png
 # El mismo botón la cierra, y el de otra IA cambia de lista.

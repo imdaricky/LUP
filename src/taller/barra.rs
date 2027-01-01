@@ -42,15 +42,19 @@ impl Taller {
             div()
                 .h_flex()
                 .w_full()
+                // Si no cabe todo, lo que se corta es esto, nunca los botones de la ventana.
+                .min_w_0()
+                .overflow_hidden()
                 .h_full()
                 .gap_1()
                 .pr_3()
                 .child(crate::capas::sitio_de_la_barra())
                 .child(div().flex_none().h_full().w(hasta_la_lista - px(12.)).child(Self::el_lobo(window, cx)))
-                .child(self.los_escritorios(cx))
+                .child(self.los_escritorios(estrecha, cx))
                 .child(div().flex_1())
                 .when(!esperan.is_empty(), |fila| {
                     let letrero = match esperan.as_slice() {
+                        [_] if muy_estrecha => "Te espera".to_string(),
                         [uno] => format!("{} te espera", crate::motor::herramienta::recorta(&self.titulo(*uno, cx), 28)),
                         varios => format!("Te esperan {}", varios.len()),
                     };
@@ -72,7 +76,8 @@ impl Taller {
                     )
                 })
                 .children(self.el_movil_en_la_barra(cx))
-                .child(
+                // En una ventana muy pequeña ya está en la lista de la izquierda.
+                .children((!muy_estrecha).then(|| {
                     Button::new("busca")
                         .ghost()
                         .small()
@@ -86,10 +91,10 @@ impl Taller {
                                 .when(!estrecha, |boton| boton.child("Buscar o hacer algo"))
                                 .child(div().text_xs().child("Ctrl K")),
                         )
-                        .on_click(cx.listener(|este, _, window, cx| este.abre_paleta(false, window, cx))),
-                )
-                .child(self.carpeta_actual(cx))
-                .when(self.foto.is_some() && !(muy_estrecha && tocados == 0), |fila| {
+                        .on_click(cx.listener(|este, _, window, cx| este.abre_paleta(false, window, cx)))
+                }))
+                .child(self.carpeta_actual(if estrecha { 110. } else { 220. }, cx))
+                .when(self.foto.is_some() && !(muy_estrecha && (tocados == 0 || !esperan.is_empty())), |fila| {
                     let dice = match tocados {
                         0 => "Sin cambios".to_string(),
                         1 => "1 cambio".to_string(),
@@ -168,7 +173,7 @@ impl Taller {
             })
     }
 
-    fn carpeta_actual(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn carpeta_actual(&self, cabe: f32, cx: &mut Context<Self>) -> impl IntoElement {
         const EXPLICA: &str = "Cambiar de carpeta";
         let t = cx.t();
         let percha = self.carpetas.as_ref().and_then(|(lista, _)| lista.read(cx).percha(Cual::Carpeta));
@@ -181,7 +186,7 @@ impl Taller {
                     .h_flex()
                     .gap_1()
                     .text_color(t.lana_media())
-                    .child(div().max_w(px(220.)).truncate().child(nombre))
+                    .child(div().max_w(px(cabe)).truncate().child(nombre))
                     .child(Icon::new(IconName::ChevronDown).xsmall().text_color(t.lana_tenue())),
             )
             .accessibility_label(EXPLICA)

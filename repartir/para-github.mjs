@@ -17,7 +17,7 @@ const sitio = dirname(aqui)
 // En hora universal: la de aquí también dice algo de quien lo sube.
 const git = (carpeta, ...orden) => execFileSync('git', ['-C', carpeta, ...orden], { encoding: 'utf8', env: { ...process.env, TZ: 'UTC' } }).trim()
 
-const van = ['README.md', 'lup.png', 'lup-hilos.png', 'lup-editor.png', 'lup-comparar.png', 'discord/trabaja.gif', 'discord/piensa.gif']
+const van = ['README.md', 'lup.png', 'lup-inicio.png', 'mrlup-inicio.png', 'lup-hilos.png', 'lup-editor.png', 'lup-comparar.png', 'discord/trabaja.gif', 'discord/piensa.gif']
 mkdirSync(join(sitio, 'discord'), { recursive: true })
 for (const cual of van) copyFileSync(join(aqui, cual), join(sitio, cual))
 copyFileSync(join(aqui, 'salida', 'Lup.zip'), join(sitio, 'Lup.zip'))

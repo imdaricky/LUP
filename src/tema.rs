@@ -21,7 +21,7 @@ pub const FIJA: &str = "Cascadia Mono";
 
 /// La de los titulares: ancha y fina, y en cada edición la suya.
 pub fn titular() -> &'static str {
-    if edicion::es_mr() { "Hubot Sans Expanded" } else { "Mona Sans Display SemiExpanded" }
+    if edicion::es_mr() { "Hubot Sans" } else { "Mona Sans Display SemiExpanded" }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -1,14 +1,16 @@
+cuentas {"puestas":["claude","copilot","codex"],"dentro":["claude","copilot"]}
+claude de mentira
 # La fila de arriba al empezar: con quién. Una, varias y ninguna; con el ratón, con Alt y con el tabulador.
 pausa 4000
 screenshot 01-una.png
-key alt-2
+key ctrl-2
 pausa 500
 screenshot 02-varias.png
-key alt-1
-key alt-2
+key ctrl-1
+key ctrl-2
 pausa 500
 screenshot 03-ninguna.png
-key alt-1
+key ctrl-1
 move label:"Claude"
 pausa 300
 screenshot 04-raton-en-el-nombre.png
@@ -34,7 +36,7 @@ type tema blanco
 pausa 300
 key enter
 pausa 800
-key alt-2
+key ctrl-2
 pausa 500
 screenshot 10-blanco.png
 cierra

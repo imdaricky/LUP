@@ -1,18 +1,22 @@
-# Lup
+# Lup y Mr. Lup
 
 Un sitio propio para trabajar con muchas IA a la vez, en lugar de VS Code. Es un programa de Windows hecho en Rust.
+
+Son dos ediciones del mismo programa: **Lup**, para trabajar, y **Mr. Lup**, para aprender ciberseguridad. Por dentro son iguales, con las mismas IA y los mismos chats; cambian la cara y dónde guarda cada una lo suyo, para que lo de una no toque lo de la otra. Lo que Mr. Lup traerá de más, el laboratorio con su máquina virtual, aún se está haciendo.
 
 **Para abrirlo:** el icono del lobo del escritorio, o `Lup.exe` en esta carpeta.
 
 ## Qué hace
 - **Hilos.** Cada conversación con una IA es un hilo. Puedes tener varios abiertos, uno al lado del otro, y mandar lo mismo a varias IA a la vez.
+- **Los paneles se colocan solos,** como en un escritorio de Arch: el primero ocupa todo, el segundo se pone al lado y los siguientes parten el hueco. Con `Alt` y las flechas pasas de uno a otro, con `Mayús` además los mueves, y `Alt F` agranda el que tienes delante. Hay **tres escritorios**, arriba, «1 2 3»: `Alt 1`, `Alt 2` y `Alt 3`; en el que no ves, una raya azul dice si alguien trabaja o te espera. Lo que hay en cada uno sigue ahí al volver a abrir Lup.
+- **De fondo, siempre la noche.** Una duna quieta a la luz de la luna, con las nubes, las estrellas y la arena que se lleva el viento. Lup no la tapa con cajas: lo que se lee va encima. Se para si la ventana está detrás de otra, o si en Windows están quitadas las animaciones. Con el tema «Blanco», el fondo es liso.
 - **Cada IA en su copia del proyecto.** Si empiezas con varias en una carpeta que usa git, cada una trabaja en una copia suya, que sale de como está tu carpeta en ese momento: cambia sus archivos, y no los tuyos ni los de otra. «Comparar», arriba en su chat, las enseña juntas, y «Quedarme con esta» lleva sus cambios a tu carpeta sin guardarlos en git. Se puede deshacer y cambiar por otra, y lo que se haya hecho después en tu carpeta se queda. Si algo choca con lo que has hecho mientras, no toca nada y te dice qué archivos son. Si un archivo no se deja leer, porque lo tiene otro programa, te dice cuál y sigue con los demás. Las copias se quedan hasta que tú las quites, y antes te dice qué se pierde. Con una sola IA también se puede pedir, y con varias se puede quitar: es el interruptor de debajo del cuadro.
   - **Con lo que haga falta para arrancar.** Git no sigue las claves del proyecto (`.env`), así que la copia sale sin ellas. Debajo de ese interruptor hay otro, «Con tus claves», que se recuerda en cada proyecto y viene quitado. Y si el proyecto tiene una lista `.worktreeinclude`, escrita como un `.gitignore`, va también lo que diga. Lo que la IA cambie en esos archivos se queda en su copia.
 - **El lobo te lleva al principio.** Púlsalo, arriba a la izquierda, y sale la pantalla de empezar un hilo por encima de lo que tengas. Debajo todo sigue igual, también lo que esté en marcha: con `Esc` vuelves.
-- **Te avisa.** Si una IA necesita permiso o termina, su hilo cambia de dibujo, arriba sale un botón azul y, si estás en otro programa, Windows te avisa. `Ctrl J` te lleva a la que espera.
-- **Enseña los agentes que lanza Claude.** Encima del cuadro sale una fila por cada uno: su tarea, qué está haciendo ahora mismo, con qué modelo y cuánto lleva. Al pulsarla se abre todo lo que ha hecho, y con el cuadradito se para ese y no los demás. Las órdenes que se quedan de fondo salen igual. Con muchos, los que ya han acabado se juntan en una línea. Si uno pide permiso, su fila se pone azul y la petición dice de cuál es. El chat no dice que ha terminado mientras quede alguno trabajando.
+- **Te avisa.** Si una IA necesita permiso o termina, lo dice al lado de su hilo, arriba sale «te espera» y, si estás en otro programa, Windows te avisa. `Ctrl J` te lleva a la que espera.
+- **Enseña los agentes que lanza Claude.** En un chat ancho salen a la derecha: de la IA baja un hilo a cada uno, y se vuelve la cresta de una duna que avanza mientras trabaja y se aplana al acabar. Debajo, su tarea, qué está haciendo ahora mismo, con qué modelo y cuánto lleva. En un chat estrecho es una fila por cada uno, encima del cuadro. Al pulsarlo se abre todo lo que ha hecho, y se puede parar ese y no los demás. Las órdenes que se quedan de fondo salen igual. Con muchos, los que ya han acabado se juntan en una línea. Si uno pide permiso, se pone azul y la petición dice de cuál es. El chat no dice que ha terminado mientras quede alguno trabajando.
 - **Un esquema de quién manda a quién, en vivo.** Está en el mismo chat: arriba, «Chat» y «Esquema». Arriba del todo, la IA que reparte, con su logo, su modelo y cuánto piensa; de ella sale una flecha a cada agente, juntos por lo que hacen: investigar, planear, programar, probar, revisar. Una luz corre por la flecha del que trabaja y se pone azul la del que te pide permiso. Al pulsar uno se ve lo que ha hecho, y mientras tanto puedes seguir escribiendo debajo. Con pocos sale en una columna, sin categorías.
-- **Cada paso se lee de un vistazo.** Lo que cambia sale en colores, con lo quitado y lo puesto; las órdenes, con lo que han contestado y si han fallado; las búsquedas en internet, con sus páginas; y las imágenes, vistas. Lo largo va recogido y se abre al pulsarlo, y varias lecturas seguidas van en una línea.
+- **El chat se lee como una conversación.** Lo que hace la IA entre una respuesta y otra va en una sola línea, «Ha leído 3 archivos y ejecutado un comando», y se abre al pulsarla: lo que cambia sale en colores, con lo quitado y lo puesto; las órdenes, con lo que han contestado y si han fallado; las búsquedas en internet, con sus páginas; y las imágenes, vistas. Las imágenes que mandas se ven en tu mensaje.
 - **El lobo te ayuda, si tú quieres.** En Ajustes o con `Ctrl K`. Viene todo apagado, va con el modelo que elijas de tu cuenta de Claude y te dice lo que gasta. Lo que se le dice al modelo en cada cosa se puede leer y cambiar, y lo que parezca una clave se tapa antes de mandarlo.
   - **Títulos claros:** le pone a cada chat un nombre que se entienda, hecho de lo hablado: a los de Claude o a todos, y también a los que ya tenías. El que pongas tú no se toca.
   - **Ponerte al día:** si vuelves a un chat que ha hecho mucho, o que dejaste hace horas, sale un botón. Al pulsarlo te cuenta qué pediste, qué está hecho, qué falta y qué te toca.
@@ -20,7 +24,7 @@ Un sitio propio para trabajar con muchas IA a la vez, en lugar de VS Code. Es un
   - **Lista de pasos:** Claude lleva la suya, y sale como «3 de 7».
 
   Cada cosa se ofrece una vez, cuando vendría bien; si dices que no, no vuelve.
-- **Dice cuánto lleva lleno cada chat.** Al lado del modelo hay un arco con su tanto por ciento: lo que la IA vuelve a leer con cada mensaje. Desde el 40 % se pone azul y dice que conviene empezar de nuevo. Al pulsarlo se ve la cuenta, se empieza de nuevo ahí mismo o se le pide que resuma y siga, y se elige desde cuándo avisa. Donde ha empezado de nuevo queda una raya. Solo sale con las IA que lo dicen.
+- **Dice cuánto lleva lleno cada chat.** La línea en la que escribes se va llenando, y debajo está el tanto por ciento: lo que la IA vuelve a leer con cada mensaje. Desde el 40 % se pone azul y dice que conviene empezar de nuevo. Al pulsarlo se ve la cuenta, se empieza de nuevo ahí mismo o se le pide que resuma y siga, y se elige desde cuándo avisa. Donde ha empezado de nuevo queda una raya. Solo sale con las IA que lo dicen.
 - **Volver atrás.** Al pasar por un mensaje tuyo, «Volver aquí» enseña qué archivos volverían a estar como estaban y qué no se puede deshacer, y no toca nada hasta que eliges. Lo que hayas cambiado tú no se pisa sin decírtelo, y se puede deshacer hasta que mandes algo. «Seguir desde aquí en otro hilo» prueba otro camino al lado, sin tocar el primero. Lo hablado antes de un resumen o de empezar de nuevo se puede leer siempre, más tenue, porque la IA ya no lo recuerda.
 - **Lup en el móvil.** En Ajustes o con `Ctrl K`. Lo enciendes, sale un código, lo enfocas con la cámara y sigues tus chats en el navegador del móvil, con cualquier IA y sin cuentas. Puedes leer, escribir, parar, empezar un hilo y dar permiso manteniendo pulsado; lo delicado y lo que toque un `.env` se sigue decidiendo en el ordenador. Viene apagado cada vez que se abre Lup, solo contesta en la red de casa, cada móvil tiene su propia clave y se apaga de un toque arriba. La primera vez Windows pregunta si puede usar la red: solo redes privadas. Lo que cubre y lo que no, en `estudio/movil.md`.
   - **Desde fuera de casa, con Claude.** En sus chats, el botón del teléfono, junto a mandar, enciende lo que Claude llama «Remote Control»: sale un código, lo enfocas con la cámara y sigues el mismo chat desde la app de Claude, con tu cuenta. Lo que escribas allí sale aquí. El trabajo se hace en este ordenador, que no se duerme mientras lo sigas; al cerrar Lup se apaga.
@@ -68,7 +72,11 @@ Qué modelos salen lo dice cada IA. Si acaba de salir uno y no está, casi siemp
 | `Intro`, `Ctrl Intro` | En un chat, mandar; y, si está trabajando, que lo deje y conteste ya |
 | `Ctrl N` | Hilo nuevo |
 | `Alt Inicio` | Volver al principio, como al pulsar el lobo |
-| `Alt 1` a `Alt 9` | Al empezar, poner o quitar cada IA |
+| `Ctrl 1` a `Ctrl 9` | Al empezar, poner o quitar cada IA |
+| `Alt 1`, `Alt 2`, `Alt 3` | Ir a ese escritorio; con `Mayús`, mandar allí el panel |
+| `Alt` y flecha | Ir al panel de ese lado; con `Mayús`, moverlo |
+| `Alt F`, `F11` | Agrandar el panel, o volver a verlos todos |
+| `Alt Intro`, `Alt Q` | Hilo nuevo al lado, y cerrar el panel |
 | `Ctrl J` | Ir al que te espera |
 | `Ctrl Mayús T` | Terminal nuevo |
 | `Ctrl Mayús G` | Ver los cambios; con el mensaje escrito, `Ctrl Intro` los guarda |
@@ -103,14 +111,17 @@ Las copias del proyecto van en `%LOCALAPPDATA%\Lup\copias`, cada una en su rama 
 
 ## La marca
 - **El nombre.** «Lup» es lobo en rumano. Hasta el 27 de diciembre de 2026 se llamaba Llop, y de entonces siguen valiendo los hilos, los gustos y las copias.
-- **El lobo.** Va de perfil, con el ojo a media asta y media sonrisa: se eligió entre los que salieron de un generador de imágenes, y está vuelto a dibujar con curvas limpias. Se asoma por detrás del cuadro de escribir, con la barbilla apoyada, y parpadea. Tiene dos caras: tranquilo, y atento, con el ojo abierto y la ceja arriba, cuando le escribes o vas a pulsarlo; si no pasa nada en un rato, se duerme y solo se le ve la oreja. Para tamaños pequeños hay un dibujo más sencillo.
-- **La luz corre por la hebra.** Es la única idea de movimiento. Al abrirlo, lo que vas a pedir entra por la izquierda y sale en abanico por el otro lado, con una hebra azul por cada IA elegida. En cada chat, la hebra pasa por encima del cuadro de escribir y no se para nunca; lo demás está quieto. Si en Windows están quitadas las animaciones, todo sale ya puesto.
-- **Negro, blanco y un azul,** `#2B66FF`. El azul solo señala: lo que te espera, el cursor y lo que se ha añadido. Un botón azul macizo quiere decir «te toca a ti». El rojo, solo si algo ha fallado.
-- **Letras:** Wix Madefor Text y Cascadia Mono, las dos libres.
-- **La hebra** al lado de cada hilo dice cómo va: ondea si trabaja, hace un nudo si te espera y se rompe si algo falla.
-- **La hebra grande de cada chat** cuenta lo mismo, y no hay dos iguales: sale del número del hilo. La azul es la voz de la IA: a media luz en calma, encendida cuando trabaja. Cada letra que escribes le da un pellizco, lo que mandas sale corriendo por ella y lo que va contestando la IA llega como luces. En un panel muy bajo va más fina y sin lobo.
-- Los dibujos y el icono salen de `recursos/marca/dibuja.mjs`; los dos lobos de antes, el de frente y el que salía de lo negro, están en `recursos/marca/aparcado/`. Los colores están solo en `src/tema.rs`.
-- **Los efectos** (`src/efectos/`) salen de estudiar React Bits, una colección para páginas web : la hebra que entra y se abre en abanico, las letras que se encienden, la luz que sigue al ratón por el borde y el botón que se llena al mantenerlo pulsado. Están rehechos en Rust. Su licencia deja usarlos dentro de un programa, también para ganar dinero, pero no venderlos ni repartirlos sueltos.
+- **El lobo.** Va de frente, hecho de dos trazos, con un ojo encendido. Se asoma por detrás de la línea de escribir: tranquilo, solo las orejas y la frente; cuando le escribes o te espera, sube y se le enciende el ojo. Parpadea, y si no pasa nada en un rato se duerme y solo se le ven las puntas.
+- **La duna.** Es la noche de Lup, y la de Mr. Lup lleva un eclipse. El dibujo de base se hizo para Lup; la luz que va y viene, las nubes, las estrellas y la arena las pone el programa (`src/duna/`).
+- **La línea.** No hay cuadro para escribir: el texto se apoya en una línea. Cada letra le da un pellizco, lo que mandas sale corriendo por ella, lo que va contestando la IA llega como luces y, si te espera, respira. Si algo falla, se pone roja. Si en Windows están quitadas las animaciones, todo sale ya puesto.
+- **La cresta.** Con varios paneles, el borde de arriba de cada uno es la cresta de una duna: avanza mientras su IA trabaja y se aplana al acabar.
+- **La regla.** A la izquierda, una marca por renglón pegada al borde de la ventana, que se alarga al acercarle el ratón. Late la de quien trabaja.
+- **Noche y un azul de luna,** `#B4C0FF`; en el tema «Blanco», `#2B66FF`. El azul solo señala: lo que te espera, el cursor y lo que se ha añadido. Un botón azul macizo quiere decir «te toca a ti». El rojo, solo si algo ha fallado. Mr. Lup trae otros tres: brasa, fósforo y arch.
+- **Letras:** Mona Sans para leer, Mona Sans ancha para los títulos (Hubot Sans en Mr. Lup) y Cascadia Mono para el código. Todas libres.
+- **Sin cajas.** Ni tarjetas ni botones redondos: se separa con sitio, con la letra y, si acaso, con un fondo muy tenue para el código. Solo llevan borde los paneles que flotan por encima.
+- **La hebra grande de cada chat** 
+- Los iconos y el lobo del móvil salen de `recursos/marca/dibuja.mjs`, a partir de `de-frente.svg`. Los colores están solo en `src/tema.rs`.
+- **Los efectos** (`src/efectos/`) salen de estudiar React Bits, una colección para páginas web: la línea de escribir, el titular hecho de arena, la regla, las crestas, el texto por el que pasa la luz y el botón que se llena al mantenerlo pulsado. Están rehechos en Rust. Su licencia deja usarlos dentro de un programa, también para ganar dinero, pero no venderlos ni repartirlos sueltos.
 
 ## Para cambiarlo
 - `./compilar.sh test` pasa las pruebas y `./poner-al-dia.sh` hace el programa final y lo deja en `Lup.exe`. Se puede hacer con Lup abierto: el cambio se ve al volver a abrirlo. `accesos.ps1` pone el lobo en el escritorio y en el menú Inicio.

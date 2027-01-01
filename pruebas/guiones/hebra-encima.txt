@@ -11,7 +11,7 @@ pausa 700
 screenshot 02-menu.png
 key escape
 pausa 300
-move label:"Adjuntar archivos o imágenes" nth=0
+move label:"Adjuntar" nth=0
 pausa 1200
 screenshot 03-ayuda.png
 type /

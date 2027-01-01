@@ -512,8 +512,8 @@ impl Conversacion {
 /// Lo de «@» y «/» se explica si cabe en una línea: cortado por la mitad no explica nada.
 pub fn invita(dice: &str, con_agentes: bool, cabe: Pixels, mide: impl Fn(&SharedString) -> Pixels) -> SharedString {
     let con = |que| format!("{dice}. Con @ nombras {que} y con / ves las órdenes").into();
-    let entera = con_agentes.then(|| con("un archivo o un agente")).into_iter().chain([con("un archivo")]);
-    entera.into_iter().find(|entera| mide(entera) <= cabe).unwrap_or_else(|| dice.to_string().into())
+    let entera = con_agentes.then(|| con("un archivo o un agente")).into_iter().chain([con("un archivo"), dice.to_string().into()]);
+    entera.into_iter().find(|entera| mide(entera) <= cabe).unwrap_or_else(|| "Escribe aquí".into())
 }
 
 #[derive(Debug, PartialEq)]
@@ -567,6 +567,7 @@ mod pruebas {
         // Si con los agentes no cabe, sin ellos puede que sí.
         assert_eq!(dice(true, 500.), dice(false, 800.));
         assert_eq!(dice(true, 300.), "Escribe a Claude");
+        assert_eq!(dice(true, 90.), "Escribe aquí");
     }
 
     #[test]

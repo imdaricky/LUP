@@ -35,10 +35,6 @@ type tema blanco
 pausa 300
 key enter
 pausa 800
-click label:"Pregunta antes" nth=1
-pausa 700
-screenshot 08-blanco-en-un-chat.png
-key escape
 click label:"Pregunta antes" nth=0
 pausa 700
 screenshot 09-blanco-la-mano.png

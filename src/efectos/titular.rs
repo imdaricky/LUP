@@ -22,7 +22,7 @@ const DE_MR: &[u8] = include_bytes!("../../recursos/letras/HubotSansExpanded-Lig
 
 /// Lo más grande y lo más pequeño que puede ser.
 const GRANDE: f32 = 96.;
-const PEQUENO: f32 = 30.;
+const PEQUENO: f32 = 18.;
 /// Las letras grandes van más juntas, en partes de su tamaño.
 const JUNTAS: f32 = -0.045;
 /// Lo que ocupa de alto, en partes de su tamaño.

@@ -12,7 +12,7 @@ pausa 14000
 click label:"Archivos"
 pausa 1200
 screenshot 2-sus-archivos.png
-click 60 178
+click 60 250
 pausa 1200
 screenshot 2-uno-abierto.png
 key ctrl-w

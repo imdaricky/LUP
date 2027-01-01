@@ -2,7 +2,7 @@
 claude de mentira
 conversaciones {}
 pausa 1500
-click 100 186
+click 100 281
 pausa 2500
 click 700 876
 type permiso

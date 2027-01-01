@@ -36,6 +36,10 @@ const MARGEN: Pixels = px(HILERA);
 impl Taller {
     /// Al lado de la lista se ve la noche sin nada encima: al empezar, o entre varios paneles.
     pub(super) fn empieza_la_noche(&self) -> bool {
+        if self.mesa.tapada() {
+            // Encima está el principio, o lo que se compara, que lleva su fondo.
+            return self.comparando.is_none();
+        }
         self.mesa.cuantos() != 1 || matches!(self.mesa.activo().map(|hueco| &hueco.cosa), Some(Puesto::Lanzador(_)))
     }
 

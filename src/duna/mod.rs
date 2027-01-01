@@ -11,11 +11,13 @@ pub mod escena;
 use std::sync::Arc;
 use std::time::Duration;
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use image::{Frame, RgbaImage};
 
 use crate::capas::esta_delante;
 use crate::efectos::{self, SeMueve};
+use crate::tema::ConTintes as _;
 use arena::{Arena, Punto};
 use escena::{Encaje, Escena, Luces};
 
@@ -187,11 +189,13 @@ impl Duna {
             .absolute()
             .inset_0()
             .overflow_hidden()
-            .child(capa(entra, Self::pinta_la_noche))
+            .child(capa(1., Self::pinta_la_noche))
             // La luz va y viene: por encima de una, la otra a medias.
-            .child(capa(entra * vaiven.abs(), if vaiven < 0. { Self::pinta_a_un_lado } else { Self::pinta_al_otro }))
-            .child(capa(entra, Self::pinta_la_arena))
+            .child(capa(vaiven.abs(), if vaiven < 0. { Self::pinta_a_un_lado } else { Self::pinta_al_otro }))
+            .child(capa(1., Self::pinta_la_arena))
             .child(div().absolute().inset_0().bg(sombra))
+            // Entra toda junta, desde detrás de un velo: cada capa por su lado dejaría ver la luna a través de la duna.
+            .when(entra < 1., |noche| noche.child(div().absolute().inset_0().bg(cx.t().pano().opacity(1. - entra))))
     }
 
     fn pinta_la_noche(&mut self, en: Cuadro, window: &mut Window, cx: &mut Context<Self>) {

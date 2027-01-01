@@ -2,10 +2,14 @@
 memoria {"mesa":[[1],[2],[3],[4]],"lleno":{"1":31,"2":62,"3":12,"4":84},"lateral":false}
 pausa 3000
 screenshot 01-cuatro-columnas.png
+click 700 500
+pausa 400
 click label:"Este chat va al 62 %. Conviene empezar de nuevo. Lleva 124.000 de 200.000 fichas"
 pausa 800
 screenshot 02-globo.png
 key escape
+pausa 400
+click 1400 500
 pausa 400
 click label:"Este chat va al 84 %. Pronto resumirá sola lo anterior. Lleva 168.000 de 200.000 fichas"
 pausa 800

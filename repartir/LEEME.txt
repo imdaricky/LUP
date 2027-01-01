@@ -10,6 +10,11 @@ CÓMO SE ABRE
    bajado de la página de Lup, pulsa «Más información» y «Ejecutar de todas formas».
 4. Elige una carpeta y una IA. Las que no tengas se instalan desde «Otra IA».
 
+MUCHOS CHATS A LA VEZ
+Los paneles se colocan solos. Ctrl N, o Alt Intro, abre un hilo al lado; Alt y las flechas van de uno a otro; Alt F
+agranda el que tienes delante y Alt Q lo cierra. Arriba hay tres escritorios: Alt 1, Alt 2 y Alt 3. Con Ctrl K buscas
+y haces de todo.
+
 LO QUE HACE FALTA
 Windows 11 y tu propia cuenta en cada IA. Lo que cueste cada una se lo pagas a ella, no a Lup.
 

@@ -1,3 +1,5 @@
+cuentas {"puestas":["claude","copilot","codex"],"dentro":["claude","copilot"]}
+claude de mentira
 # Empezar un hilo desde el principio con un archivo a medio cambiar debajo: el archivo sigue. No se manda nada a
 # ninguna IA: sin texto, el hilo se crea y espera.
 # DATOS=pruebas/memorias/panaderia TAM=1500x950 …/maneja.mjs pruebas/guiones/principio-empezar.txt <carpeta>
@@ -5,7 +7,7 @@ pausa 800
 click label:"Archivos"
 pausa 400
 screenshot 01-archivos.png
-click 67 178
+click 80 250
 pausa 900
 click 870 300
 type cambio sin guardar

@@ -1054,13 +1054,17 @@ impl Conversacion {
             .items_center()
             .justify_center()
             .gap_2()
+            .px(piezas::LADO)
+            .text_center()
             .child(
                 div()
+                    .max_w_full()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(format!("{} está en {donde}", self.hilo.ia.nombre())),
             )
             .child(
                 div()
+                    .max_w_full()
                     .text_sm()
                     .text_color(t.lana_tenue())
                     .child(puede),

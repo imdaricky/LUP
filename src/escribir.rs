@@ -12,8 +12,13 @@ use crate::efectos::{LOBO, Linea, SITIO_DEL_LOBO};
 use crate::flotante::{LETRA_DEL_CUADRO, LINEA_DEL_CUADRO};
 use crate::tema::ConTintes as _;
 
-/// Lo que ocupa de ancho lo que se dice junto al lobo.
+/// Lo más que ocupa de ancho lo que se dice junto al lobo.
 const DICHO: f32 = 150.;
+
+/// El sitio que se le deja: el que pide, para que en una columna estrecha lo escrito no salte antes de tiempo.
+fn sitio_de(dice: &str) -> f32 {
+    (dice.chars().count() as f32 * 8.5 + 16.).min(DICHO)
+}
 
 /// Lo que el cuadro del kit deja siempre a la izquierda del texto: se quita, para que empiece donde la línea.
 const SANGRIA_DEL_KIT: f32 = 10.;
@@ -53,6 +58,7 @@ impl Manda {
             .tooltip(self.explica)
             .disabled(!self.puede)
             .on_click(al_pulsar);
+        let hueco = SITIO_DEL_LOBO + self.dice.as_ref().map_or(0., |dice| sitio_de(dice));
         let dice = self.dice.map(|dice| {
             div()
                 .absolute()
@@ -64,7 +70,6 @@ impl Manda {
                 .text_color(t.lana_tenue())
                 .child(dice)
         });
-        let hueco = SITIO_DEL_LOBO + if dice.is_some() { DICHO } else { 0. };
         div()
             .v_flex()
             .w_full()

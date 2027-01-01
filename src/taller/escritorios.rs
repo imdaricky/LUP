@@ -125,7 +125,7 @@ impl Taller {
     }
 
     /// «1 2 3», arriba. El que no se ve dice si alguien trabaja o espera allí.
-    pub(super) fn los_escritorios(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn los_escritorios(&self, estrecha: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let t = cx.t();
         let uno = |cual: usize, cx: &mut Context<Self>| {
             let este = cual == self.mesa.escritorio();
@@ -179,7 +179,11 @@ impl Taller {
         };
         let otros = self.mesa.cuantos().saturating_sub(1);
         let agrandado = self.agrandado && otros > 0 && !self.mesa.tapada();
-        let cuantos = if otros == 1 { "Hay otro detrás".to_string() } else { format!("Hay {otros} detrás") };
+        let cuantos = match otros {
+            _ if estrecha => format!("+{otros}"),
+            1 => "Hay otro detrás".to_string(),
+            _ => format!("Hay {otros} detrás"),
+        };
         div()
             .h_flex()
             .flex_none()

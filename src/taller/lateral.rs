@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonRounded, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
@@ -31,7 +31,7 @@ use crate::tema::{ConTintes as _, Tintes};
 const DE_ENTRADA: usize = 9;
 /// Lo que mide un renglón, y dónde empieza su letra: antes va la marca.
 const RENGLON: f32 = 38.;
-const SANGRIA: f32 = 52.;
+pub(super) const SANGRIA: f32 = 52.;
 /// Los números de los renglones de arriba en la regla: los de los hilos no llegan tan lejos.
 const FIJOS: u64 = u64::MAX - 8;
 const EL_RENGLON: &str = "renglon";
@@ -52,6 +52,15 @@ fn rotulo(texto: impl Into<SharedString>, puesto: bool, t: &Tintes) -> Div {
         .child(texto.into())
 }
 
+/// Un renglón entero que es un botón: se llega a él también con el tabulador.
+fn al_ancho(nombre: &'static str) -> Button {
+    Button::new(nombre).text().rounded(ButtonRounded::None).absolute().inset_0().size_full().accessibility_label(nombre)
+}
+
+fn dentro() -> Div {
+    div().h_flex().size_full().pl(px(SANGRIA)).pr_3().gap_3().text_base()
+}
+
 /// Con qué teclas se hace: sale al acercarse.
 fn tecla(texto: &'static str, t: &Tintes) -> Div {
     div().text_xs().text_color(t.lana_tenue()).invisible().group_hover(EL_RENGLON, |tecla| tecla.visible()).child(texto)
@@ -62,10 +71,9 @@ impl Taller {
         let t = cx.t();
         let (vista, con_carpeta) = (self.vista, self.memoria.proyecto.is_some());
         let pasa_a = |nombre: &'static str, ix: u64, esa: Vista, cx: &mut Context<Self>| {
-            self.renglon(nombre, FIJOS + ix, puesta(vista == esa), cx)
-                .pulsable(nombre)
-                .child(rotulo(nombre, vista == esa, &t))
-                .on_click(cx.listener(move |este, _, window, cx| {
+            let boton = al_ancho(nombre).child(dentro().child(rotulo(nombre, vista == esa, &t)));
+            self.renglon(("fijo", ix), FIJOS + ix, puesta(vista == esa), cx)
+                .child(boton.on_click(cx.listener(move |este, _, window, cx| {
                     // Pulsar la que ya está vuelve a los hilos.
                     let esa = if este.vista == esa { Vista::Hilos } else { esa };
                     if esa == Vista::Buscar {
@@ -74,14 +82,12 @@ impl Taller {
                     este.vista = esa;
                     este.suelta_la_lista(window, cx);
                     cx.notify();
-                }))
+                })))
         };
         let primero = if vista == Vista::Hilos {
+            let boton = al_ancho("Hilo nuevo").child(dentro().child(rotulo("Hilo nuevo", false, &t)).child(tecla("Ctrl N", &t)));
             self.renglon("nuevo", FIJOS, puesta(false), cx)
-                .pulsable("Hilo nuevo (Ctrl N)")
-                .child(rotulo("Hilo nuevo", false, &t))
-                .child(tecla("Ctrl N", &t))
-                .on_click(cx.listener(|este, _, window, cx| este.hilo_nuevo(window, cx)))
+                .child(boton.on_click(cx.listener(|este, _, window, cx| este.hilo_nuevo(window, cx))))
         } else {
             pasa_a("Hilos", 0, Vista::Hilos, cx)
         };
@@ -89,9 +95,15 @@ impl Taller {
             boton(id, icono, id).on_click(cx.listener(move |este, _, window, cx| este.crea_aqui(clase, window, cx)))
         };
         let archivos = pasa_a("Archivos", 2, Vista::Archivos, cx).when(vista == Vista::Archivos && con_carpeta, |fila| {
-            fila.child(div().flex_1())
-                .child(crea("Archivo nuevo", IconName::FilePlus, Clase::Archivo, cx))
-                .child(crea("Carpeta nueva", IconName::FolderPlus, Clase::Carpeta, cx))
+            // Van encima del renglón, que también se pulsa: lo de debajo no se entera.
+            fila.child(div().flex_1()).child(
+                div()
+                    .h_flex()
+                    .gap_3()
+                    .occlude()
+                    .child(crea("Archivo nuevo", IconName::FilePlus, Clase::Archivo, cx))
+                    .child(crea("Carpeta nueva", IconName::FolderPlus, Clase::Carpeta, cx)),
+            )
         });
         let (regla, deja) = (self.regla.clone(), self.regla.clone());
         // Acaba como empieza lo de al lado, para que entre los dos no se vea una raya.
