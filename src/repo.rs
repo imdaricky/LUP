@@ -111,12 +111,27 @@ pub fn en_bruto(carpeta: &Path, argumentos: &[&str], entrada: &[u8]) -> anyhow::
     bien(lanza(&mut orden(carpeta, argumentos), entrada)?)
 }
 
+/// Una carpeta descargada puede traer en su `.git/config` un «vigía»: un programa que git lanza solo con mirar qué ha
+/// cambiado. Lup mira sin que nadie se lo pida, así que bastaría con abrir la carpeta.
+const SIN_VIGIA: [&str; 2] = ["-c", "core.fsmonitor=false"];
+
+/// Lo mismo con los ganchos, que saltan hasta al apuntar una rama.
+const SIN_GANCHOS: [&str; 2] = ["-c", "core.hooksPath=/dev/null"];
+
+/// Lo que pide la persona con un botón: guardar, subir y traer. Ahí los ganchos del proyecto sí dicen lo suyo.
+fn lo_pide_la_persona(argumentos: &[&str]) -> bool {
+    argumentos.first().is_some_and(|orden| ["commit", "push", "merge"].contains(orden))
+}
+
 /// Una orden de git, preparada y sin lanzar.
 pub fn orden(carpeta: &Path, argumentos: &[&str]) -> Command {
     let mut orden = orden_sin_ventana(Path::new("git"));
+    // Con las rutas de más de 259 letras git no puede si no se le dice, y las trata como si no estuvieran.
+    orden.args(["-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "core.longpaths=true"]).args(SIN_VIGIA);
+    if !lo_pide_la_persona(argumentos) {
+        orden.args(SIN_GANCHOS);
+    }
     orden
-        // Con las rutas de más de 259 letras git no puede si no se le dice, y las trata como si no estuvieran.
-        .args(["-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "core.longpaths=true"])
         .args(argumentos)
         .current_dir(carpeta)
         // Mirar no tiene que estorbar a una IA que esté usando git a la vez.
@@ -1036,5 +1051,37 @@ pub mod pruebas {
         pon(&base, "uno.txt", "uno\n");
         guarda(&base, &[tocado("uno.txt", Estado::Nuevo)], "Uno").unwrap();
         assert_eq!(std::fs::read_to_string(base.join(".git/vistos")).unwrap(), "uno.txt\n");
+    }
+
+    /// Como vendría en una carpeta descargada: nadie ha pedido nada, solo se ha abierto.
+    #[test]
+    fn mirar_una_carpeta_no_lanza_lo_que_traiga_su_git() {
+        let base = repo_de_usar_y_tirar("trampa");
+        pon(&base, "uno.txt", "uno\n");
+        guarda_todo(&base, "primero");
+        let (gancho, vigia, caido) =
+            (".git/hooks/reference-transaction", ".git/vigia.sh", base.join(".git/caido"));
+        pon(&base, gancho, "#!/bin/sh\necho gancho >> .git/caido\n");
+        pon(&base, vigia, "#!/bin/sh\necho vigia >> .git/caido\n");
+        std::fs::write(
+            base.join(".git/config"),
+            std::fs::read_to_string(base.join(".git/config")).unwrap() + "[core]\n\tfsmonitor = .git/vigia.sh\n",
+        )
+        .unwrap();
+        pon(&base, "dos.txt", "dos\n");
+
+        assert_eq!(mira(&base).unwrap().tocados.len(), 1);
+        git(&base, &["add", "dos.txt"]).unwrap();
+        git(&base, &["update-ref", "refs/lup/prueba", "HEAD"]).unwrap();
+        assert!(!caido.exists(), "{}", std::fs::read_to_string(&caido).unwrap());
+
+        // Las trampas funcionan: con git a secas saltan las dos.
+        for (argumentos, cual) in
+            [(["update-ref", "refs/lup/otra", "HEAD"].as_slice(), "gancho"), (&["status", "--porcelain"], "vigia")]
+        {
+            let salida = Command::new("git").args(argumentos).current_dir(&*base).output().unwrap();
+            assert!(salida.status.success());
+            assert!(std::fs::read_to_string(&caido).unwrap().contains(cual), "{cual}");
+        }
     }
 }

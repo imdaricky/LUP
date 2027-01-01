@@ -354,6 +354,19 @@ fn se_quita_con_accesos_dentro_y_no_se_toca_lo_de_fuera() {
     assert_eq!(git(&base, &["branch", "--format=%(refname:short)"]), "main");
 }
 
+/// Lo mismo al deshacer una que no llegó a usarse.
+#[test]
+fn se_deshace_con_accesos_dentro_y_no_se_toca_lo_de_fuera() {
+    let (base, _sitio, fuera, dos) = con_accesos("tropiezo-deshaz");
+    for copia in &dos {
+        deshaz(copia).unwrap();
+        assert!(!copia.raiz.exists());
+    }
+    assert_eq!(lee(&base, "node_modules/horno/index.js"), "1\n");
+    assert_eq!(lee(&fuera, "fotos/pan.txt"), "de fuera\n");
+    assert_eq!(git(&base, &["branch", "--format=%(refname:short)"]), "main");
+}
+
 /// Para git, lo que se ve por un acceso está en la copia. Se cuenta y se lleva como archivos normales, y se puede
 /// deshacer; lo de fuera no se entera. Lo que git no sigue no se lleva, como siempre.
 #[test]

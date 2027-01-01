@@ -588,6 +588,11 @@ pub fn deshaz(copia: &Copia) -> anyhow::Result<()> {
     let Sitios { raiz, .. } = sitios(&copia.proyecto)?;
     let git = Git::en(&raiz);
     if es_de_git(git, copia)? {
+        if copia.raiz.exists() {
+            // Git puede entrar en un acceso a otra carpeta y borrar lo que hay al otro lado.
+            quitar::suelta_los_accesos(&fs::canonicalize(&copia.raiz)?)
+                .context("En la copia hay un acceso a otra carpeta que no se deja quitar")?;
+        }
         git.bruto(&["worktree", "remove", "--force", &copia.raiz.to_string_lossy()], b"")?;
     }
     anyhow::ensure!(!copia.raiz.exists(), "Ha quedado una carpeta a medio hacer en {}.", copia.raiz.display());

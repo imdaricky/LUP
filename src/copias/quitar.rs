@@ -165,7 +165,7 @@ pub(super) fn quita_de(sitio: &Path, copia: &Copia, visto: &Dentro) -> anyhow::R
 /// La IA puede haber puesto en su copia un acceso a otra carpeta, como el «node_modules» de la de verdad. Git no sabe
 /// quitarlo, y uno más viejo podría entrar en él y borrar lo que hay al otro lado. Se quita solo el acceso: no se entra
 /// en ninguno.
-fn suelta_los_accesos(carpeta: &Path) -> io::Result<()> {
+pub(super) fn suelta_los_accesos(carpeta: &Path) -> io::Result<()> {
     for uno in fs::read_dir(carpeta)? {
         let uno = uno?;
         let clase = uno.file_type()?;
