@@ -14,6 +14,7 @@ use crate::conversacion::piezas::fijo;
 use crate::motor::herramienta::nombre_de_archivo;
 use crate::motor::texto;
 use crate::piezas::{Pulsable as _, ruta_corta};
+use crate::red;
 use crate::tema::ConTintes as _;
 
 /// Con más, la lista no se lee: se dice cuántos faltan.
@@ -75,7 +76,7 @@ impl Conversacion {
         let t = cx.t();
         let nombre = nombre_de_archivo(&uno.ruta);
         let corta = ruta_corta(&uno.ruta, &self.hilo.proyecto).replace('\\', "/");
-        let ruta = self.hilo.proyecto.join(&uno.ruta);
+        let ruta = red::desde(&self.hilo.proyecto, &uno.ruta);
         // Los nombres largos pueden acabar igual: la carpeta va detrás, más tenue.
         let carpeta = corta.strip_suffix(&nombre).map(|carpeta| carpeta.trim_end_matches('/').to_string());
         div()
@@ -96,7 +97,7 @@ impl Conversacion {
                 div().flex_none().text_xs().text_color(t.lana_tenue()).child(dicho)
             }))
             .on_click(cx.listener(move |este, _, _, cx| {
-                if !este.marcado.ha_arrastrado() && ruta.is_file() {
+                if let Some(ruta) = ruta.as_ref().filter(|ruta| !este.marcado.ha_arrastrado() && ruta.is_file()) {
                     cx.emit(AvisoHilo::Archivo(ruta.clone(), None));
                 }
             }))

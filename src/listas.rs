@@ -112,7 +112,7 @@ impl Listas {
         // Con otras claves puestas, sus modelos son otros.
         let claves = Claves::huella(quien.0, None, cx);
         // Como se va a abrir después: si no, diría que se paga con una clave que Lup no le va a dejar usar.
-        let paga = Claves::que_lleva(quien.0, None, None, cx).unwrap_or_default().paga;
+        let paga = Claves::que_lleva(quien.0, None, None, &quien.1, cx).unwrap_or_default().paga;
         let lee = cx.background_spawn({
             let (quien, programa) = (quien.clone(), programa.clone());
             async move { (lee(&guardado::sitio(), &quien), programa.as_deref().and_then(de_cuando)) }

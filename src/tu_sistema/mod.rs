@@ -22,6 +22,7 @@ mod variables;
 use std::path::{Path, PathBuf};
 
 pub use panel::{AvisoSistema, PanelSistema, teclas};
+pub use permisos::opencode_ya_lo_tiene_dicho;
 
 /// Hasta dónde llega lo que se cambia.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

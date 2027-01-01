@@ -479,7 +479,8 @@ impl Conversacion {
             return false;
         };
         let (ia, clave_de) = (self.hilo.ia, self.hilo.clave_de.as_deref());
-        let Lleva { paga, delante, modelo } = match Claves::que_lleva(ia, clave_de, self.hilo.modelo.as_deref(), cx) {
+        let lleva = Claves::que_lleva(ia, clave_de, self.hilo.modelo.as_deref(), &self.hilo.proyecto, cx);
+        let Lleva { paga, delante, modelo } = match lleva {
             Ok(lleva) => lleva,
             Err(porque) => {
                 self.nueva_pieza(Pieza::Error(porque), cx);

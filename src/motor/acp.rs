@@ -14,6 +14,7 @@ use super::{
     Capacidades, ClaseOpcion, ClasePermiso, DeSiempre, FUERA, Lengua, Modelo, OpcionPermiso, Orden, OrdenDeIa,
     PACIENCIA, Permiso, RESUME, Respuesta, SIN_PREGUNTAR, Suceso, cae_fuera, texto,
 };
+use super::herramienta::FUERA_DEL_PROYECTO;
 use crate::lleno::Lleno;
 
 /// Qué se estaba esperando con cada número de petición.
@@ -380,7 +381,8 @@ impl Acp {
             .collect();
         let mut rutas = vec![texto(&entrada, "file_path")];
         rutas.extend(entrada["archivos"].as_array().into_iter().flatten().map(|a| texto(a, "ruta")));
-        let fuera = rutas.iter().any(|ruta| !ruta.is_empty() && cae_fuera(ruta, &self.carpeta));
+        let fuera = herramienta == FUERA_DEL_PROYECTO
+            || rutas.iter().any(|ruta| !ruta.is_empty() && cae_fuera(ruta, &self.carpeta));
         let permiso = Suceso::Permiso(Permiso {
             id: linea["id"].to_string(),
             herramienta,

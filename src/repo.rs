@@ -640,6 +640,12 @@ pub mod pruebas {
         std::fs::write(ruta, texto).unwrap();
     }
 
+    /// Un acceso a otra carpeta, como los hace una IA para no instalar todo otra vez. No pide permisos especiales.
+    pub fn enlaza(aqui: &Path, alli: &Path) {
+        let hecho = Command::new("cmd").args(["/c", "mklink", "/J"]).args([aqui, alli]).output().unwrap();
+        assert!(hecho.status.success() && aqui.is_dir(), "{hecho:?}");
+    }
+
     pub fn guarda_todo(base: &Path, mensaje: &str) {
         git(base, &["add", "--all"]).unwrap();
         git(base, &["commit", "--quiet", "-m", mensaje]).unwrap();

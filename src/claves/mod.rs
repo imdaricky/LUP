@@ -39,6 +39,7 @@ use crate::guardado::{self, Lectura};
 use crate::ias::Ia;
 use crate::listas::Listas;
 use crate::motor::Capacidades;
+use crate::tu_sistema::{Sitios, opencode_ya_lo_tiene_dicho};
 use clave::Clave;
 use conocidos::{CONOCIDOS, Suya, conocido};
 use entorno::{claude_con, claude_de_siempre, codex_con, en_windows, la_de_windows, opencode_con};
@@ -222,9 +223,15 @@ impl Claves {
         }
     }
 
-    /// Lo que hay que ponerle a una IA para abrirla. `Err` si no se puede ir con eso: mejor no abrirla que abrirla
-    /// cobrando a otro sitio.
-    pub fn que_lleva(ia: Ia, clave_de: Option<&str>, modelo: Option<&str>, cx: &App) -> Result<Lleva, String> {
+    /// Lo que hay que ponerle a una IA para abrirla en esa carpeta. `Err` si no se puede ir con eso: mejor no abrirla
+    /// que abrirla cobrando a otro sitio.
+    pub fn que_lleva(
+        ia: Ia,
+        clave_de: Option<&str>,
+        modelo: Option<&str>,
+        proyecto: &Path,
+        cx: &App,
+    ) -> Result<Lleva, String> {
         let modelo = modelo.map(String::from);
         let con = |paga| Lleva { paga, delante: vec![], modelo: modelo.clone() };
         let Some(id) = clave_de else {
@@ -233,7 +240,10 @@ impl Claves {
                 Ia::OpenCode => {
                     let listos = Self::puestos(cx).iter().filter(|puesto| puesto.listo());
                     let suyas = listos.map(|puesto| (puesto, almacen::lee(&puesto.proveedor.id))).collect();
-                    con(opencode_con(suyas, std::env::var("OPENCODE_CONFIG_CONTENT").ok()))
+                    let ya_tiene = std::env::var("OPENCODE_CONFIG_CONTENT").ok();
+                    let dicho = Sitios::de_verdad(proyecto)
+                        .is_some_and(|sitios| opencode_ya_lo_tiene_dicho(&sitios, ya_tiene.as_deref()));
+                    con(opencode_con(suyas, ya_tiene, !dicho))
                 }
                 _ => con(Entorno::default()),
             });

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
-use gpui_kit::component::text::{TextView, TextViewState};
+use gpui_kit::component::text::TextViewState;
 use gpui_kit::component::{Disableable as _, Icon, Sizable as _, StyledExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -439,7 +439,7 @@ impl Conversacion {
     fn plan(&mut self, plan: &str, cx: &mut Context<Self>) -> AnyElement {
         let estado =
             self.borrador.plan.get_or_insert_with(|| cx.new(|cx| TextViewState::markdown(plan, cx))).clone();
-        let vista = self.marcado.con_formato(&estado, plan, TextView::new(&estado), cx);
+        let vista = self.marcado.con_formato(&estado, plan, crate::red::escrito(&estado), cx);
         con_barras(
             div()
                 .id("plan")

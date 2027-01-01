@@ -31,6 +31,17 @@ fn frase(ia: Ia, como: Situacion, nueva: bool, hay_npm: bool, gestion: Option<&G
     let nombre = ia.nombre();
     let sin_cuenta = ia.ficha().entra == Entra::SinCuenta;
     match como {
+        // Google ha llevado a Antigravity las cuentas de cada uno, también las de pago.
+        Situacion::NoEsta | Situacion::FaltaEntrar | Situacion::NoSeSabe | Situacion::HaFallado(Paso::Entra)
+            if ia == Ia::Gemini =>
+        {
+            let falta = if como == Situacion::NoEsta { " Necesita además Node.js, un programa gratis." } else { "" };
+            format!(
+                "En Gemini ya solo se entra con una cuenta de empresa.{} Con la tuya de siempre, usa Antigravity, que \
+                 también es de Google.",
+                if hay_npm { "" } else { falta }
+            )
+        }
         Situacion::NoEsta if ia.pide_node() && !hay_npm => format!(
             "{nombre} necesita además Node.js, un programa gratis. Se instalan los dos, y Windows te pedirá permiso para el segundo."
         ),

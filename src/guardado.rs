@@ -96,8 +96,8 @@ impl Default for Memoria {
             proveedores: vec![],
             borrador: String::new(),
             lateral: true,
-            // Con qué máquina se está practicando no tiene por qué verlo nadie.
-            discord: !edicion::es_mr(),
+            // En qué se está trabajando no lo ve nadie hasta que la persona lo diga.
+            discord: false,
             sin_copias: false,
             con_claves: vec![],
             ventana: None,

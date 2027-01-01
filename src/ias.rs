@@ -128,7 +128,7 @@ impl Ia {
                 habla: Habla::Comun(&["--acp"]),
                 instala: Some("npm install -g @google/gemini-cli"),
                 entra: Entra::PorSuLengua { argumentos: &["--acp"], con: "oauth-personal" },
-                cuenta: "Solo con cuenta de pago",
+                cuenta: "Con licencia de empresa. Para tu cuenta de siempre, Antigravity",
             },
             Ia::Terminal => Ficha {
                 nombre: "Terminal",

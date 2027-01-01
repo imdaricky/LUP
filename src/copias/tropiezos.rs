@@ -4,13 +4,12 @@
 
 use std::fs;
 use std::os::windows::fs::OpenOptionsExt as _;
-use std::process::Command;
 
 use super::llevar::Repaso;
 use super::pruebas::*;
 use super::quitar::quita_de;
 use super::*;
-use crate::repo::pruebas::{Carpeta, guarda_todo, pendiente, pon, repo_de_usar_y_tirar};
+use crate::repo::pruebas::{Carpeta, enlaza, guarda_todo, pendiente, pon, repo_de_usar_y_tirar};
 
 /// Un proyecto pequeño y una copia suya. El sitio va lo último: se borra cuando ya no hace falta.
 fn sencilla(nombre: &str) -> (Carpeta, Carpeta, Copia) {
@@ -41,11 +40,6 @@ fn rutas(vista: &Comparada) -> Vec<&str> {
     vista.foto.tocados.iter().map(|tocado| tocado.ruta.as_str()).collect()
 }
 
-/// Un acceso a otra carpeta, como los hace una IA para no instalar todo otra vez. No pide permisos especiales.
-fn enlaza(aqui: &Path, alli: &Path) {
-    let hecho = Command::new("cmd").args(["/c", "mklink", "/J"]).args([aqui, alli]).output().unwrap();
-    assert!(hecho.status.success() && aqui.is_dir(), "{hecho:?}");
-}
 
 fn porque(dicho: Result<Hecho, NoSePuede>) -> String {
     match dicho {

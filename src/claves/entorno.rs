@@ -121,8 +121,9 @@ fn variable_de_uno_a_mano(id: &str) -> String {
 
 /// OpenCode con todos los que haya puestos: el modelo de cualquiera se puede elegir a mitad de un hilo. A los de su
 /// catálogo los conecta con encontrar su variable; los demás hay que contárselos. `ya_tiene` es lo que la persona le
-/// diga por la misma puerta, para no pisárselo.
-pub fn opencode_con(puestos: Vec<(&Puesto, Option<Clave>)>, ya_tiene: Option<String>) -> Entorno {
+/// diga por la misma puerta, para no pisárselo. De fábrica toca lo que quiera fuera del proyecto: con `pregunta_fuera`,
+/// pide permiso.
+pub fn opencode_con(puestos: Vec<(&Puesto, Option<Clave>)>, ya_tiene: Option<String>, pregunta_fuera: bool) -> Entorno {
     let mut este = Entorno::default();
     let mut suyos = Map::new();
     for (puesto, clave) in puestos {
@@ -148,8 +149,8 @@ pub fn opencode_con(puestos: Vec<(&Puesto, Option<Clave>)>, ya_tiene: Option<Str
         }
         suyos.insert(proveedor.id.clone(), uno);
     }
-    if !suyos.is_empty()
-        && let Some(entero) = junta(ya_tiene, suyos)
+    if (pregunta_fuera || !suyos.is_empty())
+        && let Some(entero) = junta(ya_tiene, suyos, pregunta_fuera)
     {
         este.pon.push(("OPENCODE_CONFIG_CONTENT".into(), entero));
     }
@@ -157,13 +158,25 @@ pub fn opencode_con(puestos: Vec<(&Puesto, Option<Clave>)>, ya_tiene: Option<Str
 }
 
 /// `None` si lo que ya había no se entiende: mejor quedarse sin los de Lup que tirar lo de la persona.
-fn junta(ya_tiene: Option<String>, suyos: Map<String, Value>) -> Option<String> {
+fn junta(ya_tiene: Option<String>, suyos: Map<String, Value>, pregunta_fuera: bool) -> Option<String> {
     let mut entero: Value = match ya_tiene.filter(|dice| !dice.trim().is_empty()) {
         Some(dice) => serde_json::from_str(&dice).ok()?,
         None => json!({}),
     };
-    let sitio = entero.as_object_mut()?.entry("provider").or_insert_with(|| json!({}));
-    sitio.as_object_mut()?.extend(suyos);
+    let raiz = entero.as_object_mut()?;
+    if !suyos.is_empty() {
+        raiz.entry("provider").or_insert_with(|| json!({})).as_object_mut()?.extend(suyos);
+    }
+    if pregunta_fuera {
+        // Así lo entienden la versión de ahora y la de antes. Si la persona ya lo escribe de la manera nueva, en la suya.
+        match raiz.get_mut("permissions") {
+            Some(reglas) => reglas.as_array_mut()?.push(json!({"action": "external_directory", "resource": "*", "effect": "ask"})),
+            None => {
+                let reglas = raiz.entry("permission").or_insert_with(|| json!({}));
+                reglas.as_object_mut()?.insert("external_directory".into(), json!("ask"));
+            }
+        }
+    }
     Some(entero.to_string())
 }
 
@@ -237,7 +250,7 @@ mod pruebas {
     fn a_opencode_le_llegan_todos_y_los_de_a_mano_explicados() {
         let a_mano = Proveedor::a_mano("Mi casa", &Direccion::de("http://127.0.0.1:9000/v1").unwrap(), vec!["pan".into()]);
         let ollama = Puesto { proveedor: conocido("ollama").unwrap().into(), tapada: None, modelos: Arc::new(vec![Suyo::llamado("gemma")]) };
-        let dice = opencode_con(vec![(&ollama, None)], None);
+        let dice = opencode_con(vec![(&ollama, None)], None, false);
         let dice: Value = serde_json::from_str(pone(&dice, "OPENCODE_CONFIG_CONTENT").unwrap()).unwrap();
         // Lo de casa no lleva variable, y su catálogo no lo conoce.
         assert_eq!(dice["provider"]["ollama"]["options"]["baseURL"], "http://127.0.0.1:11434/v1");
@@ -246,7 +259,7 @@ mod pruebas {
         let puesto = |proveedor| Puesto { proveedor, tapada: None, modelos: Arc::new(vec![Suyo::llamado("hogaza")]) };
         let (uno, otro) = (puesto(conocido("groq").unwrap().into()), puesto(a_mano));
         let ya_tenia = Some(r#"{"model":"groq/x","provider":{"suyo":{}}}"#.to_string());
-        let este = opencode_con(vec![(&uno, clave()), (&otro, clave())], ya_tenia);
+        let este = opencode_con(vec![(&uno, clave()), (&otro, clave())], ya_tenia, false);
         assert_eq!((pone(&este, "GROQ_API_KEY"), pone(&este, "LUP_CLAVE_MIO_MI_CASA")), (Some("inventada-0000"), Some("inventada-0000")));
         let dice = pone(&este, "OPENCODE_CONFIG_CONTENT").unwrap();
         assert!(!dice.contains("inventada"), "la clave no va ahí escrita: {dice}");
@@ -257,8 +270,25 @@ mod pruebas {
         assert_eq!(suyo["models"], json!({"hogaza": {"name": "hogaza"}, "pan": {"name": "pan"}}));
         assert_eq!(suyo["env"], json!(["LUP_CLAVE_MIO_MI_CASA"]));
         // Si lo que tenía no se entiende, no se toca.
-        assert!(opencode_con(vec![(&otro, None)], Some("{no".into())).pon.is_empty());
-        assert_eq!(opencode_con(vec![(&uno, clave())], None).pon, []);
+        assert!(opencode_con(vec![(&otro, None)], Some("{no".into()), true).pon.is_empty());
+        assert_eq!(opencode_con(vec![(&uno, clave())], None, false).pon, []);
+    }
+
+    #[test]
+    fn opencode_pregunta_antes_de_salir_del_proyecto() {
+        let dice = |ya_tiene: Option<&str>| {
+            let este = opencode_con(vec![], ya_tiene.map(String::from), true);
+            serde_json::from_str::<Value>(pone(&este, "OPENCODE_CONFIG_CONTENT").unwrap()).unwrap()
+        };
+        assert_eq!(dice(None), json!({"permission": {"external_directory": "ask"}}));
+        assert_eq!(
+            dice(Some(r#"{"model":"groq/x","permission":{"bash":"deny"}}"#)),
+            json!({"model": "groq/x", "permission": {"bash": "deny", "external_directory": "ask"}})
+        );
+        let suya = json!({"action": "shell", "resource": "rm *", "effect": "deny"});
+        let este = dice(Some(&json!({"permissions": [suya]}).to_string()));
+        assert_eq!(este["permissions"], json!([suya, {"action": "external_directory", "resource": "*", "effect": "ask"}]));
+        assert!(este.get("permission").is_none());
     }
 
     #[test]

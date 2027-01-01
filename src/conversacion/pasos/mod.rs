@@ -30,6 +30,7 @@ use crate::hilo::{Estado, glifo};
 use crate::motor::herramienta::{Cambio, Clase, Como, cambios, describe};
 use crate::motor::texto;
 use crate::piezas::{Pulsable as _, boton, duracion, ruta_corta};
+use crate::red;
 use crate::tema::{ConTintes as _, esquina};
 use imagen::{DeDonde, es_dibujo, es_imagen};
 pub(super) use imagen::Miniaturas;
@@ -209,7 +210,7 @@ impl Conversacion {
                 continue;
             }
             for (ix, (ruta, dibujo)) in imagenes_de_un_paso(paso).into_iter().enumerate() {
-                let ruta = self.hilo.proyecto.join(ruta);
+                let Some(ruta) = red::desde(&self.hilo.proyecto, ruta) else { continue };
                 // La misma vuelta a mirar es una, y vale cómo ha quedado.
                 suyas.retain(|(_, otra, _)| *otra != ruta);
                 suyas.push((format!("{}{SEPARA}{ix}", paso.id), ruta, dibujo));
@@ -502,17 +503,14 @@ impl Conversacion {
 
     /// Lleva al archivo entero. Sale al pasar por encima: en cada paso, sería ruido.
     fn abre_el_archivo(&self, ix: usize, ruta: &str, cx: &mut Context<Self>) -> Option<Div> {
-        let ruta = self.hilo.proyecto.join(ruta);
-        ruta.is_file().then(|| {
-            div().flex_none().opacity(0.).group_hover("paso", |boton| boton.opacity(1.)).child(
-                boton(("abre", ix), IconName::SquareArrowOutUpRight, "Abrir el archivo").xsmall().on_click(cx.listener(
-                    move |_, _, _, cx| {
-                        cx.stop_propagation();
-                        cx.emit(AvisoHilo::Archivo(ruta.clone(), None));
-                    },
-                )),
-            )
-        })
+        let ruta = red::desde(&self.hilo.proyecto, ruta).filter(|ruta| ruta.is_file())?;
+        let abre = boton(("abre", ix), IconName::SquareArrowOutUpRight, "Abrir el archivo").xsmall().on_click(cx.listener(
+            move |_, _, _, cx| {
+                cx.stop_propagation();
+                cx.emit(AvisoHilo::Archivo(ruta.clone(), None));
+            },
+        ));
+        Some(div().flex_none().opacity(0.).group_hover("paso", |boton| boton.opacity(1.)).child(abre))
     }
 
     /// La carpeta de un archivo, desde la del proyecto. Vacía si está en la primera.
@@ -533,7 +531,8 @@ impl Conversacion {
         let ruta = ruta_de(paso).to_string();
         let nombre = crate::motor::herramienta::nombre_de_archivo(&ruta);
         let esta = paso.resultado.as_ref().is_some_and(|fin| !fin.error);
-        let mini = esta.then(|| self.miniatura(&paso.id, |este| DeDonde::Archivo(este.hilo.proyecto.join(&ruta)), cx)).flatten();
+        let suya = red::desde(&self.hilo.proyecto, &ruta).filter(|_| esta);
+        let mini = suya.and_then(|suya| self.miniatura(&paso.id, |_| DeDonde::Archivo(suya), cx));
         let abre = self.abre_el_archivo(ix, &ruta, cx);
         self.ventanita(cx)
             .child(self.cabeza(ix, paso, IconName::Image, false, ("Mira", nombre, self.carpeta_de(&ruta)), cx).children(abre))

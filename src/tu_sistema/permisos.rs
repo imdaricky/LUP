@@ -188,9 +188,59 @@ pub fn las_de_otras(ias: &[Ia], donde: Donde, sitios: &Sitios) -> Vec<(Ia, PathB
     ias.iter().filter_map(|ia| Some((*ia, suyo(*ia).into_iter().find(|ruta| ruta.is_file())?))).collect()
 }
 
+/// Si la persona ya le ha dicho a OpenCode qué hacer con lo de fuera del proyecto: entonces manda ella. `suelto` es lo
+/// que le diga con una variable.
+pub fn opencode_ya_lo_tiene_dicho(sitios: &Sitios, suelto: Option<&str>) -> bool {
+    let arriba = sitios.proyecto.ancestors().flat_map(|carpeta| [carpeta.to_path_buf(), carpeta.join(".opencode")]);
+    let carpetas = std::iter::once(sitios.opencode.clone()).chain(arriba);
+    let suyos = carpetas.flat_map(|carpeta| ["opencode.jsonc", "opencode.json"].map(|nombre| carpeta.join(nombre)));
+    let otro = std::env::var_os("OPENCODE_CONFIG").map(PathBuf::from);
+    suelto.is_some_and(habla_de_fuera)
+        // Uno que no se deja leer puede decirlo.
+        || suyos.chain(otro).any(|ruta| escribe::lee(&ruta).map_or(true, |texto| texto.is_some_and(|texto| habla_de_fuera(&texto))))
+}
+
+/// Vale escrito como ahora, en una lista, y como lo escribía la versión de antes.
+fn habla_de_fuera(texto: &str) -> bool {
+    let de_eso = |accion: &str| matches!(accion, "*" | "external_directory");
+    let Ok(entero) = json::lee(texto) else { return texto.contains("external_directory") };
+    let ahora = entero.en(&["permissions"]).is_some_and(|reglas| {
+        reglas.lista().iter().filter_map(|regla| regla.texto_en("action")).any(de_eso)
+    });
+    let antes = entero.en(&["permission"]).is_some_and(|reglas| {
+        reglas.texto().is_some() || reglas.miembros().iter().any(|regla| de_eso(&regla.clave))
+    });
+    ahora || antes
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn lo_que_le_diga_la_persona_a_opencode_manda() {
+        for si in [
+            r#"{"permissions": [{"action": "external_directory", "resource": "*", "effect": "deny"}]}"#,
+            r#"{"permissions": [{"action": "*", "effect": "ask"}]}"#,
+            r#"{"permission": "allow"}"#,
+            r#"{"permission": {"external_directory": {"~/otra/**": "allow"}}}"#,
+            r#"{"permission": {"*": "deny"}, // con comentarios
+            }"#,
+            r#"{"permission": {"external_directory": "#,
+        ] {
+            assert!(habla_de_fuera(si), "{si}");
+        }
+        for no in ["{}", "", "{no", r#"{"permissions": [{"action": "shell", "resource": "*", "effect": "deny"}]}"#, r#"{"permission": {"bash": "ask"}}"#] {
+            assert!(!habla_de_fuera(no), "{no}");
+        }
+        let casa = Carpeta::nueva("fuera");
+        let sitios = Sitios::de(&casa, &casa.join("obra/web"));
+        std::fs::create_dir_all(&sitios.proyecto).unwrap();
+        assert!(!opencode_ya_lo_tiene_dicho(&sitios, None) && opencode_ya_lo_tiene_dicho(&sitios, Some(r#"{"permission": "ask"}"#)));
+        // También vale el de la carpeta de encima.
+        pon(&casa, "obra/.opencode/opencode.json", r#"{"permission": {"external_directory": "deny"}}"#);
+        assert!(opencode_ya_lo_tiene_dicho(&sitios, None));
+    }
     use crate::repo::pruebas::{Carpeta, pon};
 
     const PRIVADAS: &str = r#"{

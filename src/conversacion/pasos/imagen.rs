@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::io::Cursor;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui_kit::{Image, ImageFormat};
@@ -55,8 +55,7 @@ pub fn es_dibujo(ruta: &str) -> bool {
 pub fn abre(que: DeDonde) -> Option<Miniatura> {
     let ruta = match que {
         DeDonde::Escrito(dibujo) => return de_un_dibujo(&dibujo),
-        // Una ruta de red haría que Windows se presentara a otro ordenador solo por enseñarla.
-        DeDonde::Archivo(ruta) if de_la_red(&ruta) => return None,
+
         DeDonde::Archivo(ruta) => ruta,
     };
     if std::fs::metadata(&ruta).ok().filter(|datos| datos.is_file())?.len() > PESA {
@@ -66,10 +65,6 @@ pub fn abre(que: DeDonde) -> Option<Miniatura> {
     if es_dibujo(&ruta.to_string_lossy()) { de_un_dibujo(std::str::from_utf8(&bytes).ok()?) } else { de_una_foto(&bytes) }
 }
 
-fn de_la_red(ruta: &Path) -> bool {
-    let ruta = ruta.to_string_lossy().replace('/', "\\");
-    ruta.starts_with("\\\\") && !ruta.starts_with("\\\\?\\") || ruta.to_uppercase().starts_with("\\\\?\\UNC")
-}
 
 fn de_una_foto(bytes: &[u8]) -> Option<Miniatura> {
     let mut lector = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
@@ -147,7 +142,7 @@ fn atributo<'a>(etiqueta: &'a str, nombre: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod pruebas {
-    use std::path::Path;
+
 
     use super::*;
 
@@ -190,10 +185,7 @@ mod pruebas {
     }
 
     #[test]
-    fn no_se_va_a_otro_ordenador_a_por_una_imagen() {
-        assert!(de_la_red(Path::new(r"\\malo\pan.png")) && de_la_red(Path::new("//malo/pan.png")));
-        assert!(de_la_red(Path::new(r"\\?\UNC\malo\pan.png")));
-        assert!(!de_la_red(Path::new(r"C:\pan.png")) && !de_la_red(Path::new(r"\\?\C:\pan.png")));
+    fn sabe_que_es_una_imagen() {
         assert!(es_imagen("a/Pan.PNG") && es_imagen("pan.svg") && !es_imagen("pan.rs") && !es_imagen("png"));
     }
 }

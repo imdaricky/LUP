@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::archivo::{Punto, separa_punto};
+use crate::red;
 
 /// Los signos que pueden ir pegados a un nombre sin ser suyos.
 const ALREDEDOR: &[char] =
@@ -17,7 +18,7 @@ pub(super) fn abre_enlace(enlace: &str, proyecto: &Path) -> Option<(PathBuf, Opt
     }
     let enlace = sin_codigo(enlace);
     let (ruta, punto) = separa_punto(&enlace);
-    let esta = |ruta: &str| Some(proyecto.join(ruta)).filter(|ruta| ruta.is_file());
+    let esta = |ruta: &str| red::desde(proyecto, ruta).filter(|ruta| ruta.is_file());
     // «LEEME.md#las-teclas» también abre el archivo.
     let entera = esta(ruta).or_else(|| esta(ruta.split('#').next()?))?;
     Some((entera, punto))
@@ -213,7 +214,7 @@ mod pruebas {
         assert_eq!(abre("src/tema.rs:42"), Some(("src/tema.rs".into(), en(42))));
         assert_eq!(abre("src/tema.rs#algo"), Some(("src/tema.rs".into(), None)));
         assert_eq!(abre("mi%20carpeta/%C3%B1u%20(1).rs#L3"), Some(("mi carpeta/ñu (1).rs".into(), en(3))));
-        for no in ["src", "no.rs:3", "https://ejemplo.es/src/tema.rs", "mailto:a", "%"] {
+        for no in ["src", "no.rs:3", "https://ejemplo.es/src/tema.rs", "mailto:a", "%", r"\\malo\x\tema.rs", "//malo/x/tema.rs"] {
             assert_eq!(abre(no), None, "{no}");
         }
         // Lo que se enlaza es lo que luego se abre.

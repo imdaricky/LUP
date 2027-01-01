@@ -11,6 +11,7 @@ use super::{Conversacion, ha_fallado};
 use crate::charla::Paso;
 use crate::motor::texto;
 use crate::piezas::{Pulsable as _, boton};
+use crate::red;
 use crate::tema::ConTintes as _;
 
 /// Los redondeles que caben en la línea sin que haya que contarlos.
@@ -107,7 +108,7 @@ impl Conversacion {
             .child(div().flex_none().max_w(relative(0.4)).truncate().text_color(t.lana_tenue()).child(pagina.sitio.clone()))
             .on_click(move |_, _, cx| {
                 if !marcado.ha_arrastrado() {
-                    cx.open_url(&direccion);
+                    red::abre_pagina(&direccion, cx);
                 }
             })
             .into_any_element()
@@ -123,13 +124,12 @@ impl Conversacion {
         });
         let dicho = paso.resultado.as_ref().map(|fin| fin.texto.trim().to_string()).filter(|dicho| !dicho.is_empty());
         let abierta = dicho.is_some() && self.las_abiertas().contains(&ix);
-        // Solo páginas: una IA no puede abrir otros programas con una dirección.
         let sale = sitio.is_some().then(|| {
             let direccion = direccion.clone();
             div().flex_none().opacity(0.).group_hover("paso", |boton| boton.opacity(1.)).child(
                 boton(("sale", ix), IconName::ExternalLink, "Abrir en el navegador").on_click(move |_, _, cx| {
                     cx.stop_propagation();
-                    cx.open_url(&direccion);
+                    red::abre_pagina(&direccion, cx);
                 }),
             )
         });

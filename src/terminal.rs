@@ -305,7 +305,7 @@ impl Terminal {
         match suceso.button {
             MouseButton::Left if suceso.modifiers.control => {
                 if let Some(enlace) = self.enlace_en(sitio) {
-                    cx.open_url(&enlace);
+                    crate::red::abre_pagina(&enlace, cx);
                 }
             }
             MouseButton::Left => {

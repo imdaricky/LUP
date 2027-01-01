@@ -185,7 +185,22 @@ pub fn avisos(pedido: &Value) -> Vec<String> {
             avisos.push(aviso);
         }
     }
+    if avisos.is_empty() && texto(pedido, "tool_name") == "Bash" && solo_es_por_las_letras(texto(&pedido["input"], "command")) {
+        avisos.push("Lleva acentos o «ñ», y con esas letras Claude Code pregunta aunque la orden solo lea.".into());
+    }
     avisos.iter().map(|aviso| a_la_vista(aviso)).collect()
+}
+
+/// Una orden suelta de las de mirar, con letras que no son inglesas: desde la 2.1.347 pregunta por ellas, y sin decirlo
+/// parece que pasa algo. Con cualquier cosa más en la orden, se calla: no es quién para decir que solo lee.
+fn solo_es_por_las_letras(orden: &str) -> bool {
+    const MIRAN: [&str; 13] = ["ls", "cat", "head", "tail", "wc", "grep", "rg", "stat", "file", "pwd", "git status", "git log", "git diff"];
+    let mira = MIRAN.iter().any(|una| orden.strip_prefix(una).is_some_and(|resto| resto.starts_with(' ')));
+    let mut raras = orden.chars().filter(|letra| !letra.is_ascii()).peekable();
+    mira && raras.peek().is_some()
+        && raras.all(char::is_alphabetic)
+        && !orden.contains([';', '|', '&', '<', '>', '$', '`', '\n', '(', ')', '{', '}', '\\'])
+        && !orden.contains("--output") && !orden.contains("--ext-diff") && !orden.contains("--pre")
 }
 
 /// De las que Claude Code tampoco da por buenas con un Intro.
@@ -199,6 +214,19 @@ pub fn es_delicado(pedido: &Value) -> bool {
 mod pruebas {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn dice_cuando_solo_pregunta_por_los_acentos() {
+        let dice = |orden: &str| avisos(&json!({"tool_name": "Bash", "input": {"command": orden}}));
+        assert_eq!(dice("ls Música/año").len(), 1);
+        assert!(dice("git log --author=Begoña")[0].contains("acentos"));
+        // Ni cuando no es por eso, ni cuando la orden puede hacer algo más.
+        for no in ["ls Musica", "rm año", "ls año; rm -rf .", "cat año > b", "lsof año", "grep ñ $(rm a)", "ls “a”", "git diff --output=año"] {
+            assert!(dice(no).is_empty(), "{no}");
+        }
+        let fuera = avisos(&json!({"tool_name": "Bash", "input": {"command": "ls año"}, "decision_reason_type": "workingDir"}));
+        assert_eq!(fuera, ["Está fuera de la carpeta de este proyecto."]);
+    }
 
     fn boton(sugerencias: Value) -> Option<String> {
         siempre(&sugerencias).map(|(nombre, _)| nombre)

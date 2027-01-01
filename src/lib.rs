@@ -42,7 +42,9 @@ mod paleta;
 mod papelera;
 mod pestanas;
 mod piezas;
+mod puntos;
 mod rastreo;
+mod red;
 mod repo;
 mod selector;
 mod sistema;
@@ -65,6 +67,7 @@ use crate::cambios::{Revision, Turnos};
 use crate::capas::Capas;
 use crate::copias::Copias;
 use crate::guardado::{Cuaderno, DeAntes};
+use crate::puntos::Puntos;
 use crate::taller::Taller;
 use crate::tema::Tintes;
 use crate::ventana::Ventana;
@@ -124,6 +127,7 @@ pub fn arranca(edicion: Edicion) {
         cx.set_global(Copias::abre(&sitio));
         cx.set_global(Revision::abre(&sitio));
         cx.set_global(Turnos::abre(&sitio));
+        cx.set_global(Puntos::abre(&sitio));
         let (cuaderno, memoria) = Cuaderno::abre(sitio);
         tema::pon(Tintes::de(memoria.tema, true), memoria.letra, cx);
 

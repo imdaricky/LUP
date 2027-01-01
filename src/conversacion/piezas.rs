@@ -2,7 +2,7 @@
 //! Cómo se ve cada cosa que pasa en una conversación.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::text::{TextView, TextViewState};
+use gpui_kit::component::text::TextViewState;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -15,6 +15,7 @@ use super::{AvisoHilo, Conversacion};
 use crate::charla::{Hecho, Pieza};
 use crate::cuentas::Paso as Gestion;
 use crate::marcar::Texto;
+use crate::red;
 use crate::tema::{ConTintes as _, FIJA, LETRA, titular};
 
 const DE_NUEVO: &str = "Desde aquí empieza de nuevo: de lo de arriba ya no se acuerda";
@@ -161,7 +162,7 @@ impl Conversacion {
         });
         // Mientras escribe no se busca: se haría con cada palabra, y cambiaría bajo los ojos.
         if acabada && escrito.enlazado.is_none() {
-            let enlazado = enlaza(texto, |ruta| proyecto.join(ruta).is_file());
+            let enlazado = enlaza(texto, |ruta| red::desde(&proyecto, ruta).is_some_and(|ruta| ruta.is_file()));
             if let Some(enlazado) = &enlazado {
                 escrito.estado.update(cx, |estado, cx| estado.set_text(enlazado, cx));
             }
@@ -171,7 +172,7 @@ impl Conversacion {
         let (estado, texto) = (escrito.estado.clone(), texto.to_string());
         let este = cx.entity().downgrade();
         let de_aqui = este.clone();
-        let vista = TextView::new(&estado)
+        let vista = red::escrito(&estado)
             .stream_fade(!acabada && !cx.reduce_motion())
             .code_block_actions(move |bloque, _, cx| {
                 let id = format!("copia-codigo-{ix}-{}", bloque.span.map_or(0, |s| s.start));
@@ -183,9 +184,7 @@ impl Conversacion {
                 Some((ruta, punto)) => {
                     este.update(cx, |_, cx| cx.emit(AvisoHilo::Archivo(ruta, punto))).ok();
                 }
-                // Solo páginas: una respuesta no puede lanzar otros programas con un enlace.
-                None if enlace.starts_with("https://") || enlace.starts_with("http://") => cx.open_url(enlace),
-                None => {}
+                None => red::abre_pagina(enlace, cx),
             });
         self.marcado.con_formato(&estado, &texto, vista, cx)
     }

@@ -55,7 +55,7 @@ Es la segunda edición: el mismo programa, con otra cara, para aprender ciberseg
 ![Mr. Lup al empezar: una duna color brasa y un eclipse](brasa-inicio.png)
 
 ## Qué guarda
-Tus hilos y tus gustos, en tu ordenador. Si pones una clave, la guarda Windows, cifrada, y no Lup. Si tienes Discord abierto, en tu perfil sale que estás con Lup, con qué IA y cuántos hilos; nunca en qué carpeta ni de qué va. Se quita en Ajustes.
+Tus hilos y tus gustos, en tu ordenador. Si pones una clave, la guarda Windows, cifrada, y no Lup. Que en tu perfil de Discord salga que estás con Lup está apagado: si lo enciendes en Ajustes, dice con qué IA y cuántos hilos; nunca en qué carpeta ni de qué va.
 
 ## El código, a la vista
 Se puede leer entero, para que cualquiera compruebe qué hace con sus cuentas y sus archivos. Está hecho en Rust, y cómo está hecho se cuenta en [LEEME.md](LEEME.md). Para compilarlo sin cambios y comprobarlo hace falta Windows 11, [Rust](https://rustup.rs) y las herramientas de C++ de Visual Studio:

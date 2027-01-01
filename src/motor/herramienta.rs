@@ -6,6 +6,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::texto;
+use crate::red;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Clase {
@@ -115,10 +116,18 @@ pub fn describe(nombre: &str, entrada: &Value) -> Descripcion {
         "AskUserQuestion" => (Clase::Otra, "Te pregunta", String::new()),
         "ExitPlanMode" => (Clase::Otra, "Te enseña su plan", String::new()),
         "ToolSearch" => (Clase::Otra, "Prepara sus herramientas", String::new()),
+        // OpenCode, cuando quiere salir del proyecto.
+        FUERA_DEL_PROYECTO => {
+            let donde = ["parentDir", "filepath", "path"].into_iter().map(de).find(|donde| !donde.is_empty());
+            (Clase::Otra, "Sale del proyecto", donde.unwrap_or_default())
+        }
         _ => (Clase::Otra, "Usa", nombre_de_herramienta(nombre)),
     };
     Descripcion { clase, verbo: verbo.into(), objeto }
 }
+
+/// Como llama OpenCode a tocar una carpeta que no es la del proyecto.
+pub const FUERA_DEL_PROYECTO: &str = "external_directory";
 
 /// `mcp__supabase__run_sql` → «run sql de supabase».
 pub fn nombre_de_herramienta(nombre: &str) -> String {
@@ -182,7 +191,8 @@ const TOPE_COMPARA: u64 = 3 << 20;
 pub fn cambios_de_verdad(nombre: &str, entrada: &Value, proyecto: &Path) -> Vec<Cambio> {
     let mut cambios = cambios(nombre, entrada);
     let ("Write", [cambio]) = (nombre, &mut cambios[..]) else { return cambios };
-    let (sitio, ahora) = (proyecto.join(&cambio.ruta), texto(entrada, "content"));
+    let Some(sitio) = red::desde(proyecto, &cambio.ruta) else { return cambios };
+    let ahora = texto(entrada, "content");
     let cabe = |sitio: &Path| std::fs::metadata(sitio).map(|datos| datos.len() <= TOPE_COMPARA);
     match cabe(&sitio).and_then(|cabe| if cabe { std::fs::read(&sitio).map(Some) } else { Ok(None) }) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => cambio.como = Como::Nuevo,
