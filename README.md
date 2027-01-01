@@ -1,4 +1,4 @@
-<p align="center"><img src="lup.png" width="96" alt=""></p>
+<p align="center"><img src="lobo.png" width="96" alt=""></p>
 <h1 align="center">Lup</h1>
 <p align="center">Un sitio para trabajar con muchas IA a la vez.</p>
 <p align="center"><a href="https://github.com/imdaricky/lup/raw/main/Lup.zip"><b>Descargar para Windows</b></a></p>
@@ -7,9 +7,9 @@
 >
 > **Look, don't take.** The code is public so that you can check it is safe. You may not modify it, copy it or publish it, under this name or any other. [What you can and cannot do](PERMISSIONS.md)
 
-![La pantalla de empezar: una duna de noche, a la luz de la luna, y la línea donde se escribe](lup-inicio.png)
+![La pantalla de empezar: una duna de noche, a la luz de la luna, y la línea donde se escribe](noche-inicio.png)
 
-![Lup con varios chats a la vez, cada uno en su panel](lup-hilos.png)
+![Lup con varios chats a la vez, cada uno en su panel](noche-chats.png)
 
 - **Cada conversación es un hilo.** Abre varios y manda lo mismo a varias IA para comparar.
 - **Muchos chats a la vez, como en Arch.** Los paneles se colocan solos y se llevan con el teclado, en tres escritorios. De fondo, siempre, una duna de noche que se mueve.
@@ -31,9 +31,9 @@
 - **Terminal y cambios de git,** en la misma ventana.
 - **Es rápido:** está hecho en Rust y no lleva un navegador dentro.
 
-![El editor, con lo encontrado en los archivos a un lado y una pregunta sobre unas líneas](lup-editor.png)
+![El editor, con lo encontrado en los archivos a un lado y una pregunta sobre unas líneas](noche-editor.png)
 
-![Lo que ha cambiado cada IA en su copia, una al lado de otra](lup-comparar.png)
+![Lo que ha cambiado cada IA en su copia, una al lado de otra](noche-comparar.png)
 
 ## Cómo se abre
 1. Descarga el zip y saca la carpeta donde quieras. No hay que instalar nada.
@@ -52,7 +52,7 @@ Lup está rehecho desde su base, con otra cara. Aún no están todas las cosas d
 ## Mr. Lup
 Es la segunda edición: el mismo programa, con otra cara, para aprender ciberseguridad con una IA que te acompaña. Su código ya está aquí. Aún se está haciendo lo que tendrá de más, un laboratorio con su máquina virtual, y por eso todavía no hay descarga.
 
-![Mr. Lup al empezar: una duna color brasa y un eclipse](mrlup-inicio.png)
+![Mr. Lup al empezar: una duna color brasa y un eclipse](brasa-inicio.png)
 
 ## Qué guarda
 Tus hilos y tus gustos, en tu ordenador. Si pones una clave, la guarda Windows, cifrada, y no Lup. Si tienes Discord abierto, en tu perfil sale que estás con Lup, con qué IA y cuántos hilos; nunca en qué carpeta ni de qué va. Se quita en Ajustes.
