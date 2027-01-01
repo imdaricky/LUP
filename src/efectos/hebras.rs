@@ -1,5 +1,5 @@
 // Adapta a Rust un componente de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz,
-// bajo MIT + Commons Clause. No va bajo la licencia Apache-2.0 del resto: ver `src/efectos/LICENCIA-REACT-BITS.md`.
+// bajo MIT + Commons Clause. No va bajo la licencia del resto: ver `src/efectos/LICENCIA-REACT-BITS.md`.
 
 //! Las hebras de detrás del cuadro de empezar (del «Threads» de React Bits): entra una, la tuya, y
 //! al otro lado salen tantas azules como IA has elegido.

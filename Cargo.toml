@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Lup: un sitio para trabajar con muchas IA a la vez"
 publish = false
-license = "Apache-2.0"
+license-file = "LICENSE"
 
 [features]
 # Solo para las pruebas: deja manejar la ventana desde un programa y sacarle fotos.

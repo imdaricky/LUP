@@ -39,15 +39,17 @@ Hace falta Windows 11.
 ## Qué guarda
 Tus hilos y tus gustos, en tu ordenador. Si pones una clave, la guarda Windows, cifrada, y no Lup. Si tienes Discord abierto, en tu perfil sale que estás con Lup, con qué IA y cuántos hilos; nunca en qué carpeta ni de qué va. Se quita en Ajustes.
 
-## El código y cómo colaborar
-Lup está hecho en Rust. Hace falta Windows 11, [Rust](https://rustup.rs) y las herramientas de C++ de Visual Studio.
+## El código, a la vista
+El código de Lup se puede leer entero, para que cualquiera compruebe qué hace con sus cuentas y sus archivos. Está hecho en Rust, y cómo está hecho se cuenta en [LEEME.md](LEEME.md). Para compilarlo tal cual y comprobarlo hace falta Windows 11, [Rust](https://rustup.rs) y las herramientas de C++ de Visual Studio:
 
 ```sh
 ./compilar.sh run     # abrirlo
 ./compilar.sh test    # las pruebas
 ```
 
-Cómo está hecho, en [LEEME.md](LEEME.md). Para aportar, haz una copia del repositorio (*fork*), cambia lo que quieras y abre un *pull request*. Lo que aportes va bajo la misma licencia.
+**Mirarlo, sí; llevárselo, no.** No se puede publicar una versión modificada ni hacer otro programa a partir de este, con este nombre o con otro. Un *fork* de GitHub es una copia para mirar, no un proyecto tuyo. Lo que se puede y lo que no, en [PERMISSIONS.md](PERMISSIONS.md).
+
+Las ideas y los fallos, en Issues. No se acepta código de fuera.
 
 ## Licencia
-[Apache-2.0](LICENSE). Quedan fuera los [efectos adaptados de React Bits](src/efectos/LICENCIA-REACT-BITS.md), el nombre y el lobo: ver [NOTICE](NOTICE).
+[PolyForm Strict 1.0.0](LICENSE), con los permisos de [PERMISSIONS.md](PERMISSIONS.md): el programa lo puede usar cualquiera, también en el trabajo. Los [efectos adaptados de React Bits](src/efectos/LICENCIA-REACT-BITS.md), las letras y demás piezas de otros siguen con la suya: ver [NOTICE](NOTICE).

@@ -8,7 +8,7 @@ Estos archivos adaptan a Rust componentes gratuitos de [React Bits](https://gith
 - `src/efectos/mantener.rs` (HoldButton)
 - `src/esfuerzo.rs` (ElasticSlider)
 
-**No van bajo la licencia Apache-2.0 del resto de Lup.** Siguen bajo la suya, que va entera debajo: se pueden usar
+**No van bajo la licencia del resto de Lup.** Siguen bajo la suya, que va entera debajo: se pueden usar
 como parte de Lup, pero no venderlos ni repartirlos por separado, en un paquete o pasados a otro lenguaje.
 
 ---

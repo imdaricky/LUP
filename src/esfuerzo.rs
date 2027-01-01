@@ -1,5 +1,5 @@
 // Adapta a Rust un componente de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz,
-// bajo MIT + Commons Clause. No va bajo la licencia Apache-2.0 del resto: ver `src/efectos/LICENCIA-REACT-BITS.md`.
+// bajo MIT + Commons Clause. No va bajo la licencia del resto: ver `src/efectos/LICENCIA-REACT-BITS.md`.
 
 //! Cuánto piensa: una hebra que se lleva con el ratón. Cuanto más piensa, más hebras se le juntan y más se agitan; en los
 //! extremos cede como una goma. La idea del tacto es de «Elastic Slider», de React Bits (`LICENCIAS.md`).

@@ -1,5 +1,5 @@
 // Adapta a Rust un componente de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz,
-// bajo MIT + Commons Clause. No va bajo la licencia Apache-2.0 del resto: ver `src/efectos/LICENCIA-REACT-BITS.md`.
+// bajo MIT + Commons Clause. No va bajo la licencia del resto: ver `src/efectos/LICENCIA-REACT-BITS.md`.
 
 //! El hilo de la conversación, dibujado: el haz de cada chat, que pasa por encima del cuadro de escribir y por
 //! detrás del lobo, y cuenta lo que va pasando. La hebra azul es la voz de la IA.
