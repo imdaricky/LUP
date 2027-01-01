@@ -324,7 +324,7 @@ fn las_que_hay(elegidas: &[Ia], hay: &[Ia]) -> Vec<Fila> {
     let una = |(n, ia): (usize, &Ia)| {
         let detalle = format!("De {}", ia.ficha().de);
         Fila::nueva(IconName::MessageSquare, ia.nombre(), detalle, Some(AvisoSelector::Marca(*ia)))
-            .con_valor(format!("Alt {}", n + 1))
+            .con_valor(format!("Ctrl {}", n + 1))
             .marcada(elegidas.contains(ia))
     };
     hay.iter().enumerate().map(una).collect()
@@ -934,7 +934,7 @@ mod pruebas {
         let hay = [Ia::Claude, Ia::Copilot];
         let vistos = grupos(&Para::Quien(vec![Ia::Copilot]), &Capacidades::default(), &hay, "", false);
         assert_eq!(se_ve(&vistos), [
-            "En este ordenador: Claude (Alt 1), Copilot* (Alt 2)",
+            "En este ordenador: Claude (Ctrl 1), Copilot* (Ctrl 2)",
             "Se pueden conectar: Codex (Conectar), Antigravity (Conectar), OpenCode (Conectar), Grok (Conectar), \
              Gemini (Conectar)",
         ]);

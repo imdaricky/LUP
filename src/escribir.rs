@@ -15,6 +15,9 @@ use crate::tema::ConTintes as _;
 /// Lo que ocupa de ancho lo que se dice junto al lobo.
 const DICHO: f32 = 150.;
 
+/// Lo que el cuadro del kit deja siempre a la izquierda del texto: se quita, para que empiece donde la línea.
+const SANGRIA_DEL_KIT: f32 = 10.;
+
 /// El texto, sin su caja. Quien lo usa le añade lo que haga al pegar.
 pub fn texto(entrada: &Entity<TextareaState>) -> Textarea {
     Textarea::new(entrada).appearance(false).text_size(LETRA_DEL_CUADRO).line_height(LINEA_DEL_CUADRO).px_0()
@@ -65,7 +68,7 @@ impl Manda {
         div()
             .v_flex()
             .w_full()
-            .child(div().relative().w_full().pb_1().child(div().pr(px(hueco)).child(texto)).children(dice).child(lobo))
+            .child(div().relative().w_full().pb_1().child(div().ml(px(-SANGRIA_DEL_KIT)).pr(px(hueco)).child(texto)).children(dice).child(lobo))
             .child(Linea::en_su_sitio(linea))
     }
 }

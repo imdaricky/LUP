@@ -230,12 +230,9 @@ impl Conversacion {
                 .right(al_lado)
                 .top(encima)
                 .bottom(encima)
-                .rounded(crate::tema::esquina(11.))
-                .border_1()
-                .border_color(t.azul_letra().opacity(0.6 * queda))
-                .bg(t.azul().opacity(0.12 * queda))
-                .child(canvas(mide, |_, _, _, _| {}).absolute().size_full())
-                .children(efectos::vuelta(Some(encontrado.desde), crate::tema::esquina(11.).into(), t.azul_letra(), window, cx)),
+                .rounded(crate::tema::esquina(9.))
+                .bg(t.azul().opacity(0.18 * queda))
+                .child(canvas(mide, |_, _, _, _| {}).absolute().size_full()),
         )
     }
 }

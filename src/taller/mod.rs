@@ -10,6 +10,7 @@ mod comparar;
 mod copias;
 mod cuentas;
 mod discord;
+mod escritorios;
 mod esquema;
 mod huecos;
 mod lateral;
@@ -50,18 +51,19 @@ use crate::dicho::Leido;
 use crate::discord::Discord;
 use crate::esquema::Esquema;
 use crate::gasto;
-use crate::guardado::{self, Cuaderno, Gusto, HiloGuardado, HuecoGuardado, Memoria, Tema};
+use crate::guardado::{self, Cuaderno, EscritorioGuardado, Gusto, HiloGuardado, HuecoGuardado, Memoria, Tema};
 use crate::duna::{Ambiente, Duna};
+use crate::efectos::{Crestas, Regla};
 use crate::hilo::Estado;
 use crate::historial::Vieja;
 use crate::ias::{Ia, Instaladas};
 use crate::lanzador::{AvisoLanzador, Lanzador};
 use crate::lleno::Tope;
-use crate::mesa::{self, Donde, Mesa, reparte};
+use crate::mesa::{self, Donde, ESCRITORIOS, Mesa, reparte};
 use crate::motor::Limite;
 use crate::paleta::{AvisoPaleta, Eleccion, Paleta};
 use crate::pestanas::{Juntos, Pestanas};
-use crate::piezas::ahora;
+use crate::piezas::{ahora, asa};
 use crate::rastreo::Rastreo;
 use crate::repo::{self, Foto};
 use crate::selector::Selector;
@@ -72,6 +74,7 @@ use crate::ventana::Ventana;
 use archivos::Lista;
 use comparar::Comparar;
 use copias::EnMarcha;
+use escritorios::{Agranda, AlEscritorio, Manda};
 use pestanas::{PestanaAnterior, PestanaSiguiente, Tira};
 use repetidas::Repetidas;
 
@@ -134,6 +137,7 @@ pub fn teclas() -> Vec<KeyBinding> {
     ];
     teclas.extend(archivos::teclas());
     teclas.extend(pestanas::teclas());
+    teclas.extend(escritorios::teclas());
     const NUMEROS: [&str; 9] = ["ctrl-1", "ctrl-2", "ctrl-3", "ctrl-4", "ctrl-5", "ctrl-6", "ctrl-7", "ctrl-8", "ctrl-9"];
     teclas.extend(NUMEROS.iter().enumerate().map(|(n, tecla)| KeyBinding::new(tecla, Hueco(n), None)));
     // Dentro de un terminal estas son del programa; con mayúsculas siguen siendo de Lup.
@@ -183,7 +187,13 @@ pub struct Taller {
     lanzador: Option<Entity<Lanzador>>,
     repetidas: Repetidas<Option<WeakFocusHandle>>,
     cuerpo: Entity<ResizableState>,
-    anchos: Entity<ResizableState>,
+    /// Los de las columnas de cada escritorio.
+    anchos: [Entity<ResizableState>; ESCRITORIOS],
+    /// Solo se ve el panel que se tiene delante, aunque haya más.
+    agrandado: bool,
+    /// El borde de arriba de los paneles, y las marcas de la lista.
+    crestas: Entity<Crestas>,
+    regla: Entity<Regla>,
     /// Si no caben todas las columnas, la mesa corre de lado; y corre sola hasta la que se acaba de elegir.
     corre: ScrollHandle,
     a_la_vista: bool,
@@ -265,6 +275,7 @@ impl Taller {
         cx.set_global(memoria.ayuda.clone());
         Claves::abre(&memoria.proveedores, cx);
         let mesa = std::mem::take(&mut memoria.mesa);
+        let aparte = std::mem::take(&mut memoria.aparte);
         let mut este = Self {
             memoria,
             cuaderno,
@@ -274,7 +285,10 @@ impl Taller {
             lanzador: None,
             repetidas: Repetidas::default(),
             cuerpo: cx.new(|_| ResizableState::default()),
-            anchos: cx.new(|_| ResizableState::default()),
+            anchos: std::array::from_fn(|_| cx.new(|_| ResizableState::default())),
+            agrandado: false,
+            crestas: cx.new(|_| Crestas::default()),
+            regla: cx.new(|_| Regla::default()),
             corre: ScrollHandle::new(),
             a_la_vista: true,
             altos: HashMap::new(),
@@ -315,8 +329,10 @@ impl Taller {
         };
         este.pon_tema(window, cx);
         cx.observe(&este.cuerpo, |_, _, cx| cx.notify()).detach();
-        cx.observe(&este.anchos, |_, _, cx| cx.notify()).detach();
-        este.repone_la_mesa(mesa, window, cx);
+        for anchos in &este.anchos {
+            cx.observe(anchos, |_, _, cx| cx.notify()).detach();
+        }
+        este.repone_los_escritorios(mesa, aparte, window, cx);
         este.suscripciones = vec![
             Self::vigila_las_repetidas(cx),
             cx.observe_window_activation(window, Self::ventana_activa),
@@ -375,6 +391,31 @@ impl Taller {
         este
     }
 
+    /// Cada cosa en su escritorio, y delante el que se dejó.
+    fn repone_los_escritorios(
+        &mut self,
+        mesa: Vec<Vec<HuecoGuardado>>,
+        aparte: Vec<EscritorioGuardado>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let delante = self.memoria.escritorio.min(ESCRITORIOS - 1);
+        for otro in aparte.into_iter().filter(|otro| otro.cual < ESCRITORIOS && otro.cual != delante) {
+            self.mesa.pasa_a(otro.cual);
+            self.repone_la_mesa(otro.mesa, window, cx);
+        }
+        self.mesa.pasa_a(delante);
+        self.repone_la_mesa(mesa, window, cx);
+        if self.mesa.cuantos() == 0 {
+            let lanzador = self.el_lanzador(window, cx);
+            self.mesa.pone(Puesto::Lanzador(lanzador), Donde::Aqui);
+        }
+        let primero = self.mesa.huecos().next().map(|hueco| hueco.id);
+        if let Some(id) = primero {
+            self.enfoca(id, window, cx);
+        }
+    }
+
     fn repone_la_mesa(&mut self, mesa: Vec<Vec<HuecoGuardado>>, window: &mut Window, cx: &mut Context<Self>) {
         for columna in mesa {
             let mut donde = Donde::AlLado;
@@ -399,14 +440,16 @@ impl Taller {
                 donde = Donde::Debajo;
             }
         }
-        if self.mesa.cuantos() == 0 {
-            let lanzador = self.el_lanzador(window, cx);
-            self.mesa.pone(Puesto::Lanzador(lanzador), Donde::Aqui);
-        }
-        let primero = self.mesa.huecos().next().map(|hueco| hueco.id);
-        if let Some(id) = primero {
-            self.enfoca(id, window, cx);
-        }
+    }
+
+    /// Lo que hay en un escritorio, para la próxima vez.
+    fn lo_que_hay_en(&self, escritorio: usize, cx: &App) -> Vec<Vec<HuecoGuardado>> {
+        self.mesa
+            .columnas_de(escritorio)
+            .iter()
+            .map(|columna| columna.huecos.iter().filter_map(|hueco| para_guardar(&hueco.cosa, cx)).collect::<Vec<_>>())
+            .filter(|columna| !columna.is_empty())
+            .collect()
     }
 
     // -----------------------------------------------------------------------------------------
@@ -436,12 +479,12 @@ impl Taller {
     /// Devuelve si hay algo que contar: entonces la ventana no se puede cerrar aún, porque no se vería.
     fn escribe(&mut self, cx: &mut Context<Self>) -> bool {
         self.hay_que_guardar = false;
-        self.memoria.mesa = self
-            .mesa
-            .columnas()
-            .iter()
-            .map(|columna| columna.huecos.iter().filter_map(|hueco| para_guardar(&hueco.cosa, cx)).collect::<Vec<_>>())
-            .filter(|columna| !columna.is_empty())
+        self.memoria.escritorio = self.mesa.escritorio();
+        self.memoria.mesa = self.lo_que_hay_en(self.mesa.escritorio(), cx);
+        self.memoria.aparte = (0..ESCRITORIOS)
+            .filter(|cual| *cual != self.mesa.escritorio())
+            .map(|cual| EscritorioGuardado { cual, mesa: self.lo_que_hay_en(cual, cx) })
+            .filter(|otro| !otro.mesa.is_empty())
             .collect();
         let pestanas = self.los_archivos().map(|(_, pestanas)| pestanas);
         self.memoria.pestanas =
@@ -803,21 +846,24 @@ impl Taller {
     }
 
     fn pone(&mut self, puesto: Puesto, donde: Donde, window: &mut Window, cx: &mut Context<Self>) -> u64 {
-        let antes = self.mesa.columnas().len();
+        let antes = self.cuantas_columnas();
+        let donde = if donde == Donde::AlLado { self.donde_al_lado(window) } else { donde };
         let (id, _) = self.mesa.pone(puesto, donde);
-        if self.mesa.columnas().len() != antes {
-            self.iguala(cx);
-        }
+        self.agrandado = false;
+        self.iguala(antes, cx);
         self.enfoca(id, window, cx);
         self.guarda(cx);
         id
     }
 
-    /// Al cambiar el número de columnas se reparten a partes iguales.
-    fn iguala(&mut self, cx: &mut Context<Self>) {
-        self.anchos = cx.new(|_| ResizableState::default());
-        self.a_la_vista = true;
-        let quedan: HashSet<u64> = self.mesa.columnas().iter().map(|columna| columna.id).collect();
+    /// En el escritorio en el que cambia el número de columnas, se reparten a partes iguales.
+    fn iguala(&mut self, antes: [usize; ESCRITORIOS], cx: &mut Context<Self>) {
+        let ahora = self.cuantas_columnas();
+        for cual in (0..ESCRITORIOS).filter(|cual| antes[*cual] != ahora[*cual]) {
+            self.anchos[cual] = cx.new(|_| ResizableState::default());
+            self.a_la_vista = true;
+        }
+        let quedan: HashSet<u64> = self.mesa.todas_las_columnas().map(|columna| columna.id).collect();
         self.altos.retain(|id, _| quedan.contains(id));
     }
 
@@ -912,14 +958,15 @@ impl Taller {
     }
 
     fn quita_hueco(&mut self, hueco: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let antes = self.mesa.columnas().len();
+        let antes = self.cuantas_columnas();
         self.mesa.quita(hueco);
         if self.mesa.cuantos() == 0 {
             let lanzador = self.el_lanzador(window, cx);
             self.mesa.pone(Puesto::Lanzador(lanzador), Donde::Aqui);
         }
-        if self.mesa.columnas().len() != antes {
-            self.iguala(cx);
+        self.iguala(antes, cx);
+        if self.mesa.cuantos() < 2 {
+            self.agrandado = false;
         }
         if self.mesa.tapada() {
             // Se ha quitado desde la lista: aquí se sigue en el principio, si debajo queda algo más.
@@ -960,7 +1007,7 @@ impl Taller {
     ) {
         // Lo que se abre desde el lanzador va en su sitio, si tiene uno en la mesa.
         let abre = matches!(aviso, AvisoLanzador::Empieza { .. } | AvisoLanzador::Sigue(_));
-        if let Some(hueco) = self.mesa.busca(Puesto::es_el_lanzador).filter(|_| abre) {
+        if let Some(hueco) = self.mesa.busca_aqui(Puesto::es_el_lanzador).filter(|_| abre) {
             self.mesa.activa(hueco);
         }
         match aviso {
@@ -1006,10 +1053,11 @@ impl Taller {
         let primer_sitio = self.sitio_para_un_hilo();
         let ocupadas = self.mesa.columnas().len() - usize::from(primer_sitio == Donde::Aqui);
         let caben = ((ancho / ANCHO_COMODO) as usize).saturating_sub(ocupadas);
-        let reparto = reparte(ias.len(), caben);
+        // Si no salen iguales, la que va más holgada es la primera.
+        let reparto = reparte(ias.len(), caben).into_iter().rev();
         let mut quedan = ias.into_iter();
         let mut primero = None;
-        for (columna, cuantos) in reparto.into_iter().enumerate() {
+        for (columna, cuantos) in reparto.enumerate() {
             for (fila, (gusto, carpeta)) in quedan.by_ref().take(cuantos).enumerate() {
                 let id = self.apunta(gusto, carpeta, modo.clone());
                 if !self.despierta(id, window, cx) {
@@ -1208,7 +1256,7 @@ impl Taller {
         self.mirar_luego |= self.mirando;
         self.mira_el_proyecto(cx);
         self.repasa_lo_comparado(cx);
-        let puestos: Vec<Puesto> = self.mesa.huecos().map(|hueco| hueco.cosa.clone()).collect();
+        let puestos: Vec<Puesto> = self.mesa.todos().map(|hueco| hueco.cosa.clone()).collect();
         for puesto in puestos {
             match puesto {
                 Puesto::Archivos(pestanas, _) => pestanas
@@ -1286,7 +1334,7 @@ impl Taller {
             AvisoArchivo::Pregunta { guardado } => este.pregunta_por(archivo, *guardado, window, cx),
             AvisoArchivo::Guardado => {
                 este.mira_el_proyecto(cx);
-                for puesto in este.mesa.huecos().map(|hueco| hueco.cosa.clone()).collect::<Vec<_>>() {
+                for puesto in este.mesa.todos().map(|hueco| hueco.cosa.clone()).collect::<Vec<_>>() {
                     if let Puesto::Cambios(_, cambios) = puesto {
                         cambios.update(cx, |cambios, cx| cambios.repasa(cx));
                     }
@@ -1339,7 +1387,7 @@ impl Taller {
 
     /// La ventana de cambios de esa carpeta, puesta delante. Si no está, se abre al lado.
     fn los_cambios_de(&mut self, proyecto: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Entity<Cambios> {
-        let ya = self.mesa.huecos().find_map(|hueco| match &hueco.cosa {
+        let ya = self.mesa.todos().find_map(|hueco| match &hueco.cosa {
             Puesto::Cambios(otro, cambios) if *otro == proyecto => Some((hueco.id, cambios.clone())),
             _ => None,
         });
@@ -1451,7 +1499,8 @@ impl Taller {
             // En el principio ya se está donde se empieza uno; comparando, se va a él.
             return self.al_principio(&AlPrincipio, window, cx);
         }
-        if let Some(hueco) = self.mesa.busca(Puesto::es_el_lanzador) {
+        if let Some(hueco) = self.mesa.busca_aqui(Puesto::es_el_lanzador) {
+            self.agrandado = false;
             return self.enfoca(hueco, window, cx);
         }
         let lanzador = self.el_lanzador(window, cx);
@@ -1513,13 +1562,11 @@ impl Taller {
     }
 
     fn al_mover(&mut self, a_la_derecha: bool, cx: &mut Context<Self>) {
-        let antes = self.mesa.columnas().len();
+        let antes = self.cuantas_columnas();
         if let Some(id) = self.mesa.activo().map(|hueco| hueco.id)
             && self.mesa.mueve(id, a_la_derecha)
         {
-            if self.mesa.columnas().len() != antes {
-                self.iguala(cx);
-            }
+            self.iguala(antes, cx);
             self.a_la_vista = true;
             self.guarda(cx);
         }
@@ -1591,6 +1638,9 @@ impl Taller {
                 Mando::LetraMas => self.cambia_letra(1., window, cx),
                 Mando::LetraMenos => self.cambia_letra(-1., window, cx),
                 Mando::CierraHueco => self.al_cerrar_hueco(&CierraHueco, window, cx),
+                Mando::Agranda => self.al_agrandar(&Agranda, window, cx),
+                Mando::Escritorio(cual) => self.al_escritorio(&AlEscritorio(cual), window, cx),
+                Mando::Manda(cual) => self.al_mandar(&Manda(cual), window, cx),
             },
         }
     }
@@ -1699,6 +1749,8 @@ impl Taller {
 impl Render for Taller {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         capas::empieza(cx);
+        self.regla.update(cx, |regla, _| regla.empieza());
+        self.crestas.update(cx, |crestas, _| crestas.empieza());
         Duna::pon(self.ambiente(cx), cx);
         let t = cx.t();
         let delante = match (&self.comparando, self.lanzador.clone()) {
@@ -1735,6 +1787,10 @@ impl Render for Taller {
             .on_action(cx.listener(|este, _: &BuscaArchivo, window, cx| este.abre_paleta(true, window, cx)))
             .on_action(cx.listener(|este, _: &LetraMas, window, cx| este.cambia_letra(1., window, cx)))
             .on_action(cx.listener(|este, _: &LetraMenos, window, cx| este.cambia_letra(-1., window, cx)))
+            .on_action(cx.listener(Self::al_escritorio))
+            .on_action(cx.listener(Self::al_mandar))
+            .on_action(cx.listener(Self::al_ir_hacia))
+            .on_action(cx.listener(Self::al_agrandar))
             .on_action(cx.listener(|este, _: &MueveDerecha, _, cx| este.al_mover(true, cx)))
             .on_action(cx.listener(|este, _: &MueveIzquierda, _, cx| este.al_mover(false, cx)))
             .child(self.barra(window, cx))
@@ -1742,6 +1798,7 @@ impl Render for Taller {
                 div().flex_1().min_h_0().child(
                     h_resizable("cuerpo")
                         .with_state(&self.cuerpo)
+                        .with_handle_appearance(asa())
                         .when_some(lateral, |cuerpo, lateral| {
                             cuerpo.child(
                                 resizable_panel().size(px(270.)).size_range(px(210.)..px(460.)).fixed().child(lateral),

@@ -23,7 +23,7 @@ impl Conversacion {
             self.fila(ix, window, cx);
         }
         if piezas.contains(&TARJETA) {
-            self.tarjeta(window, cx);
+            self.tarjeta(cx);
             self.tarjeta_de_volver(cx);
         }
         if let Some(ix) = abre {

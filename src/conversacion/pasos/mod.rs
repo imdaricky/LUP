@@ -240,14 +240,12 @@ impl Conversacion {
                 .cursor_pointer()
                 .rounded(esquina(14.))
                 .overflow_hidden()
-                .border_1()
-                .border_color(t.hebra())
-                .hover(|caja| caja.border_color(t.hebra_fuerte()))
+                .hover(|caja| caja.opacity(0.9))
                 .child(
                     img(mini.imagen)
                         .w(px((mini.ancho * encoge).floor()))
                         .h(px((mini.alto * encoge).floor()))
-                        .rounded(esquina(13.)),
+                        .rounded(esquina(14.)),
                 )
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(AvisoHilo::Archivo(ruta.clone(), None))));
             if !moverse {
@@ -283,13 +281,12 @@ impl Conversacion {
     }
 
     /// Las que mandó la persona con ese mensaje, si fue desde aquí.
-    pub(super) fn las_mandadas(&self, ix: usize, cx: &App) -> Option<Div> {
+    pub(super) fn las_mandadas(&self, ix: usize) -> Option<Div> {
         let Some(Pieza::Persona { texto, cuando: Some(cuando), .. }) = self.la_charla().piezas.get(ix) else { return None };
         let suyas = self.mandadas.get(&(*cuando, texto.clone()))?;
-        let borde = cx.t().hebra();
         Some(div().flex().flex_wrap().gap_2().children(suyas.iter().map(|una| {
-            div().rounded(esquina(10.)).overflow_hidden().border_1().border_color(borde).child(
-                img(una.0.clone()).h(px(170.)).max_w(px(340.)).object_fit(ObjectFit::Contain).rounded(esquina(9.)),
+            div().rounded(esquina(10.)).overflow_hidden().child(
+                img(una.0.clone()).h(px(170.)).max_w(px(340.)).object_fit(ObjectFit::Contain).rounded(esquina(10.)),
             )
         })))
     }
@@ -422,7 +419,7 @@ impl Conversacion {
     /// La ventanita de un paso: su línea de arriba y, debajo, lo que se le ponga.
     fn ventanita(&self, cx: &App) -> Div {
         let t = cx.t();
-        div().v_flex().rounded(crate::tema::esquina(9.)).border_1().border_color(t.hebra()).bg(t.hondo()).overflow_hidden()
+        div().v_flex().rounded(crate::tema::esquina(9.)).bg(t.hundido()).overflow_hidden()
     }
 
     /// La línea de arriba: qué hace y con qué. Al pulsarla se abre o se pliega lo de debajo.
@@ -595,9 +592,7 @@ impl Conversacion {
                     .w(px((mini.ancho * encoge).floor()))
                     .h(px((mini.alto * encoge).floor()))
                     .flex_none()
-                    .rounded(crate::tema::esquina(6.))
-                    .border_1()
-                    .border_color(t.hebra()),
+                    .rounded(crate::tema::esquina(6.)),
             )
             .child(div().text_xs().text_color(t.lana_tenue()).child(format!("{} × {}", mini.mide.0, mini.mide.1)))
     }

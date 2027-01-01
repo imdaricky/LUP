@@ -5,26 +5,51 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::resizable::{ResizableState, h_resizable, resizable_panel, v_resizable};
-use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
+use gpui_kit::component::{Icon, StyledExt as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::pestanas::boton_de_guardar;
+use super::escritorios::Agranda;
 use super::{Puesto, Taller, Vivo};
+use crate::conversacion::LADO;
 use crate::copias::Copias;
-use crate::hilo::glifo;
+use crate::efectos::Crestas;
+use crate::hilo::Estado;
 use crate::ias::Ia;
 use crate::mesa::corre_hasta;
-use crate::piezas::{boton, nombre_de, ruta_corta};
-use crate::tema::ConTintes as _;
+use crate::piezas::{asa, boton, nombre_de, ruta_corta};
+use crate::tema::{ConTintes as _, esquina, titular};
 
 /// Lo mínimo para que en una columna se pueda leer y escribir.
 const COLUMNA: f32 = 300.;
-/// Cuánto tapan la duna los huecos, para que se lea bien lo que llevan.
+/// Cuánto tapan la duna los huecos, para que se lea bien lo que llevan. El que se tiene delante, un poco más.
 const TAPA: f32 = 0.86;
+const TAPA_DETRAS: f32 = 0.78;
+/// Lo que la tapa un chat solo donde se junta con la lista. De ahí a la derecha se va cerrando.
+pub(super) const JUNTO: f32 = 0.34;
+/// La mitad de lo que se separan: ahí se ve la duna.
+const HILERA: f32 = 7.;
+/// Con eso, lo que lleva un panel empieza donde empiezan los escritorios de la barra.
+const MARGEN: Pixels = px(HILERA);
 
 impl Taller {
+    /// Al lado de la lista se ve la noche sin nada encima: al empezar, o entre varios paneles.
+    pub(super) fn empieza_la_noche(&self) -> bool {
+        self.mesa.cuantos() != 1 || matches!(self.mesa.activo().map(|hueco| &hueco.cosa), Some(Puesto::Lanzador(_)))
+    }
+
     pub(super) fn pinta_la_mesa(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.mesa.cuantos() == 1 || self.agrandado {
+            // Uno solo, o el que se ha agrandado.
+            let solo = self.mesa.cuantos() == 1;
+            let Some(hueco) = self.mesa.activo().map(|hueco| (hueco.id, hueco.cosa.clone())) else {
+                return Empty.into_any_element();
+            };
+            let dentro = self.hueco(hueco.0, &hueco.1, solo, cx);
+            let caja = div().size_full();
+            return if solo { caja } else { caja.px(MARGEN).pb(px(HILERA)) }.child(dentro).into_any_element();
+        }
         self.corre_a_la_activa(window, cx);
         for columna in self.mesa.columnas() {
             if !self.altos.contains_key(&columna.id) {
@@ -33,32 +58,39 @@ impl Taller {
                 self.altos.insert(columna.id, altos);
             }
         }
-        let solo = self.mesa.cuantos() == 1;
         let columnas: Vec<AnyElement> = self
             .mesa
             .columnas()
             .iter()
             .map(|columna| {
                 let huecos: Vec<AnyElement> =
-                    columna.huecos.iter().map(|hueco| self.hueco(hueco.id, &hueco.cosa, solo, cx)).collect();
+                    columna.huecos.iter().map(|hueco| self.hueco(hueco.id, &hueco.cosa, false, cx)).collect();
                 v_resizable(("columna", columna.id))
                     // El número de huecos va en la clave: al cambiar, se vuelven a repartir.
                     .with_state(&self.altos[&columna.id])
+                    .with_handle_appearance(asa())
                     .children(huecos.into_iter().map(|hueco| resizable_panel().size_range(px(120.)..Pixels::MAX).child(hueco)))
                     .into_any_element()
             })
             .collect();
         let ancho = px(COLUMNA * columnas.len() as f32);
         let mesa = h_resizable("mesa")
-            .with_state(&self.anchos)
+            .with_state(&self.anchos[self.mesa.escritorio()])
+            .with_handle_appearance(asa())
             .children(columnas.into_iter().map(|columna| resizable_panel().size_range(px(COLUMNA)..Pixels::MAX).child(columna)));
         div()
-            .id("mesa-entera")
             .size_full()
-            .overflow_x_scroll()
-            .restrict_scroll_to_axis()
-            .track_scroll(&self.corre)
-            .child(div().size_full().min_w(ancho).child(mesa))
+            .px(MARGEN)
+            .pb(px(HILERA))
+            .child(
+                div()
+                    .id("mesa-entera")
+                    .size_full()
+                    .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
+                    .track_scroll(&self.corre)
+                    .child(div().size_full().min_w(ancho).child(mesa)),
+            )
             .into_any_element()
     }
 
@@ -90,7 +122,7 @@ impl Taller {
     /// El ancho de cada columna. Hasta que se pintan, el que les toca.
     fn lo_que_miden(&self, cx: &App) -> Vec<Pixels> {
         let cuantas = self.mesa.columnas().len();
-        let medidas = self.anchos.read(cx).sizes();
+        let medidas = self.anchos[self.mesa.escritorio()].read(cx).sizes();
         if medidas.len() == cuantas {
             return medidas.to_vec();
         }
@@ -129,33 +161,40 @@ impl Taller {
             }
             _ => Some(self.cabecera(id, puesto, activo, solo, cx).into_any_element()),
         };
-        div()
+        let caja = div()
             .id(("hueco", id))
             .v_flex()
             .size_full()
-            .map(|hueco| match (solo, puesto) {
+            .capture_any_mouse_down(cx.listener(move |este, _, window, cx| este.activa_hueco(id, window, cx)));
+        let lleva = div().v_flex().flex_1().min_h_0().children(arriba).child(div().flex_1().min_h_0().child(dentro));
+        if solo {
+            let lleva = match puesto {
                 // Al empezar, la noche se ve entera; con un chat, se va cerrando desde la lista.
-                (true, Puesto::Lanzador(_)) => hueco.bg(t.nada()),
-                (true, _) => hueco.bg(linear_gradient(
+                Puesto::Lanzador(_) => lleva.bg(t.nada()),
+                _ => lleva.bg(linear_gradient(
                     90.,
-                    linear_color_stop(t.fondo(0.30), 0.),
-                    linear_color_stop(t.fondo(TAPA), 0.16),
+                    linear_color_stop(t.fondo(if self.memoria.lateral { JUNTO } else { TAPA }), 0.),
+                    linear_color_stop(t.fondo(TAPA), 0.2),
                 )),
-                _ => hueco.bg(t.fondo(TAPA)),
-            })
-            .capture_any_mouse_down(cx.listener(move |este, _, window, cx| este.activa_hueco(id, window, cx)))
-            .children(arriba)
-            .child(div().flex_1().min_h_0().child(dentro))
+            };
+            return caja.child(lleva).into_any_element();
+        }
+        // Su borde de arriba es la cresta de una duna, que avanza mientras trabaja.
+        let fondo = t.fondo(if activo { TAPA } else { TAPA_DETRAS });
+        let trabaja = matches!(puesto, Puesto::Hilo(hilo) if self.estado(*hilo, cx) == Estado::Trabaja);
+        caja.p(px(HILERA))
+            .pt_0()
+            .child(Crestas::borde(&self.crestas, id, trabaja, activo, fondo, cx))
+            .child(lleva.bg(fondo).rounded_b(esquina(14.)).overflow_hidden())
             .into_any_element()
     }
 
     fn cabecera(&self, id: u64, puesto: &Puesto, activo: bool, solo: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        const RENGLON: Rems = rems(1.5);
+        const RENGLON: Rems = rems(1.6);
         let t = cx.t();
-        let icono = |icono: IconName| Icon::new(icono).small().text_color(t.lana_tenue()).into_any_element();
         // Lo que acompaña al título se quita si no caben los dos. Lo que hay que saber, no.
-        let (dibujo, titulo, de_mas, importa) = match puesto {
-            Puesto::Lanzador(_) => (icono(IconName::SquarePen), "Hilo nuevo".to_string(), None, None),
+        let (titulo, de_mas, importa) = match puesto {
+            Puesto::Lanzador(_) => ("Hilo nuevo".to_string(), None, None),
             Puesto::Archivos(pestanas, _) => {
                 let archivo = pestanas.activa().read(cx);
                 let ruta = &archivo.ruta;
@@ -168,19 +207,13 @@ impl Taller {
                 let carpeta = copia.map(|copia| format!("en la copia de {}", copia.de)).or(carpeta);
                 let sin_guardar = archivo.sin_guardar.then(|| ("Sin guardar".to_string(), t.lana_tenue()));
                 let carpeta = carpeta.filter(|_| sin_guardar.is_none());
-                (icono(IconName::FileText), nombre_de(ruta), carpeta, sin_guardar)
+                (nombre_de(ruta), carpeta, sin_guardar)
             }
-            Puesto::Cambios(proyecto, _) => (
-                icono(IconName::GitCompareArrows),
-                "Cambios".to_string(),
-                Some(nombre_de(proyecto)),
-                None,
-            ),
-            Puesto::Esquema(hilo, _) => (icono(IconName::Workflow), "Esquema".to_string(), Some(self.titulo(*hilo, cx)), None),
+            Puesto::Cambios(proyecto, _) => ("Cambios".to_string(), Some(nombre_de(proyecto)), None),
+            Puesto::Esquema(hilo, _) => ("Esquema".to_string(), Some(self.titulo(*hilo, cx)), None),
             Puesto::Hilo(hilo) => {
                 let estado = self.estado(*hilo, cx);
                 let ia = self.guardado(*hilo).map_or(Ia::Terminal, |hilo| hilo.ia);
-                let color = estado.color(&t);
                 let palabra = Some(self.palabra(*hilo, cx)).filter(|palabra| !palabra.is_empty());
                 let titulo = self.titulo(*hilo, cx);
                 let copia = self.guardado(*hilo).and_then(|hilo| Copias::de(&hilo.proyecto, cx));
@@ -194,42 +227,46 @@ impl Taller {
                     (false, Some(en_copia)) => Some(format!("{}, {en_copia}", ia.nombre())),
                     (false, None) => Some(ia.nombre().to_string()),
                 };
-                (glifo(estado, color, cx).into_any_element(), titulo, con_quien, palabra.map(|palabra| (palabra, color)))
+                (titulo, con_quien, palabra.map(|palabra| (palabra, estado.color(&t))))
             }
         };
         // Que trabaja en una copia hay que verlo: si hay sitio, antes se corta el título.
-        let ancha = || self.columna_de_un_hueco(id).is_some_and(|cual| self.lo_que_miden(cx)[cual] >= px(560.));
+        let ancha = || self.agrandado || self.columna_de_un_hueco(id).is_some_and(|cual| self.lo_que_miden(cx)[cual] >= px(560.));
         let suyo = if let Puesto::Hilo(hilo) = puesto { self.guardado(*hilo) } else { None };
         let en_copia = suyo.is_some_and(|hilo| Copias::de(&hilo.proyecto, cx).is_some());
         let (de_mas, que_se_vea) = if en_copia && ancha() { (None, de_mas) } else { (de_mas, None) };
-        // Una hebra azul recorre el borde del hueco en el que estás.
-        let borde = if activo && !solo { t.azul() } else { t.hebra() };
+        // Con un chat solo y la lista a la vista, ya se lee dos veces: en la lista y en lo primero que pediste.
+        let ya_se_lee = solo && self.memoria.lateral && matches!(puesto, Puesto::Hilo(_)) && suyo.is_some_and(|hilo| hilo.ia.conversa());
+        let (de_mas, importa) = if ya_se_lee { (None, None) } else { (de_mas, importa) };
         let archivos = if let Puesto::Archivos(pestanas, _) = puesto { Some(pestanas) } else { None };
         let de_paso = archivos.filter(|pestanas| pestanas.todas()[0].de_paso).map(|pestanas| pestanas.activa().clone());
+        let varios = self.mesa.cuantos() > 1;
         div()
             .id(("cabecera", id))
             .group("cabecera")
             .relative()
             .h_flex()
             .flex_none()
-            .h(px(40.))
-            .pl_4()
-            .pr_2()
+            .h(px(42.))
+            .pl(LADO)
+            .pr_4()
             .gap_2()
             .on_aux_click(cx.listener(move |este, clic: &ClickEvent, window, cx| {
                 if clic.is_middle_click() {
                     este.cierra_hueco(id, window, cx);
                 }
             }))
-            .when_some(de_paso.clone(), |fila, archivo| {
-                fila.on_click(cx.listener(move |este, clic: &ClickEvent, _, cx| {
-                    if clic.click_count() > 1 {
-                        este.se_queda(&archivo);
-                        este.guarda(cx);
+            .on_click(cx.listener(move |este, clic: &ClickEvent, window, cx| {
+                if clic.click_count() > 1 {
+                    match &de_paso {
+                        Some(archivo) => {
+                            este.se_queda(archivo);
+                            este.guarda(cx);
+                        }
+                        None => este.al_agrandar(&Agranda, window, cx),
                     }
-                }))
-            })
-            .child(div().h_flex().justify_center().w(px(22.)).flex_none().child(dibujo))
+                }
+            }))
             .child(
                 // Lo que no cabe salta al renglón de abajo, que no se ve.
                 div()
@@ -237,20 +274,23 @@ impl Taller {
                     .flex_wrap()
                     .items_center()
                     .content_start()
-                    .gap_x_2()
+                    .gap_x_3()
                     .min_w_0()
                     .h(RENGLON)
                     .line_height(RENGLON)
                     .overflow_hidden()
-                    .child(
-                        div()
-                            .max_w_full()
-                            .truncate()
-                            .when(de_paso.is_some(), |titulo| titulo.italic())
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(if activo { t.lana() } else { t.lana_media() })
-                            .child(titulo),
-                    )
+                    .when(!ya_se_lee, |letrero| {
+                        letrero.child(
+                            div()
+                                .max_w_full()
+                                .truncate()
+                                .when(archivos.is_some_and(|pestanas| pestanas.todas()[0].de_paso), |titulo| titulo.italic())
+                                .font_family(titular())
+                                .text_size(rems(1.12))
+                                .text_color(if activo { t.lana() } else { t.lana_media() })
+                                .child(titulo),
+                        )
+                    })
                     .children(de_mas.map(|texto| {
                         div().max_w_full().truncate().text_sm().text_color(t.lana_tenue()).child(texto)
                     })),
@@ -262,16 +302,15 @@ impl Taller {
             .when_some(if let Puesto::Hilo(hilo) = puesto { Some(*hilo) } else { None }, |fila, hilo| {
                 let este = cx.entity().downgrade();
                 let copia = self.guardado(hilo).and_then(|hilo| Self::copia_de(hilo, cx)).cloned();
-                let cabe = self.columna_de_un_hueco(id).is_some_and(|cual| self.lo_que_miden(cx)[cual] >= px(480.));
-                let conmutador = self.conmutador(id, hilo, cabe, cx);
+                let conmutador = self.conmutador(id, hilo, cx);
                 fila.children(conmutador)
                     .children(copia.map(|copia| {
                     let varias = Copias::del_encargo(copia.encargo, cx).len() > 1;
                     Button::new(("copia", id))
                         .ghost()
                         .xsmall()
-                        .icon(Icon::new(IconName::GitCompareArrows))
-                        .label(if varias { "Comparar" } else { "Ver su copia" })
+                        .child(div().text_sm().text_color(t.lana_media()).child(if varias { "Comparar" } else { "Ver su copia" }))
+                        .accessibility_label(if varias { "Comparar" } else { "Ver su copia" })
                         .tooltip(if varias {
                             "Ver juntas las copias del proyecto y quedarte con una"
                         } else {
@@ -288,11 +327,20 @@ impl Taller {
                     ),
                 )
             })
+            .when(varios, |fila| {
+                let (icono, nombre) = match self.agrandado {
+                    true => (IconName::Minimize2, "Volver a verlos todos (Alt F)"),
+                    false => (IconName::Maximize2, "Agrandar este panel (Alt F)"),
+                };
+                fila.child(boton(("agranda", id), icono, nombre).on_click(cx.listener(move |este, _, window, cx| {
+                    este.activa_hueco(id, window, cx);
+                    este.al_agrandar(&Agranda, window, cx);
+                })))
+            })
             .child(
                 boton(("cierra", id), IconName::X, "Cerrar este panel (Ctrl W)")
                     .on_click(cx.listener(move |este, _, window, cx| este.cierra_hueco(id, window, cx))),
             )
-            .child(div().absolute().left_0().right_0().bottom_0().h(px(1.)).bg(borde))
     }
 
     /// Lo que se puede hacer con un hilo, igual desde su cabecera que desde la lista.

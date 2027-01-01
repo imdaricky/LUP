@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui_kit::*;
 
-use super::{acerca, suave};
+use super::{acerca, halo, suave};
 use crate::marca::{self, Cara};
 use crate::tema::{ConTintes as _, Tintes};
 
@@ -115,25 +115,26 @@ impl Asomado {
         // De ahí para abajo está detrás.
         let asoma = Bounds::from_corners(zona.origin, point(zona.right(), px(encaja(borde))));
         window.with_content_mask(Some(ContentMask { bounds: asoma }), |window| {
+            self.pinta_su_luz(esquina, lado, t, window);
             window.paint_image(zona, zona, Corners::default(), cuerpo.clone(), 0, false).ok();
             self.pinta_el_ojo(esquina, lado, t, window);
         });
     }
 
-    /// Cuelga de la ceja, y al parpadear el párpado de abajo sube hasta ella. Atento, brilla.
-    fn pinta_el_ojo(&self, esquina: Point<f32>, lado: f32, t: &Tintes, window: &mut Window) {
-        let abierto = self.abierto();
-        let en = |(x, y): Punto| {
-            let (x, y) = ((x - de_frente::DESDE.0) * lado / de_frente::MIDE, (y - de_frente::DESDE.1) * lado / de_frente::MIDE);
-            point(px(esquina.x + x), px(esquina.y + y))
-        };
-        let brilla = ((abierto - 0.5) * 2.).clamp(0., 1.);
-        for (mide, luz) in [(0.30, 0.10), (0.19, 0.16)] {
-            let radio = px(lado * mide * brilla);
-            let caja = Bounds::centered_at(en(de_frente::CENTRO), size(radio * 2., radio * 2.));
-            window.paint_quad(fill(caja, t.azul().opacity(luz * brilla)).corner_radii(radio));
+    /// Atento, el ojo brilla: la luz le sale por detrás y se pierde alrededor, sin mancharle la cara.
+    fn pinta_su_luz(&self, esquina: Point<f32>, lado: f32, t: &Tintes, window: &mut Window) {
+        let brilla = ((self.abierto() - 0.5) * 2.).clamp(0., 1.);
+        if brilla > 0.01 {
+            let radio = px(lado * 0.10);
+            let caja = Bounds::centered_at(sitio(de_frente::CENTRO, esquina, lado), size(radio * 2., radio * 2.));
+            window.paint_drop_shadows(caja, Corners::all(radio), &[halo(t.azul().opacity(0.75 * brilla), lado * 0.34)]);
         }
-        let borde = de_frente::ojo(abierto);
+    }
+
+    /// Cuelga de la ceja, y al parpadear el párpado de abajo sube hasta ella.
+    fn pinta_el_ojo(&self, esquina: Point<f32>, lado: f32, t: &Tintes, window: &mut Window) {
+        let en = |punto: Punto| sitio(punto, esquina, lado);
+        let borde = de_frente::ojo(self.abierto());
         let Some((primero, siguen)) = borde.split_first() else { return };
         let mut camino = PathBuilder::fill();
         camino.move_to(en(*primero));
@@ -146,6 +147,12 @@ impl Asomado {
 }
 
 type Punto = (f32, f32);
+
+/// Dónde cae en la ventana un punto del dibujo.
+fn sitio((x, y): Punto, esquina: Point<f32>, lado: f32) -> Point<Pixels> {
+    let pasa = |valor: f32, desde: f32| (valor - desde) * lado / de_frente::MIDE;
+    point(px(esquina.x + pasa(x, de_frente::DESDE.0)), px(esquina.y + pasa(y, de_frente::DESDE.1)))
+}
 
 /// El ojo, con los números de `recursos/marca/de-frente.svg`.
 mod de_frente {

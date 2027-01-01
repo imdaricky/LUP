@@ -78,7 +78,7 @@ fn como_ha_quedado(vuelta: &Vuelta) -> String {
 
 fn caja(cx: &App) -> Div {
     let t = cx.t();
-    div().v_flex().w_full().rounded(crate::tema::esquina(11.)).border_1().border_color(t.hebra()).bg(t.hondo()).text_sm()
+    div().v_flex().w_full().rounded(crate::tema::esquina(9.)).bg(t.hundido()).text_sm()
 }
 
 /// Una sola línea, con sus botones a la derecha.
@@ -295,8 +295,7 @@ impl Conversacion {
                         .mt_1()
                         .mb_2()
                         .rounded(crate::tema::esquina(7.))
-                        .border_1()
-                        .border_color(t.hebra())
+                        .bg(t.hundido())
                         .overflow_x_scroll()
                         .child(lineas(&archivo.cambio, &self.marcado, cx)),
                 )

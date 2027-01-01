@@ -1,8 +1,10 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Piezas pequeñas que se repiten en varias pantallas.
 
+use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use gpui_kit::base::{ResizeHandleRenderer, ResizeHandleState};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _};
@@ -49,6 +51,21 @@ pub fn boton(id: impl Into<ElementId>, icono: IconName, nombre: impl Into<Shared
         .icon(Icon::new(icono))
         .tooltip(nombre.clone())
         .accessibility_label(nombre)
+}
+
+/// Lo que se ve al agarrar lo que hay entre dos paneles para cambiarlos de tamaño. Quieto, nada: entre ellos está la
+/// duna.
+pub fn asa() -> ResizeHandleRenderer {
+    Rc::new(|asa, _, cx| {
+        let color = match asa.state() {
+            // Sin nada, el kit pinta su raya.
+            ResizeHandleState::Idle => transparent_black(),
+            ResizeHandleState::Hovered => cx.t().lana_media().opacity(0.5),
+            ResizeHandleState::Pressed | ResizeHandleState::Dragging => cx.t().azul_letra(),
+        };
+        let raya = div().flex_none().bg(color);
+        Some(if asa.axis() == Axis::Horizontal { raya.w(px(1.)).h_full() } else { raya.h(px(1.)).w_full() }.into_any_element())
+    })
 }
 
 /// Una fila entera que se pulsa: se cuenta como botón, y con su nombre, a quien usa un lector de pantalla.

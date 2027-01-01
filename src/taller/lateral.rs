@@ -7,78 +7,110 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{Icon, Selectable as _, Sizable as _, StyledExt as _};
+use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{BuscaEnTodos, Taller, Vista, Vivo};
+use super::huecos::JUNTO;
+use super::{BuscaEnTodos, Puesto, Taller, Vista, Vivo};
 use crate::copias::{Copia, Copias};
 use crate::disco::Clase;
 use crate::discord::Discord;
 use crate::guardado::{HiloGuardado, Tema};
-use crate::hilo::{Estado, glifo};
+use crate::efectos::{Marca, Regla};
+use crate::hilo::Estado;
 use crate::gasto;
 use crate::ias::Ia;
 use crate::paleta::{Cosa, Dibujo, Eleccion, Grupo, Mando};
 use crate::piezas::{Pulsable as _, boton, hace, nombre_de};
 use crate::selector::colgador;
-use crate::tema::ConTintes as _;
+use crate::tema::{ConTintes as _, Tintes};
 
 /// Los hilos que se ven de cada carpeta antes de pedir más.
 const DE_ENTRADA: usize = 9;
+/// Lo que mide un renglón, y dónde empieza su letra: antes va la marca.
+const RENGLON: f32 = 38.;
+const SANGRIA: f32 = 52.;
+/// Los números de los renglones de arriba en la regla: los de los hilos no llegan tan lejos.
+const FIJOS: u64 = u64::MAX - 8;
+const EL_RENGLON: &str = "renglon";
+
+fn puesta(si: bool) -> Marca {
+    Marca { sale: f32::from(si), estado: Estado::Quieta }
+}
+
+/// Lo que dice un renglón. El de lo que se tiene delante va en blanco y un poco más adentro.
+fn rotulo(texto: impl Into<SharedString>, puesto: bool, t: &Tintes) -> Div {
+    let (blanco, media) = (t.lana(), t.lana_media());
+    div()
+        .min_w_0()
+        .truncate()
+        .text_color(if puesto { blanco } else { media })
+        .when(puesto, |letra| letra.pl(px(9.)).font_weight(FontWeight::MEDIUM))
+        .group_hover(EL_RENGLON, move |letra| letra.text_color(blanco))
+        .child(texto.into())
+}
+
+/// Con qué teclas se hace: sale al acercarse.
+fn tecla(texto: &'static str, t: &Tintes) -> Div {
+    div().text_xs().text_color(t.lana_tenue()).invisible().group_hover(EL_RENGLON, |tecla| tecla.visible()).child(texto)
+}
 
 impl Taller {
     pub(super) fn lateral(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.t();
-        let pestana = |nombre: &'static str, vista: Vista, este: &Self, cx: &mut Context<Self>| {
-            let puesta = este.vista == vista;
-            Button::new(nombre)
-                .ghost()
-                .small()
-                .accessibility_label(nombre)
-                .selected(puesta)
-                .child(div().text_color(if puesta { t.lana() } else { t.lana_tenue() }).child(nombre))
+        let (vista, con_carpeta) = (self.vista, self.memoria.proyecto.is_some());
+        let pasa_a = |nombre: &'static str, ix: u64, esa: Vista, cx: &mut Context<Self>| {
+            self.renglon(nombre, FIJOS + ix, puesta(vista == esa), cx)
+                .pulsable(nombre)
+                .child(rotulo(nombre, vista == esa, &t))
                 .on_click(cx.listener(move |este, _, window, cx| {
-                    if vista == Vista::Buscar {
+                    // Pulsar la que ya está vuelve a los hilos.
+                    let esa = if este.vista == esa { Vista::Hilos } else { esa };
+                    if esa == Vista::Buscar {
                         return este.al_buscar_en_todos(&BuscaEnTodos, window, cx);
                     }
-                    este.vista = vista;
+                    este.vista = esa;
                     este.suelta_la_lista(window, cx);
                     cx.notify();
                 }))
         };
+        let primero = if vista == Vista::Hilos {
+            self.renglon("nuevo", FIJOS, puesta(false), cx)
+                .pulsable("Hilo nuevo (Ctrl N)")
+                .child(rotulo("Hilo nuevo", false, &t))
+                .child(tecla("Ctrl N", &t))
+                .on_click(cx.listener(|este, _, window, cx| este.hilo_nuevo(window, cx)))
+        } else {
+            pasa_a("Hilos", 0, Vista::Hilos, cx)
+        };
         let crea = |id: &'static str, icono: IconName, clase: Clase, cx: &mut Context<Self>| {
             boton(id, icono, id).on_click(cx.listener(move |este, _, window, cx| este.crea_aqui(clase, window, cx)))
         };
+        let archivos = pasa_a("Archivos", 2, Vista::Archivos, cx).when(vista == Vista::Archivos && con_carpeta, |fila| {
+            fila.child(div().flex_1())
+                .child(crea("Archivo nuevo", IconName::FilePlus, Clase::Archivo, cx))
+                .child(crea("Carpeta nueva", IconName::FolderPlus, Clase::Carpeta, cx))
+        });
+        let (regla, deja) = (self.regla.clone(), self.regla.clone());
+        // Acaba como empieza lo de al lado, para que entre los dos no se vea una raya.
+        let junto = if self.empieza_la_noche() { 0. } else { JUNTO };
         div()
+            .id("lateral")
             .v_flex()
             .size_full()
-            .bg(linear_gradient(90., linear_color_stop(t.fondo(0.72), 0.), linear_color_stop(t.fondo(0.30), 1.)))
-            .child(
-                div()
-                    .h_flex()
-                    .flex_none()
-                    .gap_1()
-                    .h(px(40.))
-                    .pl_2()
-                    .pr_2()
-                    .child(pestana("Hilos", Vista::Hilos, self, cx))
-                    .child(pestana("Archivos", Vista::Archivos, self, cx))
-                    .child(pestana("Buscar", Vista::Buscar, self, cx))
-                    .child(div().flex_1())
-                    .map(|fila| match self.vista {
-                        Vista::Hilos | Vista::Buscar => fila.child(
-                            boton("nuevo", IconName::SquarePen, "Hilo nuevo (Ctrl N)")
-                                .on_click(cx.listener(|este, _, window, cx| este.hilo_nuevo(window, cx))),
-                        ),
-                        Vista::Archivos => fila.when(self.memoria.proyecto.is_some(), |fila| {
-                            fila.child(crea("Archivo nuevo", IconName::FilePlus, Clase::Archivo, cx))
-                                .child(crea("Carpeta nueva", IconName::FolderPlus, Clase::Carpeta, cx))
-                        }),
-                    }),
-            )
-            .child(match self.vista {
+            .bg(linear_gradient(90., linear_color_stop(t.fondo(0.50), 0.), linear_color_stop(t.fondo(junto), 1.)))
+            .on_mouse_move(move |raton: &MouseMoveEvent, _, cx| {
+                regla.update(cx, |regla, cx| regla.raton(Some(raton.position.y.into()), cx));
+            })
+            .on_hover(move |dentro, _, cx| {
+                if !dentro {
+                    deja.update(cx, |regla, cx| regla.raton(None, cx));
+                }
+            })
+            .child(div().v_flex().flex_none().pt(px(14.)).pb_1().child(primero).child(pasa_a("Buscar", 1, Vista::Buscar, cx)).child(archivos))
+            .child(match vista {
                 Vista::Hilos => self.lista_de_hilos(cx).into_any_element(),
                 Vista::Archivos => self.lista_de_archivos(cx).into_any_element(),
                 Vista::Buscar => div()
@@ -89,8 +121,25 @@ impl Taller {
                     .children(self.rastreo.as_ref().map(|(rastreo, _)| rastreo.clone()))
                     .into_any_element(),
             })
-            .children(self.la_oferta(cx).filter(|_| self.vista == Vista::Hilos))
+            .children(self.la_oferta(cx).filter(|_| vista == Vista::Hilos))
             .child(self.pie_del_lateral(cx))
+    }
+
+    /// Un renglón con su marca en el borde de la ventana. `marca` es su número en la regla.
+    fn renglon(&self, id: impl Into<ElementId>, marca: u64, como: Marca, cx: &mut Context<Self>) -> Stateful<Div> {
+        div()
+            .id(id)
+            .relative()
+            .h_flex()
+            .flex_none()
+            .w_full()
+            .h(px(RENGLON))
+            .pl(px(SANGRIA))
+            .pr_3()
+            .gap_3()
+            .cursor_pointer()
+            .group(EL_RENGLON)
+            .child(Regla::marca(&self.regla, marca, como, cx))
     }
 
     // -----------------------------------------------------------------------------------------
@@ -104,13 +153,13 @@ impl Taller {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .px_2()
             .pb_4()
             .when(vacia, |lista| {
                 lista.child(
                     div()
-                        .px_2()
-                        .pt_2()
+                        .pl(px(SANGRIA))
+                        .pr_4()
+                        .pt_3()
                         .text_sm()
                         .text_color(t.lana_tenue())
                         .child("Aquí se quedan tus conversaciones, ordenadas por carpeta."),
@@ -137,27 +186,25 @@ impl Taller {
         let este = cx.entity().downgrade();
         div()
             .v_flex()
-            .pt_2()
+            .pt_3()
             .child(
                 div()
                     .id(clave.clone())
                     .group("carpeta")
                     .h_flex()
                     .gap_1()
-                    .h(px(30.))
-                    .pl_2()
-                    .pr_1()
-                    .rounded(crate::tema::esquina(7.))
+                    .h(px(32.))
+                    .pl(px(SANGRIA))
+                    .pr_3()
                     .cursor_pointer()
-                    .hover(|fila| fila.bg(t.roce()))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .truncate()
                             .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(t.lana_media())
+                            .text_color(t.lana_tenue())
+                            .group_hover("carpeta", |nombre| nombre.text_color(t.lana()))
                             .child(nombre_de(proyecto)),
                     )
                     .when(plegado && total > 0, |fila| {
@@ -178,9 +225,11 @@ impl Taller {
                         ),
                     )
                     .child(
-                        Icon::new(if plegado { IconName::ChevronRight } else { IconName::ChevronDown })
-                            .xsmall()
-                            .text_color(t.lana_tenue()),
+                        div().when(!plegado, |cabo| cabo.invisible().group_hover("carpeta", |cabo| cabo.visible())).child(
+                            Icon::new(if plegado { IconName::ChevronRight } else { IconName::ChevronDown })
+                                .xsmall()
+                                .text_color(t.lana_tenue()),
+                        ),
                     )
                     .on_click(cx.listener({
                         let ruta = ruta.clone();
@@ -210,14 +259,21 @@ impl Taller {
             )
             .children(filas)
             .when(!plegado && total == 0, |caja| {
-                caja.child(div().px_2().py_1().text_sm().text_color(t.lana_tenue()).child("Sin hilos todavía"))
+                caja.child(div().pl(px(SANGRIA)).py_1().text_sm().text_color(t.lana_tenue()).child("Sin hilos todavía"))
             })
             .when(!plegado && sobran > 0, |caja| {
                 caja.child(
-                    Button::new(SharedString::from(format!("mas-{clave}")))
-                        .ghost()
-                        .small()
-                        .child(div().w_full().text_color(t.lana_tenue()).child(format!("Ver {sobran} más")))
+                    div()
+                        .id(SharedString::from(format!("mas-{clave}")))
+                        .pulsable(format!("Ver {sobran} más"))
+                        .h_flex()
+                        .h(px(32.))
+                        .pl(px(SANGRIA))
+                        .text_sm()
+                        .text_color(t.lana_tenue())
+                        .cursor_pointer()
+                        .hover(|mas| mas.text_color(t.lana()))
+                        .child(format!("Ver {sobran} más"))
                         .on_click(cx.listener(move |este, _, _, cx| {
                             este.enteros.insert(ruta.clone());
                             cx.notify();
@@ -254,11 +310,12 @@ impl Taller {
         let estado = self.estado(id, cx);
         let color = estado.color(&t);
         let activo = self.mesa.delante().is_some_and(|hueco| Some(hueco.id) == self.hueco_de(id));
-        let en_la_mesa = self.hueco_de(id).is_some();
+        let a_la_vista = !self.mesa.tapada()
+            && self.mesa.busca_aqui(|puesto| matches!(puesto, Puesto::Hilo(otro) if *otro == id)).is_some();
         if let Some((cual, entrada, _)) = &self.renombra
             && *cual == id
         {
-            return div().py_1().child(Input::new(entrada).small()).into_any_element();
+            return div().pl(px(SANGRIA - 10.)).pr_3().py_1().child(Input::new(entrada).small()).into_any_element();
         }
         let titulo = self.titulo(id, cx);
         let palabra = self.palabra(id, cx);
@@ -274,50 +331,28 @@ impl Taller {
             _ => String::new(),
         };
         let este = cx.entity().downgrade();
-        div()
-            .id(("hilo", id))
+        let sale = if activo { 1. } else if a_la_vista { 0.42 } else { 0. };
+        // Que trabaja se ve en la marca; lo demás, también escrito.
+        let se_dice = estado.te_llama() || (estado == Estado::Trabaja && cx.reduce_motion());
+        let detras = if se_dice && !palabra.is_empty() {
+            Some((palabra.clone(), color))
+        } else if activo && !cuando.is_empty() {
+            Some((cuando.clone(), t.lana_tenue()))
+        } else {
+            None
+        };
+        self.renglon(("hilo", id), id, Marca { sale, estado }, cx)
             .pulsable(if palabra.is_empty() { titulo.clone() } else { format!("{titulo}. {palabra}") })
-            .h_flex()
-            .items_start()
-            .gap_2()
-            .px_2()
-            .py(px(7.))
-            .rounded(crate::tema::esquina(7.))
-            .cursor_pointer()
-            .when(activo, |fila| fila.bg(t.pulsado()))
-            .when(!activo, |fila| fila.hover(|fila| fila.bg(t.roce())))
-            .child(div().h(px(20.)).h_flex().child(glifo(estado, color, cx)))
-            .child(
-                div()
-                    .v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .line_height(px(20.))
-                            .text_size(rems(0.94))
-                            .text_color(if en_la_mesa || estado.te_llama() { t.lana() } else { t.lana_media() })
-                            .child(titulo.clone()),
-                    )
-                    .child(
-                        div()
-                            .h_flex()
-                            .gap_2()
-                            .text_xs()
-                            .line_height(px(17.))
-                            .text_color(if activo { t.lana_media() } else { t.lana_tenue() })
-                            .child(div().min_w_0().truncate().child(con_quien))
-                            .child(div().flex_1())
-                            .child(if palabra.is_empty() {
-                                div().flex_none().child(cuando)
-                            } else {
-                                div().flex_none().text_color(color).child(palabra.clone())
-                            }),
-                    ),
-            )
+            .child(rotulo(titulo.clone(), activo, &t).when(a_la_vista || estado.te_llama(), |letra| letra.text_color(t.lana())))
+            .children(detras.map(|(texto, color)| div().flex_none().max_w(px(96.)).truncate().text_xs().text_color(color).child(texto)))
             .tooltip(move |window, cx| {
-                let dicho = if resumen.is_empty() || resumen == palabra { titulo.clone() } else { format!("{titulo}\n{resumen}") };
+                let cuando = if cuando.is_empty() { String::new() } else { format!(". {cuando}") };
+                let mut dicho = format!("{titulo}\n{con_quien}{cuando}");
+                for mas in [&palabra, &resumen].into_iter().filter(|mas| !mas.is_empty()) {
+                    if !dicho.ends_with(mas.as_str()) {
+                        dicho = format!("{dicho}\n{mas}");
+                    }
+                }
                 Tooltip::new(dicho).build(window, cx)
             })
             .on_click(cx.listener(move |este, clic: &ClickEvent, window, cx| {
@@ -377,7 +412,7 @@ impl Taller {
     pub(super) fn de_que_copia(&self, cx: &App) -> Option<Div> {
         let copia = self.en_copia.as_ref()?;
         let dicho = format!("Los de la copia de {}", copia.de);
-        Some(div().flex_none().px_4().pb_2().text_sm().text_color(cx.t().lana_tenue()).child(dicho))
+        Some(div().flex_none().pl(px(SANGRIA)).pr_3().pb_2().text_sm().text_color(cx.t().lana_tenue()).child(dicho))
     }
 
     // -----------------------------------------------------------------------------------------
@@ -388,16 +423,19 @@ impl Taller {
         let este = cx.entity().downgrade();
         let (tema, letra, en_discord) = (self.memoria.tema, self.memoria.letra, self.memoria.discord);
         div()
-            .h_flex()
+            .v_flex()
             .flex_none()
-            .gap_1()
-            .px_2()
-            .py(px(7.))
-            .border_t_1()
-            .border_color(t.hebra())
+            .pb_2()
             .child(self.lo_gastado(cx))
             .child(
-                boton("ajustes", IconName::Settings, "Ajustes").dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
+                self.renglon("fila-de-ajustes", FIJOS + 3, puesta(false), cx).child(
+                Button::new("ajustes")
+                    .ghost()
+                    .small()
+                    .ml(px(-8.))
+                    .accessibility_label("Ajustes")
+                    .child(div().text_base().text_color(t.lana_media()).child("Ajustes"))
+                    .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                     let (ias, claves, ayuda) = (este.clone(), este.clone(), este.clone());
                     let (sistema, movil) = (este.clone(), este.clone());
                     let menu = menu
@@ -448,7 +486,7 @@ impl Taller {
                             },
                         ))
                     })
-                }),
+                })),
             )
     }
 
@@ -456,7 +494,7 @@ impl Taller {
     fn lo_gastado(&self, cx: &mut Context<Self>) -> Div {
         let gastos = self.gastos();
         if gastos.is_empty() {
-            return div().flex_1();
+            return div();
         }
         let t = cx.t();
         let percha = self.gasto.as_ref().map(|(detalle, _)| detalle.read(cx).percha());
@@ -464,15 +502,15 @@ impl Taller {
             .id("lo-gastado")
             .pulsable("Lo que llevas gastado de tu plan")
             .v_flex()
-            .px(px(8.))
-            .py(px(1.))
-            .rounded(crate::tema::esquina(7.))
+            .pl(px(SANGRIA))
+            .pr_4()
+            .py_1()
             .cursor_pointer()
-            .when(percha.is_some(), |lineas| lineas.bg(t.roce()))
-            .hover(|lineas| lineas.bg(t.roce()))
+            .when(percha.is_some(), |lineas| lineas.bg(t.roce().opacity(0.6)))
+            .hover(|lineas| lineas.bg(t.roce().opacity(0.6)))
             .children(gastos.iter().filter_map(|gasto| gasto::linea(gasto, cx)))
             .on_click(cx.listener(|este, _, window, cx| este.abre_el_gasto(window, cx)));
-        colgador(percha, lineas).flex_1().min_w_0()
+        colgador(percha, lineas).w_full().min_w_0()
     }
 
     fn gastos(&self) -> Vec<gasto::Gasto> {
@@ -665,6 +703,13 @@ fn mandos(en_el_principio: bool) -> Vec<Cosa> {
         ),
         mando(IconName::PanelLeft, "Enseñar o esconder la lista", "barra lateral", "Ctrl B", Mando::Lateral),
         mando(IconName::X, "Cerrar este panel", "quitar hueco columna mesa", "Ctrl W", Mando::CierraHueco),
+        mando(IconName::Maximize2, "Agrandar este panel, o volver a verlos todos", "pantalla completa maximizar solo", "Alt F", Mando::Agranda),
+        mando(IconName::Columns2, "Ir al escritorio 1", "espacio de trabajo workspace", "Alt 1", Mando::Escritorio(0)),
+        mando(IconName::Columns2, "Ir al escritorio 2", "espacio de trabajo workspace", "Alt 2", Mando::Escritorio(1)),
+        mando(IconName::Columns2, "Ir al escritorio 3", "espacio de trabajo workspace", "Alt 3", Mando::Escritorio(2)),
+        mando(IconName::ArrowRight, "Llevar este panel al escritorio 1", "mover workspace", "Alt Mayús 1", Mando::Manda(0)),
+        mando(IconName::ArrowRight, "Llevar este panel al escritorio 2", "mover workspace", "Alt Mayús 2", Mando::Manda(1)),
+        mando(IconName::ArrowRight, "Llevar este panel al escritorio 3", "mover workspace", "Alt Mayús 3", Mando::Manda(2)),
         mando(IconName::AArrowUp, "Letra más grande", "tamaño zoom", "Ctrl +", Mando::LetraMas),
         mando(IconName::AArrowDown, "Letra más pequeña", "tamaño zoom", "Ctrl −", Mando::LetraMenos),
     ];
@@ -679,7 +724,10 @@ fn mandos(en_el_principio: bool) -> Vec<Cosa> {
         };
         mando(icono, nombre, palabras, "", Mando::Tema(tema))
     }));
-    mandos.retain(|cosa| !en_el_principio || cosa.eleccion != Eleccion::Mando(Mando::CierraHueco));
+    let del_panel = |cosa: &Cosa| {
+        matches!(cosa.eleccion, Eleccion::Mando(Mando::CierraHueco | Mando::Agranda | Mando::Manda(_)))
+    };
+    mandos.retain(|cosa| !en_el_principio || !del_panel(cosa));
     mandos
 }
 

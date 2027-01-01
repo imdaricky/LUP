@@ -128,7 +128,7 @@ impl RenderOnce for Mantener {
             .text_sm()
             .rounded(crate::tema::esquina(7.))
             .border_1()
-            .border_color(t.azul_letra())
+            .border_color(t.azul_letra().opacity(0.45))
             .cursor_pointer()
             .hover(|s| s.bg(t.pulsado()))
             .focus_visible(|s| s.border_2())

@@ -50,11 +50,12 @@ fn lo_que_quepa(cifra: impl IntoElement, dicho: impl IntoIterator<Item = SharedS
         .flex()
         .flex_wrap()
         .content_start()
-        .gap_x(px(6.))
+        .gap_x(px(5.))
         .min_w_0()
         .h(RENGLON)
+        .line_height(RENGLON)
         .overflow_hidden()
-        .child(div().flex().flex_none().items_center().h(RENGLON).child(cifra))
+        .child(div().flex_none().child(cifra))
         .children(dicho.into_iter().map(|dicho| div().flex_none().whitespace_nowrap().child(dicho)))
 }
 

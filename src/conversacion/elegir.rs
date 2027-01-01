@@ -34,6 +34,7 @@ fn lo_que_quepa(ia: &'static str, modelo: Option<String>) -> Div {
         .content_start()
         .min_w_0()
         .h(RENGLON)
+        .line_height(RENGLON)
         .overflow_hidden()
         .child(div().max_w_full().truncate().child(modelo))
         .child(format!("{ia}, "))
@@ -44,10 +45,6 @@ pub(super) fn por_uso_dicho(cx: &App) -> Div {
     let t = cx.t();
     div()
         .flex_none()
-        .px(px(5.))
-        .rounded(crate::tema::esquina(5.))
-        .border_1()
-        .border_color(t.hebra_fuerte())
         .text_xs()
         .line_height(rems(1.05))
         .text_color(t.lana_media())

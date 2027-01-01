@@ -41,6 +41,11 @@ pub struct Memoria {
     pub hilos: Vec<HiloGuardado>,
     #[serde(deserialize_with = "columna_a_columna")]
     pub mesa: Vec<Vec<HuecoGuardado>>,
+    /// Cuál de los escritorios se ve: lo suyo va en `mesa`.
+    pub escritorio: usize,
+    /// Lo que hay en los otros.
+    #[serde(deserialize_with = "los_conocidos", skip_serializing_if = "Vec::is_empty")]
+    pub aparte: Vec<EscritorioGuardado>,
     /// De los huecos con varios archivos, todos los que tienen: en la mesa va solo el que se ve.
     #[serde(deserialize_with = "los_conocidos")]
     pub pestanas: Vec<Juntos>,
@@ -79,6 +84,8 @@ impl Default for Memoria {
             proyecto: None,
             hilos: vec![],
             mesa: vec![],
+            escritorio: 0,
+            aparte: vec![],
             pestanas: vec![],
             preferidas: vec![Ia::Claude],
             gustos: vec![],
@@ -206,6 +213,14 @@ pub enum HuecoGuardado {
     Hilo(u64),
     Archivo(PathBuf),
     Cambios(PathBuf),
+}
+
+/// Lo que había en un escritorio que no se veía.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EscritorioGuardado {
+    pub cual: usize,
+    #[serde(deserialize_with = "columna_a_columna")]
+    pub mesa: Vec<Vec<HuecoGuardado>>,
 }
 
 /// Lo que haya puesto otra versión de Lup y esta no entienda se queda como de fábrica.

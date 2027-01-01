@@ -3,6 +3,7 @@
 
 mod a_mitad;
 mod al_dia;
+mod al_lado;
 mod antes;
 mod conectar;
 mod conexiones;
@@ -37,7 +38,6 @@ use std::time::{Duration, Instant};
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::StyledExt as _;
 use gpui_kit::*;
 
@@ -49,7 +49,7 @@ use crate::charla::{Charla, Pieza, Toque};
 use crate::claves::{Claves, Lleva};
 use crate::copias::Copias;
 use crate::cuentas::{Cuentas, Paso};
-use crate::efectos::Linea;
+use crate::efectos::{Linea, Ramas};
 use crate::guardado::{self, Gusto, HiloGuardado};
 use crate::hilo::Estado;
 use crate::historial;
@@ -76,6 +76,7 @@ pub use volver::Aparte;
 use permiso::Borrador;
 pub use desde_fuera::nombre_del_estado;
 pub use hojas::Hoja;
+pub use piezas::LADO;
 pub use pasos::sitio_de;
 pub use permiso::Tecla;
 
@@ -159,6 +160,8 @@ pub struct Conversacion {
     ida: ir::Ida,
     /// El hilo de la conversación, dibujado, y el hueco en el que está, desde que se coloca por primera vez.
     linea: Entity<Linea>,
+    /// Los hilos que salen de quien manda a cada uno de sus agentes.
+    ramas: Entity<Ramas>,
     /// Es el que se tiene delante: los demás, en la mesa, dejan los ajustes recogidos.
     delante: bool,
     hueco: Option<Bounds<Pixels>>,
@@ -275,6 +278,7 @@ impl Conversacion {
         let lista = cx.new(|cx| MessageScrollerState::new(0, cx));
         cx.observe(&lista, |_, _, cx| cx.notify()).detach();
         let linea = cx.new(|_| Linea::nueva(hilo.id, !de_antes));
+        let ramas = cx.new(|_| Ramas::default());
         let mut este = Self {
             estado: if de_antes { Estado::Duerme } else { Estado::Quieta },
             charla: Charla::default(),
@@ -289,6 +293,7 @@ impl Conversacion {
             lista,
             ida: ir::Ida::default(),
             linea,
+            ramas,
             delante: true,
             hueco: None,
             entrada,
@@ -468,6 +473,7 @@ impl Conversacion {
     }
 
     fn la_abre(&mut self, cx: &mut Context<Self>) -> bool {
+        Instaladas::asegura(cx);
         let Some(encontrada) = Instaladas::de(self.hilo.ia, cx) else {
             self.nueva_pieza(Pieza::Error(FALTA_PROGRAMA.into()), cx);
             return false;
@@ -989,7 +995,7 @@ impl Render for Conversacion {
             .on_action(cx.listener(|este, _: &AgenteSiguiente, _, cx| este.mira_al_otro(true, cx)))
             .child(canvas(mide, |_, _, _, _| {}).absolute().size_full())
             .children(self.cabecera_del_que_se_mira(cx))
-            .child(hoja)
+            .child(div().relative().v_flex().flex_1().min_h_0().child(hoja).children(self.los_de_al_lado_del_chat(cx)))
             .child(self.pie(window, cx))
             .child(self.sugerencias.clone())
             .children(self.selector_abierto(cx))

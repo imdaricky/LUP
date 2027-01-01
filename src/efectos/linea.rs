@@ -13,7 +13,7 @@ use gpui_kit::*;
 use super::lobo::Asomado;
 use super::luces::{De, Luz, Pellizcos};
 use super::reloj::{self, SeMueve};
-use super::{EN_CALMA, Fibra, Trazo, acerca, frena, suave};
+use super::{EN_CALMA, Fibra, Trazo, acerca, frena, halo, suave};
 use crate::hilo::Estado;
 use crate::marca::Cara;
 use crate::tema::{ConTintes as _, Tintes};
@@ -267,7 +267,7 @@ impl Linea {
         for (cuanto, color) in [(self.espera * respira, t.azul()), (self.rota, t.grana())] {
             if cuanto > 0.01 {
                 raya.pinta(raya.izq, raya.der, 1.5, color.opacity(cuanto).into(), window);
-                raya.resplandor(raya.izq, raya.der, color.opacity(0.16 * cuanto), window);
+                raya.resplandor(raya.izq, raya.der, color.opacity(0.5 * cuanto), window);
             }
         }
         if self.trabaja > 0.01 {
@@ -325,18 +325,16 @@ impl Raya<'_> {
         );
         self.pinta(ve_de, ve_a, 2., va, window);
         if (self.izq..self.der).contains(&x) {
-            self.resplandor(x - 26., x + 26., color.opacity(0.10 * cuanto), window);
+            self.resplandor(x - 20., x + 20., color.opacity(0.34 * cuanto), window);
         }
     }
 
-    /// La luz que deja la línea alrededor: se pierde hacia arriba y hacia abajo.
+    /// La luz que deja la línea alrededor: se pierde hacia todos los lados.
     fn resplandor(&self, de: f32, a: f32, color: Hsla, window: &mut Window) {
-        const ALTO: f32 = 9.;
         let (de, a) = (de.max(self.izq), a.min(self.der));
-        for (arriba, angulo) in [(self.y - ALTO, 180.), (self.y + 1., 0.)] {
-            let caja = Bounds::new(point(px(de), px(arriba)), size(px((a - de).max(0.)), px(ALTO)));
-            let va = linear_gradient(angulo, linear_color_stop(color.opacity(0.), 0.), linear_color_stop(color, 1.));
-            window.paint_quad(fill(caja, va));
+        if a > de {
+            let caja = Bounds::new(point(px(de), px(self.y - 0.5)), size(px(a - de), px(2.)));
+            window.paint_drop_shadows(caja, Corners::all(px(1.)), &[halo(color, 16.)]);
         }
     }
 }

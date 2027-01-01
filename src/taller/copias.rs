@@ -152,7 +152,7 @@ impl Taller {
             este.update_in(cx, |este, window, cx| match hechas {
                 Ok(copias) => {
                     lanzador.update(cx, |lanzador, cx| lanzador.ha_empezado(window, cx));
-                    if let Some(hueco) = este.mesa.busca(Puesto::es_el_lanzador) {
+                    if let Some(hueco) = este.mesa.busca_aqui(Puesto::es_el_lanzador) {
                         este.mesa.activa(hueco);
                     }
                     let ias = ias.into_iter().zip(copias.iter().map(Copia::carpeta)).collect();

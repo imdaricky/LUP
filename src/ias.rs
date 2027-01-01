@@ -296,6 +296,14 @@ impl Instaladas {
         cx.has_global::<Self>()
     }
 
+    /// Para lo que no puede esperar: si Lup se acaba de abrir y aún se están buscando, las mira ya. Sin esto, lo que
+    /// se manda en el primer segundo diría que la IA no está.
+    pub fn asegura(cx: &mut gpui_kit::App) {
+        if !Self::se_sabe(cx) {
+            cx.set_global(Self::mira());
+        }
+    }
+
     pub fn de(ia: Ia, cx: &gpui_kit::App) -> Option<Encontrada> {
         cx.try_global::<Self>()?.ias.get(&ia).cloned()
     }

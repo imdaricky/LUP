@@ -1,13 +1,33 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! La mesa: columnas, y en cada una, uno o varios huecos. Aquí solo está el orden; lo que hay en
-//! cada hueco lo sabe el taller.
+//! La mesa: columnas, y en cada una, uno o varios huecos. Hay varios escritorios y se ve uno cada vez. Aquí solo está
+//! el orden; lo que hay en cada hueco lo sabe el taller.
+
+/// Los escritorios que hay.
+pub const ESCRITORIOS: usize = 3;
 
 pub struct Mesa<T> {
+    /// Las del escritorio que se ve.
     columnas: Vec<Columna<T>>,
     activo: Option<u64>,
     /// La pantalla del principio está delante: todo sigue en su sitio, pero no se ve.
     tapada: bool,
     siguiente: u64,
+    /// Cuál se ve.
+    escritorio: usize,
+    /// Los que no se ven, como se dejaron. El sitio del que se ve está vacío.
+    aparte: [Aparte<T>; ESCRITORIOS],
+}
+
+/// Un escritorio que no se ve.
+struct Aparte<T> {
+    columnas: Vec<Columna<T>>,
+    activo: Option<u64>,
+}
+
+impl<T> Default for Aparte<T> {
+    fn default() -> Self {
+        Self { columnas: vec![], activo: None }
+    }
 }
 
 pub struct Columna<T> {
@@ -28,11 +48,13 @@ pub enum Donde {
     AlLado,
     /// En la misma columna, debajo del activo.
     Debajo,
+    /// Al final de la última columna.
+    EnLaPila,
 }
 
 impl<T> Default for Mesa<T> {
     fn default() -> Self {
-        Self { columnas: vec![], activo: None, tapada: false, siguiente: 1 }
+        Self { columnas: vec![], activo: None, tapada: false, siguiente: 1, escritorio: 0, aparte: Default::default() }
     }
 }
 
@@ -41,8 +63,53 @@ impl<T> Mesa<T> {
         &self.columnas
     }
 
+    /// Las de todos los escritorios, empezando por el que se ve.
+    pub fn todas_las_columnas(&self) -> impl Iterator<Item = &Columna<T>> {
+        self.columnas.iter().chain(self.aparte.iter().flat_map(|otro| &otro.columnas))
+    }
+
+    /// Los del escritorio que se ve.
     pub fn huecos(&self) -> impl Iterator<Item = &Hueco<T>> {
         self.columnas.iter().flat_map(|columna| &columna.huecos)
+    }
+
+    /// Los de todos los escritorios, empezando por el que se ve.
+    pub fn todos(&self) -> impl Iterator<Item = &Hueco<T>> {
+        self.todas_las_columnas().flat_map(|columna| &columna.huecos)
+    }
+
+    pub fn escritorio(&self) -> usize {
+        self.escritorio
+    }
+
+    /// Las columnas de un escritorio, se vea o no.
+    pub fn columnas_de(&self, escritorio: usize) -> &[Columna<T>] {
+        if escritorio == self.escritorio { &self.columnas } else { &self.aparte[escritorio].columnas }
+    }
+
+    /// Pasa a otro escritorio, y deja este como está. Devuelve si ha cambiado.
+    pub fn pasa_a(&mut self, escritorio: usize) -> bool {
+        if escritorio == self.escritorio || escritorio >= ESCRITORIOS {
+            return false;
+        }
+        let otro = std::mem::take(&mut self.aparte[escritorio]);
+        let este = Aparte { columnas: std::mem::replace(&mut self.columnas, otro.columnas), activo: self.activo };
+        self.aparte[self.escritorio] = este;
+        (self.activo, self.tapada, self.escritorio) = (otro.activo, false, escritorio);
+        true
+    }
+
+    /// Se lleva un hueco de los que se ven a otro escritorio, en una columna suya, y allí queda activo.
+    pub fn manda_a(&mut self, id: u64, escritorio: usize) -> bool {
+        if escritorio == self.escritorio || escritorio >= ESCRITORIOS || self.tapada || self.sitio(id).is_none() {
+            return false;
+        }
+        let Some(cosa) = self.quita(id) else { return false };
+        let columna = Columna { id: self.numero(), huecos: vec![Hueco { id, cosa }] };
+        let otro = &mut self.aparte[escritorio];
+        otro.columnas.push(columna);
+        otro.activo = Some(id);
+        true
     }
 
     pub fn cuantos(&self) -> usize {
@@ -68,8 +135,14 @@ impl<T> Mesa<T> {
         self.tapada = hay_mas;
     }
 
-    /// Y si estaba tapada, la destapa. Devuelve si ha cambiado lo que se tiene delante.
+    /// Y si estaba tapada, la destapa; si está en otro escritorio, pasa a él. Devuelve si ha cambiado lo que se tiene
+    /// delante.
     pub fn activa(&mut self, id: u64) -> bool {
+        if let Some(otro) = self.escritorio_de(id) {
+            self.pasa_a(otro);
+            self.activo = Some(id);
+            return true;
+        }
         let cambia = (self.tapada || self.activo != Some(id)) && self.sitio(id).is_some();
         if cambia {
             (self.activo, self.tapada) = (Some(id), false);
@@ -78,11 +151,24 @@ impl<T> Mesa<T> {
     }
 
     pub fn cosa_mut(&mut self, id: u64) -> Option<&mut T> {
-        self.columnas.iter_mut().flat_map(|columna| &mut columna.huecos).find(|hueco| hueco.id == id).map(|hueco| &mut hueco.cosa)
+        let suyas = self.aparte.iter_mut().flat_map(|otro| &mut otro.columnas);
+        self.columnas.iter_mut().chain(suyas).flat_map(|columna| &mut columna.huecos).find(|hueco| hueco.id == id).map(|hueco| &mut hueco.cosa)
     }
 
+    /// En cualquier escritorio; antes, en el que se ve.
     pub fn busca(&self, es: impl Fn(&T) -> bool) -> Option<u64> {
+        self.todos().find(|hueco| es(&hueco.cosa)).map(|hueco| hueco.id)
+    }
+
+    /// Solo en el que se ve.
+    pub fn busca_aqui(&self, es: impl Fn(&T) -> bool) -> Option<u64> {
         self.huecos().find(|hueco| es(&hueco.cosa)).map(|hueco| hueco.id)
+    }
+
+    /// En qué escritorio está, si no es el que se ve.
+    fn escritorio_de(&self, id: u64) -> Option<usize> {
+        let esta = |otro: &Aparte<T>| otro.columnas.iter().flat_map(|columna| &columna.huecos).any(|hueco| hueco.id == id);
+        self.aparte.iter().position(esta)
     }
 
     fn sitio(&self, id: u64) -> Option<(usize, usize)> {
@@ -111,6 +197,11 @@ impl<T> Mesa<T> {
                 self.columnas[c].huecos.insert(h + 1, hueco);
                 (id, None)
             }
+            (Some(_), Donde::EnLaPila) => {
+                let ultima = self.columnas.len() - 1;
+                self.columnas[ultima].huecos.push(hueco);
+                (id, None)
+            }
             (activo, _) => {
                 let columna = Columna { id: self.numero(), huecos: vec![hueco] };
                 self.columnas.insert(activo.map_or(self.columnas.len(), |(c, _)| c + 1), columna);
@@ -121,6 +212,15 @@ impl<T> Mesa<T> {
 
     /// Quita un hueco. Si era el activo, pasa a serlo el de al lado.
     pub fn quita(&mut self, id: u64) -> Option<T> {
+        if let Some(otro) = self.escritorio_de(id) {
+            // Se hace como si se viera, y se vuelve.
+            let (aqui, tapada) = (self.escritorio, self.tapada);
+            self.pasa_a(otro);
+            let quitado = self.quita(id);
+            self.pasa_a(aqui);
+            self.tapada = tapada;
+            return quitado;
+        }
         let (c, h) = self.sitio(id)?;
         let quitado = self.columnas[c].huecos.remove(h);
         if self.columnas[c].huecos.is_empty() {
@@ -143,6 +243,22 @@ impl<T> Mesa<T> {
         ids.get((aqui + paso).rem_euclid(ids.len() as isize) as usize).copied()
     }
 
+    /// El de ese lado: a izquierda y derecha, otra columna, a la misma altura; arriba y abajo, la misma. No da la vuelta.
+    /// Tapada, el mismo que se dejó.
+    pub fn hacia(&self, columnas: isize, filas: isize) -> Option<u64> {
+        let (c, h) = self.activo.and_then(|id| self.sitio(id))?;
+        if self.tapada {
+            return self.activo;
+        }
+        let otra = self.columnas.get(c.checked_add_signed(columnas)?)?;
+        let altura = if columnas == 0 {
+            h.checked_add_signed(filas)?
+        } else {
+            h * otra.huecos.len() / self.columnas[c].huecos.len()
+        };
+        otra.huecos.get(altura).map(|hueco| hueco.id)
+    }
+
     /// Lo lleva una columna más allá, o lo saca de su pila a una columna suya. Tapada no se mueve nada: no se vería.
     pub fn mueve(&mut self, id: u64, a_la_derecha: bool) -> bool {
         let Some((c, h)) = self.sitio(id).filter(|_| !self.tapada) else { return false };
@@ -159,6 +275,14 @@ impl<T> Mesa<T> {
         self.columnas.swap(c, otra);
         true
     }
+}
+
+/// Dónde se abre lo que va al lado, como en los gestores de ventanas de Linux: la segunda, al lado de la primera, y
+/// las demás se apilan a la derecha mientras quepan. `en_la_ultima`, las que ya hay en la última columna.
+pub fn al_lado(columnas: usize, en_la_ultima: usize, alto: f32) -> Donde {
+    /// Por debajo de esto, en un chat no se lee nada.
+    const ALTO: f32 = 260.;
+    if columnas >= 2 && alto / (en_la_ultima + 1) as f32 >= ALTO { Donde::EnLaPila } else { Donde::AlLado }
 }
 
 /// Cómo repartir `cuantos` huecos nuevos si en la ventana caben `caben` columnas: cuántos van en
@@ -298,6 +422,63 @@ mod pruebas {
         let b = mesa.activo().unwrap().id;
         assert_eq!(mesa.quita(b), Some("b"));
         assert_eq!((dibujo(&mesa).as_str(), mesa.tapada()), ("[a]", true));
+    }
+
+    #[test]
+    fn cada_escritorio_guarda_lo_suyo() {
+        let mut mesa = Mesa::default();
+        let (a, _) = mesa.pone("a", Donde::Aqui);
+        mesa.pone("b", Donde::AlLado);
+        assert!(mesa.pasa_a(1) && !mesa.pasa_a(1) && !mesa.pasa_a(ESCRITORIOS));
+        assert_eq!((dibujo(&mesa).as_str(), mesa.cuantos(), mesa.todos().count()), ("", 0, 2));
+        let (c, _) = mesa.pone("c", Donde::Aqui);
+        // Ir a algo que está en otro lleva hasta él.
+        assert!(mesa.activa(a));
+        assert_eq!((mesa.escritorio(), dibujo(&mesa).as_str()), (0, "[a] b"));
+        assert_eq!((mesa.busca(|cosa| *cosa == "c"), mesa.busca_aqui(|cosa| *cosa == "c")), (Some(c), None));
+        // Se puede quitar sin ir.
+        assert_eq!(mesa.quita(c), Some("c"));
+        assert_eq!((mesa.escritorio(), mesa.columnas_de(1).len(), dibujo(&mesa).as_str()), (0, 0, "[a] b"));
+    }
+
+    #[test]
+    fn se_manda_uno_a_otro_escritorio() {
+        let mut mesa = Mesa::default();
+        mesa.pone("a", Donde::Aqui);
+        let (b, _) = mesa.pone("b", Donde::AlLado);
+        assert!(!mesa.manda_a(b, 0) && !mesa.manda_a(99, 1));
+        assert!(mesa.manda_a(b, 2));
+        assert_eq!(dibujo(&mesa), "[a]");
+        assert!(mesa.pasa_a(2));
+        assert_eq!(dibujo(&mesa), "[b]");
+    }
+
+    #[test]
+    fn la_segunda_va_al_lado_y_las_demas_se_apilan() {
+        let mut mesa = Mesa::default();
+        mesa.pone("a", Donde::Aqui);
+        for cosa in ["b", "c", "d"] {
+            let ultima = mesa.columnas().last().map_or(0, |columna| columna.huecos.len());
+            let donde = al_lado(mesa.columnas().len(), ultima, 900.);
+            mesa.pone(cosa, donde);
+        }
+        assert_eq!(dibujo(&mesa), "a b/c/[d]");
+        // Una más ya no cabe debajo.
+        assert_eq!(al_lado(2, 3, 900.), Donde::AlLado);
+    }
+
+    #[test]
+    fn con_las_flechas_se_va_a_ese_lado() {
+        let mut mesa = Mesa::default();
+        let (a, _) = mesa.pone("a", Donde::Aqui);
+        let (b, _) = mesa.pone("b", Donde::AlLado);
+        let (c, _) = mesa.pone("c", Donde::Debajo);
+        assert_eq!([mesa.hacia(0, -1), mesa.hacia(0, 1), mesa.hacia(1, 0), mesa.hacia(-1, 0)], [Some(b), None, None, Some(a)]);
+        mesa.activa(a);
+        assert_eq!([mesa.hacia(1, 0), mesa.hacia(0, 1)], [Some(b), None]);
+        mesa.tapa(|cosa| *cosa == "lanzador");
+        assert_eq!(mesa.hacia(1, 0), Some(a));
+        assert_eq!(mesa.quita(c), Some("c"));
     }
 
     #[test]

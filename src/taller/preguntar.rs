@@ -29,7 +29,7 @@ impl Taller {
             self.abre_hilo(id, false, window, cx);
             charla.update(cx, |charla, cx| charla.nombra(&ruta, lineas, window, cx));
         } else {
-            match self.mesa.busca(Puesto::es_el_lanzador) {
+            match self.mesa.busca_aqui(Puesto::es_el_lanzador) {
                 Some(hueco) => self.enfoca(hueco, window, cx),
                 None => self.al_principio(&AlPrincipio, window, cx),
             }

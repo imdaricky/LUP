@@ -43,7 +43,7 @@ pub(super) struct Tira {
 
 impl Taller {
     pub(super) fn los_archivos(&self) -> impl Iterator<Item = (u64, &Pestanas<Entity<Archivo>>)> {
-        self.mesa.huecos().filter_map(|hueco| match &hueco.cosa {
+        self.mesa.todos().filter_map(|hueco| match &hueco.cosa {
             Puesto::Archivos(pestanas, _) => Some((hueco.id, pestanas)),
             _ => None,
         })

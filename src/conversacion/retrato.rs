@@ -157,7 +157,8 @@ impl Conversacion {
 
     /// Pasa al de al lado sin volver al chat. En las puntas da la vuelta.
     pub(super) fn mira_al_otro(&mut self, adelante: bool, cx: &mut Context<Self>) {
-        let Some((todos, va)) = self.por_cual_se_va() else { return };
+        // Sin agentes, esas teclas llevan al panel de arriba o al de abajo.
+        let Some((todos, va)) = self.por_cual_se_va() else { return cx.propagate() };
         let otro = (va + if adelante { 1 } else { todos.len() - 1 }) % todos.len();
         let id = todos[otro].id.clone();
         self.mira_solo_a(Some(&id), cx);

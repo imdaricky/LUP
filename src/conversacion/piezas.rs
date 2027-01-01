@@ -105,7 +105,7 @@ impl Conversacion {
     /// Lo que pide la persona es el titular de lo que viene debajo: cuanto más corto, más grande.
     fn persona(&self, ix: usize, texto: String, imagenes: usize, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.t();
-        let mandadas = self.las_mandadas(ix, cx);
+        let mandadas = self.las_mandadas(ix);
         let a_la_vista = mandadas.is_some();
         let (largo, letras) = (texto.lines().count(), texto.chars().count());
         let plegado = largo > LINEAS_PERSONA && !self.las_abiertas().contains(&ix);
@@ -116,13 +116,15 @@ impl Conversacion {
         } else {
             texto
         };
-        let estrecho = self.hueco.is_some_and(|hueco| hueco.size.width < px(620.));
+        let ancho = self.hueco.map_or(ANCHO, |hueco| hueco.size.width);
+        let (estrecho, mediano) = (ancho < px(620.), ancho < px(820.));
         let titular = |tamano: f32, renglon: f32| {
             div().font_family(titular()).text_size(rems(tamano)).line_height(rems(tamano * renglon))
         };
         let escrito = match (largo, letras) {
-            (..=3, ..=110) if !estrecho => titular(1.85, 1.24),
-            (..=3, ..=110) => titular(1.35, 1.3),
+            (..=3, ..=110) if estrecho => titular(1.3, 1.3),
+            (..=3, ..=110) if mediano => titular(1.5, 1.28),
+            (..=3, ..=110) => titular(1.85, 1.24),
             (..=6, ..=320) => titular(1.25, 1.38),
             _ => div().font_weight(FontWeight::MEDIUM).line_height(relative(1.55)),
         };
@@ -277,12 +279,7 @@ impl Conversacion {
         div()
             .v_flex()
             .gap_1p5()
-            .px_4()
-            .py_3()
-            .rounded(crate::tema::esquina(11.))
-            .border_1()
-            .border_color(t.hebra())
-            .text_sm()
+            .py_1()
             .children(cosas.iter().map(|(cosa, hecho)| {
                 let (icono, color, letra) = match hecho {
                     Hecho::Hecho => (IconName::Check, t.lana_tenue(), t.lana_tenue()),
@@ -322,11 +319,7 @@ impl Conversacion {
         div()
             .v_flex()
             .gap_3()
-            .px_4()
-            .py_3()
-            .rounded(crate::tema::esquina(11.))
-            .border_1()
-            .border_color(t.grana().opacity(0.45))
+            .py_1()
             .child(
                 div()
                     .flex()

@@ -25,11 +25,6 @@ impl Curva {
         Self(sale)
     }
 
-    #[cfg(test)]
-    pub fn puntos(&self) -> &[Point<f32>] {
-        &self.0
-    }
-
     /// La misma, llevada a otro sitio.
     pub fn en(&self, origen: Point<Pixels>) -> Self {
         let (x, y) = (f32::from(origen.x), f32::from(origen.y));

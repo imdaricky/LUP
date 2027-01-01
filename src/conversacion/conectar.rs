@@ -156,12 +156,7 @@ impl Conversacion {
         let tarjeta = div()
             .v_flex()
             .gap_3()
-            .px_4()
-            .py(px(14.))
-            .rounded(crate::tema::esquina(11.))
-            .border_1()
-            .border_color(t.hebra_fuerte())
-            .bg(t.realce())
+            .py_2()
             .child(conexion(("conecta", ix), ia, al_pedir))
             .when(falta && !self.enviado.vacio(), |tarjeta| {
                 let dicho = "Lo que has escrito sale solo en cuanto esté.";

@@ -46,7 +46,7 @@ use copias::AlEmpezar;
 pub struct PonIa(pub usize);
 
 pub fn teclas() -> Vec<KeyBinding> {
-    const NUMEROS: [&str; 9] = ["alt-1", "alt-2", "alt-3", "alt-4", "alt-5", "alt-6", "alt-7", "alt-8", "alt-9"];
+    const NUMEROS: [&str; 9] = ["ctrl-1", "ctrl-2", "ctrl-3", "ctrl-4", "ctrl-5", "ctrl-6", "ctrl-7", "ctrl-8", "ctrl-9"];
     NUMEROS.iter().enumerate().map(|(n, tecla)| KeyBinding::new(tecla, PonIa(n), Some("Lanzador"))).collect()
 }
 
@@ -371,6 +371,7 @@ impl Lanzador {
     }
 
     fn empieza(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        Instaladas::asegura(cx);
         if !self.puede(cx) {
             return;
         }
@@ -567,7 +568,7 @@ impl Lanzador {
             .child(ia.nombre())
             .toggled(elegida)
             .accessibility_label(ia.nombre())
-            .tooltip(format!("{que} a {} (Alt {})", ia.nombre(), n + 1))
+            .tooltip(format!("{que} a {} (Ctrl {})", ia.nombre(), n + 1))
             .on_click(cx.listener(move |este, _, window, cx| este.elige(ia, window, cx)));
         let nombre = div().relative().flex_none().child(nombre).when(elegida, |nombre| nombre.child(luz));
         if !elegida {
@@ -634,7 +635,7 @@ impl Lanzador {
         };
         let adjuntos = (!self.adjuntos.is_empty()).then(|| {
             div().h_flex().flex_wrap().gap_2().pb_2().children(self.adjuntos.iter().enumerate().map(|(ix, adjunto)| {
-                adjunto.miniatura(ix, cx).cursor_pointer().on_click(cx.listener(move |este, _, _, cx| {
+                adjunto.miniatura(ix).cursor_pointer().on_click(cx.listener(move |este, _, _, cx| {
                     if ix < este.adjuntos.len() {
                         este.adjuntos.remove(ix);
                         cx.notify();

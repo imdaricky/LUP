@@ -41,6 +41,11 @@ pub enum Mando {
     LetraMas,
     LetraMenos,
     CierraHueco,
+    Agranda,
+    /// Ir a ese escritorio, contando desde cero.
+    Escritorio(usize),
+    /// Llevarse allí lo que se tiene delante.
+    Manda(usize),
 }
 
 #[derive(Debug, Clone, PartialEq)]

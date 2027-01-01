@@ -138,14 +138,12 @@ impl Adjunto {
         }
     }
 
-    pub fn miniatura(&self, ix: usize, cx: &App) -> Stateful<Div> {
+    pub fn miniatura(&self, ix: usize) -> Stateful<Div> {
         div()
             .id(("adjunto", ix))
             .size(px(52.))
             .rounded(crate::tema::esquina(7.))
             .overflow_hidden()
-            .border_1()
-            .border_color(cx.t().hebra())
             .child(img(self.0.clone()).size_full().object_fit(ObjectFit::Cover))
     }
 }
@@ -375,7 +373,7 @@ impl Conversacion {
             linea.pon_delante(delante);
             linea.pon_lleno(lleno);
         });
-        let tarjeta = self.tarjeta(window, cx);
+        let tarjeta = self.tarjeta(cx);
         div()
             .v_flex()
             .flex_none()
@@ -399,7 +397,7 @@ impl Conversacion {
     fn los_adjuntos(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let uno = |(ix, adjunto): (usize, &Adjunto)| {
             adjunto
-                .miniatura(ix, cx)
+                .miniatura(ix)
                 .cursor_pointer()
                 .tooltip(|window, cx| Tooltip::new("Quitar esta imagen").build(window, cx))
                 .on_click(cx.listener(move |este, _, _, cx| {

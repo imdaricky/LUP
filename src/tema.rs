@@ -217,6 +217,11 @@ impl Tintes {
         if self.duna.is_some() { self.pano().opacity(tapa) } else { self.pano() }
     }
 
+    /// Donde va el código y lo que dicen los programas: se separa de lo hablado sin dibujarle una caja.
+    pub fn hundido(&self) -> Hsla {
+        if self.oscuro { self.hebra_fuerte().opacity(0.14) } else { self.realce() }
+    }
+
     /// Lo que va encima de la duna sin taparla. En el tema liso, el fondo de siempre.
     pub fn nada(&self) -> Hsla {
         if self.duna.is_some() { transparent_black() } else { self.pano() }
@@ -303,7 +308,7 @@ fn configuracion(t: &Tintes, letra: f32) -> serde_json::Value {
             "background": hex(t.pano),
             "foreground": hex(t.lana),
             "border": hex(t.hebra),
-            "input.border": hex(t.hebra),
+            "input.border": if t.duna.is_some() { velo(t.lana_tenue, 0x3A) } else { hex(t.hebra) },
             "ring": hex(t.lana_media),
             "caret": hex(t.azul_letra),
             "selection.background": velo(t.azul_letra, 0x55),

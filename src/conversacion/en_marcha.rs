@@ -56,6 +56,10 @@ impl EnMarcha {
         self.plegada = None;
     }
 
+    pub fn con_el_esquema(&self) -> bool {
+        self.con_esquema
+    }
+
     /// Se le pide otra cosa: la barra empieza de nuevo.
     pub fn otra_cosa(&mut self) {
         *self = Self { con_esquema: self.con_esquema, ..Self::default() };
@@ -209,7 +213,7 @@ impl Conversacion {
         cx.notify();
     }
 
-    fn para_a(&mut self, para: String, cx: &mut Context<Self>) {
+    pub(super) fn para_a(&mut self, para: String, cx: &mut Context<Self>) {
         if let Some(motor) = &self.motor {
             motor.dice(Orden::ParaUno(para));
             cx.notify();
@@ -224,7 +228,8 @@ impl Conversacion {
     pub(super) fn barra_de_agentes(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = cx.t();
         let pasos = self.fila_de_los_pasos(cx);
-        let dicho = self.agentes.dicho();
+        // Al lado de lo hablado ya se ven todos: aquí, solo por dónde va.
+        let dicho = self.agentes.dicho().filter(|_| !self.van_al_lado());
         if dicho.is_none() && pasos.is_none() {
             return None;
         }
@@ -232,9 +237,10 @@ impl Conversacion {
         let quieta = self.agentes.trabajando() == 0 && !self.trabaja();
         let plegada = cuantos > 1 && self.en_marcha.plegada.unwrap_or(quieta || self.es_bajo() || self.con_el_esquema_abierto());
         let (ven, callan) = self.agentes.a_la_vista(self.en_marcha.todos);
+        let dicho_hay = dicho.is_some();
         // Con uno solo, su fila ya lo dice todo.
         let cabecera = dicho.filter(|_| cuantos > 1).map(|dicho| self.cabecera_de_la_barra(dicho, plegada, cx));
-        let filas = (!plegada && !ven.is_empty()).then(|| {
+        let filas = (!plegada && !ven.is_empty() && dicho_hay).then(|| {
             let cuantas = ven.len() + usize::from(callan > 0);
             let alto = FILA * if cuantas > FILAS { ASOMAN } else { FILAS as f32 };
             div()
@@ -252,7 +258,7 @@ impl Conversacion {
                             .h_flex()
                             .flex_none()
                             .h(FILA)
-                            .pl(px(42.))
+                            .pl(px(30.))
                             .cursor_pointer()
                             .text_color(t.lana_tenue())
                             .hover(|fila| fila.text_color(t.lana()))
@@ -273,11 +279,6 @@ impl Conversacion {
                 .child(
                     div()
                         .v_flex()
-                        .rounded(crate::tema::esquina(11.))
-                        .border_1()
-                        .border_color(t.hebra())
-                        .bg(t.hondo())
-                        .overflow_hidden()
                         .text_sm()
                         .children(cabecera)
                         .children(pasos)
@@ -301,11 +302,7 @@ impl Conversacion {
             .flex_none()
             .gap_2()
             .h(FILA)
-            .pl_3()
-            .pr_1()
             .cursor_pointer()
-            .hover(|fila| fila.bg(t.roce()))
-            .when(!plegada, |fila| fila.border_b_1().border_color(t.hebra()))
             .child(glifo(estado, estado.color(&t), cx))
             .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(dicho))
             .when(!self.con_el_esquema_abierto(), |fila| {
@@ -356,9 +353,9 @@ impl Conversacion {
                 .flex_none()
                 .gap_2()
                 .h(FILA)
-                .px_3()
                 .cursor_pointer()
-                .hover(|fila| fila.bg(t.roce()))
+                .text_color(t.lana_media())
+                .hover(|fila| fila.text_color(t.lana()))
                 .child(div().w(px(22.)).flex_none().child(Icon::new(IconName::ListChecks).small().text_color(t.lana_tenue())))
                 .child(div().flex_1().min_w_0().truncate().child(dicho))
                 .child(div().w(px(72.)).flex_none().child(tendida(parte, None, 6., t.lana(), t.hebra_fuerte())))
@@ -404,13 +401,12 @@ impl Conversacion {
             .flex_none()
             .gap_2()
             .h(FILA)
-            .pl_3()
-            .pr_1()
-            .when(se_mira, |fila| fila.bg(t.realce()))
+            .rounded(crate::tema::esquina(7.))
+            .when(se_mira, |fila| fila.bg(t.pulsado().opacity(0.7)))
             .when(se_ve, |fila| {
                 fila.pulsable(format!("Ver lo que hace: {}", agente.tarea))
                     .cursor_pointer()
-                    .when(!se_mira, |fila| fila.hover(|fila| fila.bg(t.roce())))
+                    .when(!se_mira, |fila| fila.hover(|fila| fila.bg(t.roce().opacity(0.7))))
                     .on_click(cx.listener(move |este, _, _, cx| este.mira_a(&id, cx)))
             })
             .child(glifo(estado, color, cx))
