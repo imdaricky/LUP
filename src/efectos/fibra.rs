@@ -30,11 +30,6 @@ impl Curva {
         &self.0
     }
 
-    /// Unos cuantos de sus arcos seguidos.
-    pub fn arcos(&self, de: usize, a: usize) -> Self {
-        Self(self.0[de * 2..=a * 2].to_vec())
-    }
-
     /// La misma, llevada a otro sitio.
     pub fn en(&self, origen: Point<Pixels>) -> Self {
         let (x, y) = (f32::from(origen.x), f32::from(origen.y));
@@ -100,19 +95,6 @@ impl Fibra {
             alturas[ix + 1] -= (trio[0] - 2. * trio[1] + trio[2]) / 8.;
         }
         Self { desde, paso, alturas }
-    }
-
-    /// La misma, con cada punto llevado a otra altura.
-    pub fn cambia(mut self, altura: impl Fn(f32, f32) -> f32) -> Self {
-        let (desde, paso) = (self.desde, self.paso);
-        self.alturas.iter_mut().enumerate().for_each(|(ix, y)| *y = altura(desde + paso * ix as f32, *y));
-        self
-    }
-
-    /// La que va justo por en medio de dos.
-    pub fn entre(una: &Self, otra: &Self) -> Self {
-        let alturas = una.alturas.iter().zip(&otra.alturas).map(|(a, b)| (a + b) / 2.).collect();
-        Self { alturas, ..*una }
     }
 
     /// El arco que pasa por `x`: cuál es y por qué parte de él va.

@@ -1,12 +1,12 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! Lo que viaja por el haz: el pellizco de cada letra y las luces que van y vienen.
+//! Lo que viaja por la línea: el pellizco de cada letra y las luces que van y vienen.
 
 /// Lo deprisa que se aleja un pellizco, en píxeles por segundo; lo ancho que es y lo que tarda en apagarse.
 const CORRE: f32 = 420.;
 const ANCHO: f32 = 21.;
 const SE_APAGA: f32 = 0.55;
-/// Lo más que se aparta una fibra de su sitio, en partes de media franja.
-pub(super) const TOPE: f32 = 0.7;
+/// Lo más que se aparta la línea de su sitio, en partes de lo que levanta una letra.
+const TOPE: f32 = 0.7;
 
 struct Pellizco {
     x: f32,
@@ -20,7 +20,7 @@ impl Pellizco {
     }
 }
 
-/// Los pellizcos que aún se notan. Cada uno levanta las fibras y se parte en dos ondas que se alejan, como en
+/// Los pellizcos que aún se notan. Cada uno levanta la línea y se parte en dos ondas que se alejan, como en
 /// una cuerda.
 #[derive(Default)]
 pub(super) struct Pellizcos {
@@ -43,7 +43,7 @@ impl Pellizcos {
         self.vivos.is_empty()
     }
 
-    /// Lo que mueven a las fibras en ese sitio.
+    /// Lo que mueven la línea en ese sitio.
     pub fn en(&self, x: f32) -> f32 {
         let onda = |lejos: f32| (-lejos * lejos / (2. * ANCHO * ANCHO)).exp();
         let todos: f32 = self
@@ -60,23 +60,12 @@ impl Pellizcos {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum De {
-    /// Lo que mandas: sale del cuadro hacia la derecha.
+    /// Lo que mandas: sale hacia la derecha.
     Ti,
-    /// Lo que va llegando de la IA: viene por la azul hacia el cuadro.
+    /// Lo que va llegando de la IA: viene de la derecha.
     Ella,
-    /// La última pasada, al acabar: por todas las fibras.
+    /// La última pasada, al acabar.
     Todas,
-}
-
-impl De {
-    /// Lo que mide su cola, lo gruesa que es y lo que se adelantan unas fibras a otras.
-    pub fn estela(self) -> (f32, f32, f32) {
-        match self {
-            De::Ti => (170., 2.2, 60.),
-            De::Ella => (150., 3.2, 0.),
-            De::Todas => (240., 1.5, 190.),
-        }
-    }
 }
 
 pub(super) struct Luz {

@@ -141,7 +141,7 @@ impl Conversacion {
         if suyo.is_none() && deshace.is_none() {
             return None;
         }
-        let sitio = div().v_flex().gap_1p5().w_full().max_w(ANCHO).mx_auto().pt_1().pb_2();
+        let sitio = div().v_flex().gap_1p5().w_full().max_w(ANCHO).pt_1().pb_2();
         Some(sitio.children(suyo).children(deshace).into_any_element())
     }
 

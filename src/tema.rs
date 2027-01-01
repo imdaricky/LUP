@@ -1,9 +1,9 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
 //! Los colores y las letras de Lup.
 //!
-//! Negro, blanco y un azul. Lo que importa se dice con luz y con peso; el azul señala: la hebra que
-//! te espera, el cursor, lo que se ha añadido. El azul macizo solo rellena un botón cuando te toca
-//! a ti. El rojo, solo si algo ha fallado.
+//! De noche, sobre la duna: el blanco de la luna y un solo color, el de la luz que da en la arena. Lo que importa se
+//! dice con luz y con peso; el color señala: quien te espera, el cursor, lo que se ha añadido. El rojo, solo si algo
+//! ha fallado. El tema blanco es para trabajar de día: liso y sin duna.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -12,15 +12,23 @@ use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
 use gpui_kit::*;
 use serde_json::json;
 
+use crate::duna::escena::{self, Luces};
 use crate::edicion;
 use crate::guardado::Tema;
 
-pub const LETRA: &str = "Wix Madefor Text";
+pub const LETRA: &str = "Mona Sans";
 pub const FIJA: &str = "Cascadia Mono";
+
+/// La de los titulares: ancha y fina, y en cada edición la suya.
+pub fn titular() -> &'static str {
+    if edicion::es_mr() { "Hubot Sans Expanded" } else { "Mona Sans Display SemiExpanded" }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tintes {
     pub oscuro: bool,
+    /// Con qué luz se pinta la duna del fondo. `None`, fondo liso.
+    pub duna: Option<Luces>,
     /// El fondo de trabajo.
     pub pano: u32,
     /// La barra lateral y la de arriba.
@@ -52,28 +60,30 @@ pub struct Tintes {
 
 pub const NEGRO: Tintes = Tintes {
     oscuro: true,
-    pano: 0x000000,
-    orillo: 0x000000,
-    realce: 0x131313,
-    hondo: 0x0B0B0B,
-    roce: 0x171717,
-    pulsado: 0x222222,
-    hebra: 0x222222,
-    hebra_fuerte: 0x3D3D3D,
-    lana: 0xF7F7F7,
-    lana_roce: 0xDEDEDE,
-    lana_media: 0xBDBDBD,
-    lana_tenue: 0x8E8E8E,
-    azul: 0x2B66FF,
-    azul_vivo: 0x1F56E6,
-    sobre_azul: 0xFFFFFF,
-    azul_letra: 0x7FA8FF,
+    duna: Some(escena::NOCHE),
+    pano: 0x080C1A,
+    orillo: 0x080C1A,
+    realce: 0x10162A,
+    hondo: 0x0A0F20,
+    roce: 0x161D35,
+    pulsado: 0x1E2743,
+    hebra: 0x222B47,
+    hebra_fuerte: 0x46527A,
+    lana: 0xF4F6FF,
+    lana_roce: 0xD9DEF2,
+    lana_media: 0xBCC4DC,
+    lana_tenue: 0x929CBB,
+    azul: 0xB4C0FF,
+    azul_vivo: 0xC6CFFF,
+    sobre_azul: 0x0A0F20,
+    azul_letra: 0xB4C0FF,
     grana: 0xF47C86,
     de_terminal: [0x7FC99A, 0xE0C27A, 0xC0A5EE, 0x7CC4D8],
 };
 
 pub const BLANCO: Tintes = Tintes {
     oscuro: false,
+    duna: None,
     pano: 0xFFFFFF,
     orillo: 0xFFFFFF,
     realce: 0xF6F6F6,
@@ -94,60 +104,74 @@ pub const BLANCO: Tintes = Tintes {
     de_terminal: [0x1F6B3B, 0x7A5700, 0x6C49AE, 0x1B6A80],
 };
 
-/// Lo común a los tres de Mr. Lup: negro de pantalla, letra de hueso y un solo color, el del ojo del lobo.
-const DE_MAQUINA: Tintes = Tintes {
+/// El de Mr. Lup: negro caliente, letra de hueso y el naranja de un eclipse sobre la arena.
+pub const BRASA: Tintes = Tintes {
     oscuro: true,
-    pano: 0x050605,
-    orillo: 0x050605,
-    realce: 0x0E110D,
-    hondo: 0x0A0C0A,
-    roce: 0x141812,
-    pulsado: 0x1E231D,
-    hebra: 0x1E231D,
-    hebra_fuerte: 0x465140,
-    lana: 0xECEEE6,
-    lana_roce: 0xD4D7CC,
-    lana_media: 0xB0B6A9,
-    lana_tenue: 0x858C7E,
-    azul: 0xA6FF4D,
-    azul_vivo: 0x8FE03A,
-    sobre_azul: 0x071002,
-    azul_letra: 0xA6FF4D,
-    grana: 0xFF6B6B,
+    duna: Some(escena::BRASA),
+    pano: 0x0D0A09,
+    orillo: 0x0D0A09,
+    realce: 0x1A1411,
+    hondo: 0x120E0C,
+    roce: 0x211A16,
+    pulsado: 0x2C231D,
+    hebra: 0x2A211C,
+    hebra_fuerte: 0x6B5140,
+    lana: 0xF8F2EC,
+    lana_roce: 0xE2D9CF,
+    lana_media: 0xCFC1B4,
+    lana_tenue: 0xA59487,
+    azul: 0xFFB684,
+    azul_vivo: 0xFFC59C,
+    sobre_azul: 0x1A0E06,
+    azul_letra: 0xFFB684,
+    grana: 0xFF7A70,
     de_terminal: [0x8FD694, 0xE0C27A, 0xC0A5EE, 0x7CC4D8],
 };
 
 /// El verde de las pantallas de antes.
 pub const FOSFORO: Tintes = Tintes {
+    oscuro: true,
+    duna: Some(escena::FOSFORO),
+    pano: 0x070B08,
+    orillo: 0x070B08,
+    realce: 0x101711,
+    hondo: 0x0B100C,
+    roce: 0x162018,
+    pulsado: 0x1F2C21,
+    hebra: 0x1E2A20,
+    hebra_fuerte: 0x4B7324,
+    lana: 0xEFF5EA,
+    lana_roce: 0xD6DFD0,
+    lana_media: 0xB7C4B1,
+    lana_tenue: 0x8B9A86,
     azul: 0xA6FF4D,
-    azul_vivo: 0x8FE03A,
+    azul_vivo: 0xB9FF74,
     sobre_azul: 0x071002,
     azul_letra: 0xA6FF4D,
-    hebra: 0x1E231D,
-    hebra_fuerte: 0x4B7324,
-    ..DE_MAQUINA
-};
-
-/// El naranja de las otras.
-pub const AMBAR: Tintes = Tintes {
-    azul: 0xFFB52E,
-    azul_vivo: 0xE69E1C,
-    sobre_azul: 0x140C00,
-    azul_letra: 0xFFB52E,
-    hebra: 0x262119,
-    hebra_fuerte: 0x7A5716,
-    ..DE_MAQUINA
+    ..BRASA
 };
 
 /// El azul de Arch Linux.
 pub const ARCH: Tintes = Tintes {
+    oscuro: true,
+    duna: Some(escena::ARCH),
+    pano: 0x070B10,
+    orillo: 0x070B10,
+    realce: 0x0F161E,
+    hondo: 0x0A0F15,
+    roce: 0x151F29,
+    pulsado: 0x1D2A37,
+    hebra: 0x1B2733,
+    hebra_fuerte: 0x235A82,
+    lana: 0xECF4FA,
+    lana_roce: 0xD3DEE7,
+    lana_media: 0xB2C2CF,
+    lana_tenue: 0x8698A6,
     azul: 0x4DB5FF,
-    azul_vivo: 0x35A0EC,
+    azul_vivo: 0x74C6FF,
     sobre_azul: 0x00101C,
     azul_letra: 0x4DB5FF,
-    hebra: 0x1A2229,
-    hebra_fuerte: 0x235A82,
-    ..DE_MAQUINA
+    ..BRASA
 };
 
 impl Global for Tintes {}
@@ -160,7 +184,7 @@ impl Tintes {
             Tema::Sistema if sistema_oscuro => NEGRO,
             Tema::Sistema => BLANCO,
             Tema::Fosforo => FOSFORO,
-            Tema::Ambar => AMBAR,
+            Tema::Brasa => BRASA,
             Tema::Arch => ARCH,
         }
     }
@@ -182,9 +206,21 @@ tintes!(
     azul, azul_vivo, sobre_azul, azul_letra, grana
 );
 
-/// Lo redonda que es una esquina. En Mr. Lup todas son rectas.
+/// Lo redonda que es una esquina. En Mr. Lup casi no lo son.
 pub fn esquina(redonda: f32) -> Pixels {
-    px(if edicion::es_mr() { 0. } else { redonda })
+    px(if edicion::es_mr() { redonda.min(3.) } else { redonda })
+}
+
+impl Tintes {
+    /// El fondo de algo grande: con la duna detrás, deja ver un poco.
+    pub fn fondo(&self, tapa: f32) -> Hsla {
+        if self.duna.is_some() { self.pano().opacity(tapa) } else { self.pano() }
+    }
+
+    /// Lo que va encima de la duna sin taparla. En el tema liso, el fondo de siempre.
+    pub fn nada(&self) -> Hsla {
+        if self.duna.is_some() { transparent_black() } else { self.pano() }
+    }
 }
 
 pub trait ConTintes {
@@ -199,11 +235,15 @@ impl ConTintes for App {
 
 pub fn letras(cx: &App) {
     let archivos: Vec<Cow<'static, [u8]>> = [
-        include_bytes!("../recursos/letras/WixMadeforText-normal-400.ttf").as_slice(),
-        include_bytes!("../recursos/letras/WixMadeforText-normal-500.ttf"),
-        include_bytes!("../recursos/letras/WixMadeforText-normal-600.ttf"),
-        include_bytes!("../recursos/letras/WixMadeforText-normal-700.ttf"),
-        include_bytes!("../recursos/letras/WixMadeforText-italic-400.ttf"),
+        include_bytes!("../recursos/letras/MonaSans-Regular.ttf").as_slice(),
+        include_bytes!("../recursos/letras/MonaSans-Medium.ttf"),
+        include_bytes!("../recursos/letras/MonaSans-SemiBold.ttf"),
+        include_bytes!("../recursos/letras/MonaSansDisplaySemiExpanded-Light.ttf"),
+        include_bytes!("../recursos/letras/MonaSansDisplaySemiExpanded-Regular.ttf"),
+        include_bytes!("../recursos/letras/MonaSansDisplaySemiExpanded-Medium.ttf"),
+        include_bytes!("../recursos/letras/HubotSansExpanded-Light.ttf"),
+        include_bytes!("../recursos/letras/HubotSansExpanded-Regular.ttf"),
+        include_bytes!("../recursos/letras/HubotSansExpanded-Medium.ttf"),
         include_bytes!("../recursos/letras/CascadiaMono-normal-400.ttf"),
         include_bytes!("../recursos/letras/CascadiaMono-normal-600.ttf"),
         include_bytes!("../recursos/letras/CascadiaMono-normal-700.ttf"),
@@ -253,8 +293,7 @@ fn configuracion(t: &Tintes, letra: f32) -> serde_json::Value {
         "name": if t.oscuro { "Negro" } else { "Blanco" },
         "mode": if t.oscuro { "dark" } else { "light" },
         "font.size": letra,
-        // En Mr. Lup manda la letra de máquina; lo que se lee seguido lleva puesta la otra.
-        "font.family": if edicion::es_mr() { FIJA } else { LETRA },
+        "font.family": LETRA,
         "mono_font.family": FIJA,
         "mono_font.size": letra - 1.5,
         "radius": f32::from(esquina(7.)) as u32,
@@ -287,8 +326,8 @@ fn configuracion(t: &Tintes, letra: f32) -> serde_json::Value {
             "sidebar.border": hex(t.hebra),
             "sidebar.accent.background": hex(t.roce),
             "sidebar.accent.foreground": hex(t.lana),
-            "title_bar.background": hex(t.orillo),
-            "title_bar.border": hex(t.orillo),
+            "title_bar.background": velo(t.orillo, if t.duna.is_some() { 0 } else { 0xFF }),
+            "title_bar.border": velo(t.orillo, if t.duna.is_some() { 0 } else { 0xFF }),
             "list.background": hex(t.pano),
             "list.hover.background": hex(t.roce),
             "list.active.background": hex(t.pulsado),
@@ -366,10 +405,10 @@ fn configuracion(t: &Tintes, letra: f32) -> serde_json::Value {
 
 #[cfg(test)]
 mod pruebas {
-    use super::{AMBAR, ARCH, BLANCO, FOSFORO, NEGRO, ThemeConfig, Tintes, configuracion};
+    use super::{ARCH, BLANCO, BRASA, FOSFORO, NEGRO, ThemeConfig, Tintes, configuracion};
 
     const TODOS: [(&str, Tintes); 5] =
-        [("Negro", NEGRO), ("Blanco", BLANCO), ("Fósforo", FOSFORO), ("Ámbar", AMBAR), ("Arch", ARCH)];
+        [("Negro", NEGRO), ("Blanco", BLANCO), ("Fósforo", FOSFORO), ("Brasa", BRASA), ("Arch", ARCH)];
 
     fn luz(color: u32) -> f64 {
         let canal = |c: u32| {

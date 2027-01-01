@@ -54,7 +54,7 @@ impl Taller {
         div()
             .v_flex()
             .size_full()
-            .bg(t.orillo())
+            .bg(linear_gradient(90., linear_color_stop(t.fondo(0.72), 0.), linear_color_stop(t.fondo(0.30), 1.)))
             .child(
                 div()
                     .h_flex()
@@ -670,11 +670,11 @@ fn mandos(en_el_principio: bool) -> Vec<Cosa> {
     ];
     mandos.extend(Tema::los_que_hay().map(|tema| {
         let (icono, nombre, palabras) = match tema {
-            Tema::Negro => (IconName::Moon, "Tema Negro", "oscuro noche"),
+            Tema::Negro => (IconName::Moon, "Tema Noche", "oscuro negro duna"),
             Tema::Blanco => (IconName::Sun, "Tema Blanco", "claro dia"),
             Tema::Sistema => (IconName::Monitor, "El tema que tenga Windows", "automatico sistema"),
+            Tema::Brasa => (IconName::Palette, "Color brasa", "tema naranja duna"),
             Tema::Fosforo => (IconName::Palette, "Color fósforo", "tema verde"),
-            Tema::Ambar => (IconName::Palette, "Color ámbar", "tema naranja amarillo"),
             Tema::Arch => (IconName::Palette, "Color arch", "tema azul linux"),
         };
         mando(icono, nombre, palabras, "", Mando::Tema(tema))

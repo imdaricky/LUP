@@ -56,7 +56,7 @@ impl Taller {
         div()
             .relative()
             .size_full()
-            .bg(t.pano())
+            .bg(t.nada())
             .child(lanzador)
             .child(
                 Button::new("vuelve")

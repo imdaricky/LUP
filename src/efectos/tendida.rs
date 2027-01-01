@@ -3,8 +3,6 @@
 
 use gpui_kit::*;
 
-use super::corre_hasta;
-
 /// `parte` va de 0 a 1. `marca` es un nudo más, quieto, para señalar un sitio. En una lista de varias, cada una va dentro
 /// de algo con su nombre.
 pub fn tendida(parte: f32, marca: Option<(f32, Hsla)>, alto: f32, luz: Hsla, floja: Hsla) -> impl IntoElement {
@@ -28,4 +26,9 @@ pub fn tendida(parte: f32, marca: Option<(f32, Hsla)>, alto: f32, luz: Hsla, flo
             .children(marca.map(|(en, color)| nudo(en, alto * 0.6, color)))
             .child(encendida),
     )
+}
+
+/// Cómo corre la luz por una hebra que mide algo: llega y se queda, sin rebotar.
+pub fn corre_hasta(parte: f32) -> SpringAnimation<f32> {
+    SpringAnimation::new(SpringConfig::new(90., 19., 1.)).to(parte)
 }

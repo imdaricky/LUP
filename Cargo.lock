@@ -4271,6 +4271,7 @@ dependencies = [
  "serde_json",
  "smol",
  "syntect",
+ "ttf-parser",
  "two-face",
  "uuid",
  "windows-sys 0.61.2",

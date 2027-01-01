@@ -1,23 +1,23 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! El pie de la conversación: lo que haya que decir, lo que espera turno, el sitio de la hebra y el cuadro de
-//! escribir.
+//! El pie de la conversación: lo que haya que decir, lo que espera turno y la línea en la que se escribe.
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
 use base64::Engine as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Enter, Escape, IndentInline, MoveDown, MoveUp, Paste, Textarea, TextareaState};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::{Enter, Escape, IndentInline, MoveDown, MoveUp, Paste, TextareaState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Disableable as _, Icon, Sizable as _, StyledExt as _};
+use gpui_kit::component::{Sizable as _, StyledExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::piezas::ANCHO;
+use super::piezas::{ANCHO, LADO};
 use super::{Conversacion, Hoja, Recado};
-use crate::efectos::{self, FRANJA, FRANJA_BAJA, Viva};
+use crate::efectos::SITIO_DEL_LOBO;
+use crate::escribir::{self, Manda, ajuste};
 use crate::flotante::ancho_en_un_cuadro;
 use crate::hilo::Estado;
 use crate::ias::{Habla, Ia};
@@ -79,22 +79,12 @@ pub fn modo_para(ia: Ia, valor: &str) -> &'static str {
 }
 
 /// El botón que dice cuánta mano se le da. `abierta`, si ya cuelga de él la lista para cambiarla.
-pub fn boton_de_modo(valor: &str, abierta: bool) -> Button {
-    let (_, nombre, _, icono) = *modo_con(valor);
-    Button::new("modo")
-        .ghost()
-        .small()
-        .icon(Icon::new(icono))
+pub fn boton_de_modo(valor: &str, abierta: bool, cx: &App) -> Button {
+    let (_, nombre, ..) = *modo_con(valor);
+    ajuste("modo", false, cx)
         .label(nombre)
         .aria_expanded(abierta)
         .when(!abierta, |boton| boton.tooltip("Cuánta mano le das"))
-}
-
-/// Donde van los botones de la izquierda de un cuadro de escribir. En una columna estrecha se recortan estos, y no los
-/// de la derecha. Lo que se sale por los bordes es para el aro del teclado, que va por fuera de cada botón.
-pub fn a_la_izquierda() -> Div {
-    const ARO: Pixels = px(3.);
-    div().h_flex().flex_1().min_w_0().overflow_x_hidden().gap_1().pl(ARO).py(ARO).ml(-ARO).my(-ARO)
 }
 
 #[derive(Clone)]
@@ -198,7 +188,7 @@ impl Conversacion {
         let entrada = self.entrada.read(cx);
         let algo = !entrada.value().trim().is_empty();
         let cursor = entrada.prepaint_caret_geometry().map(|sitio| f32::from(sitio.cursor_bounds().left()));
-        self.hebra.update(cx, |hebra, cx| hebra.escribe(cursor, algo, cx));
+        self.linea.update(cx, |linea, cx| linea.escribe(cursor, algo, cx));
     }
 
     pub(super) fn ha_escrito(&mut self, cx: &mut Context<Self>) {
@@ -364,9 +354,7 @@ impl Conversacion {
 
     /// Lo que se lee en el cuadro vacío, según lo ancha que sea la columna.
     pub(super) fn invitacion(&self, window: &Window, cx: &App) -> SharedString {
-        // Los dos márgenes de la columna y los dos del cuadro.
-        const LADOS: Pixels = px(66.);
-        let ancho = self.hueco.map_or(ANCHO, |hueco| hueco.size.width).min(ANCHO + LADOS) - LADOS;
+        let ancho = self.hueco.map_or(ANCHO, |hueco| hueco.size.width) - LADO * 2. - px(SITIO_DEL_LOBO);
         let con_agentes = !self.sabe(cx).agentes.is_empty();
         let dice = format!("Escribe a {}", self.hilo.ia.nombre());
         invita(&dice, con_agentes, ancho, |texto| ancho_en_un_cuadro(texto, window))
@@ -382,14 +370,17 @@ impl Conversacion {
 
     pub(super) fn pie(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.pon_la_invitacion(window, cx);
-        let t = cx.t();
+        let (delante, lleno) = (self.delante, self.hilo.lleno.map_or(0., |lleno| lleno.parte()));
+        self.linea.update(cx, |linea, _| {
+            linea.pon_delante(delante);
+            linea.pon_lleno(lleno);
+        });
         let tarjeta = self.tarjeta(window, cx);
-        let enfocado = self.entrada.focus_handle(cx).is_focused(window);
         div()
             .v_flex()
             .flex_none()
-            .px_4()
-            .pb_4()
+            .px(LADO)
+            .pb_1p5()
             .on_drop(cx.listener(Self::suelta))
             .children(self.hay_que_decir(cx))
             .children(self.lo_que_ha_cambiado(cx))
@@ -399,70 +390,66 @@ impl Conversacion {
             .children(self.sin_leer(cx))
             .children(self.tarjeta_de_ordenar(cx))
             .children(self.tarjeta_de_volver(cx))
-            .child(self.sitio_de_la_hebra(cx))
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .max_w(ANCHO)
-                    .mx_auto()
-                    .child(
-                        div()
-                            .v_flex()
-                            .rounded(crate::tema::esquina(11.))
-                            .border_1()
-                            .border_color(if enfocado { t.hebra_fuerte() } else { t.hebra() })
-                            .bg(t.hondo())
-                            .when(!self.adjuntos.is_empty(), |caja| {
-                                caja.child(div().h_flex().flex_wrap().gap_2().px_3().pt_3().children(
-                                    self.adjuntos.iter().enumerate().map(|(ix, adjunto)| {
-                                        adjunto
-                                            .miniatura(ix, cx)
-                                            .cursor_pointer()
-                                            .tooltip(|window, cx| {
-                                                Tooltip::new("Quitar esta imagen").build(window, cx)
-                                            })
-                                            .on_click(cx.listener(move |este, _, _, cx| {
-                                                if ix < este.adjuntos.len() {
-                                                    este.adjuntos.remove(ix);
-                                                    cx.notify();
-                                                }
-                                            }))
-                                    }),
-                                ))
-                            })
-                            .child(
-                                div().px_1p5().pt_1().child(Textarea::new(&self.entrada).appearance(false).on_paste({
-                                    let este = cx.entity().downgrade();
-                                    move |cosa, _, cx| este.update(cx, |este, cx| este.pega(cosa, cx)).unwrap_or(false)
-                                })),
-                            )
-                            .child(self.mandos(cx)),
-                    ),
-            )
+            .children(self.los_adjuntos(cx))
+            .child(self.el_renglon(cx))
+            // En la mesa solo los enseña el que se tiene delante, pero su sitio no se mueve.
+            .child(div().when(!self.delante, |ajustes| ajustes.invisible()).child(self.mandos(cx)))
     }
 
-    /// Encima del cuadro. Aquí solo se le guarda el sitio: se pinta aparte, que no para de moverse.
-    fn sitio_de_la_hebra(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let este = cx.entity();
-        let coloca = move |franja, window: &mut Window, cx: &mut App| {
-            let Self { hebra, hueco, .. } = este.read(cx);
-            let (hebra, Some(hueco)) = (hebra.clone(), *hueco) else { return };
-            hebra.update(cx, |hebra, _| hebra.coloca(franja, hueco));
-            efectos::pon(&hebra, Viva::pinta, window, cx);
+    fn los_adjuntos(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let uno = |(ix, adjunto): (usize, &Adjunto)| {
+            adjunto
+                .miniatura(ix, cx)
+                .cursor_pointer()
+                .tooltip(|window, cx| Tooltip::new("Quitar esta imagen").build(window, cx))
+                .on_click(cx.listener(move |este, _, _, cx| {
+                    if ix < este.adjuntos.len() {
+                        este.adjuntos.remove(ix);
+                        cx.notify();
+                    }
+                }))
         };
-        canvas(coloca, |_, _, _, _| {})
-            .flex_none()
-            .w_full()
-            .max_w(ANCHO)
-            .mx_auto()
-            .h(if self.es_bajo() { FRANJA_BAJA } else { FRANJA })
+        let fila = || div().h_flex().flex_wrap().gap_2().pt_2().pb_1();
+        (!self.adjuntos.is_empty()).then(|| fila().children(self.adjuntos.iter().enumerate().map(uno)))
+    }
+
+    /// Lo escrito, sobre su línea, y el lobo que lo manda.
+    fn el_renglon(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let (trabaja, algo) = (self.trabaja(), self.hay_que_mandar(cx));
+        let nombre = match trabaja {
+            true if lee_a_mitad(self.hilo.ia) => "Mandar: lo lee sin parar (Intro)",
+            true => "Mandar: lo lee en cuanto acabe (Intro)",
+            false => "Mandar (Intro)",
+        };
+        let explica = if trabaja { format!("{nombre}. Con Ctrl Intro, contesta ya") } else { nombre.into() };
+        let manda = Manda {
+            nombre: nombre.into(),
+            explica: explica.into(),
+            dice: algo.then(|| "Intro".into()),
+            puede: algo && self.abierta_en.is_none(),
+        };
+        let este = cx.entity().downgrade();
+        let texto = escribir::texto(&self.entrada)
+            .on_paste(move |cosa, _, cx| este.update(cx, |este, cx| este.pega(cosa, cx)).unwrap_or(false));
+        manda.renglon(texto, &self.linea, cx.listener(|este, _, window, cx| este.envia(false, window, cx)), cx)
+    }
+
+    fn hay_que_mandar(&self, cx: &App) -> bool {
+        !self.entrada.read(cx).value().trim().is_empty() || !self.adjuntos.is_empty()
+    }
+
+    /// Lo dice la mesa: si es el que se tiene delante.
+    pub fn esta_delante(&mut self, delante: bool, cx: &mut Context<Self>) {
+        if self.delante != delante {
+            self.delante = delante;
+            cx.notify();
+        }
     }
 
     /// Lo que solo pasa a veces y hay que decir con palabras. Lo demás lo cuentan la hebra y la cabecera.
     fn hay_que_decir(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = cx.t();
-        let fila = div().h_flex().w_full().max_w(ANCHO).mx_auto().min_h(px(28.)).gap_2().text_sm().text_color(t.lana_tenue());
+        let fila = div().h_flex().w_full().max_w(ANCHO).min_h(px(28.)).gap_2().text_sm().text_color(t.lana_tenue());
         if let Some(programa) = self.abierta_en {
             let dicho = format!("Está abierta en {programa}. Ciérrala allí para seguir aquí.");
             let sigue = Button::new("de-todos-modos")
@@ -500,51 +487,27 @@ impl Conversacion {
         Some(cifra.child(duracion(segundos)).tooltip(move |window, cx| Tooltip::new(explica).build(window, cx)))
     }
 
-    fn mandos(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let trabaja = self.trabaja();
-        let vacio = self.entrada.read(cx).value().trim().is_empty() && self.adjuntos.is_empty();
-        div()
+    fn mandos(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let para = self.trabaja().then(|| {
+            ajuste("para", true, cx).label("Parar").tooltip("Parar (Esc)").on_click(cx.listener(|este, _, _, cx| este.para(cx)))
+        });
+        let adjunta = ajuste("adjunta", false, cx)
+            .label("Adjuntar")
+            .tooltip("Adjuntar archivos o imágenes")
+            .on_click(cx.listener(|este, _, window, cx| este.elige_archivos(window, cx)));
+        let izquierda = div().h_flex().flex_1().min_w_0().ml(px(-8.)).children(self.cuanto_lleva(cx)).children(self.tiempo(cx));
+        let derecha = div()
             .h_flex()
-            .gap_1()
-            .px_2()
-            .pb_2()
-            .pt_1()
-            .child(
-                a_la_izquierda()
-                    .children(self.cuanta_mano(cx))
-                    .child(self.con_quien(cx))
-                    .children(self.cuanto_lleva(cx)),
-            )
-            .children(self.tiempo(cx))
+            .flex_none()
+            .max_w_full()
+            .mr(px(-8.))
+            .children(para)
             .children(self.boton_de_ordenar(cx))
             .children(self.boton_del_movil(cx))
-            .child(
-                boton("adjunta", IconName::Paperclip, "Adjuntar archivos o imágenes")
-                    .on_click(cx.listener(|este, _, window, cx| este.elige_archivos(window, cx))),
-            )
-            .when(trabaja, |fila| {
-                fila.child(
-                    boton("para", IconName::Square, "Parar (Esc)")
-                        .on_click(cx.listener(|este, _, _, cx| este.para(cx))),
-                )
-            })
-            .when(!trabaja || !vacio, |fila| {
-                let nombre = match trabaja {
-                    true if lee_a_mitad(self.hilo.ia) => "Mandar: lo lee sin parar (Intro)",
-                    true => "Mandar: lo lee en cuanto acabe (Intro)",
-                    false => "Mandar (Intro)",
-                };
-                let explica = if trabaja { format!("{nombre}. Con Ctrl Intro, contesta ya") } else { nombre.into() };
-                fila.child(
-                    Button::new("manda").primary()
-                        .small()
-                        .icon(Icon::new(IconName::ArrowUp))
-                        .tooltip(explica)
-                        .accessibility_label(nombre)
-                        .disabled(vacio || self.abierta_en.is_some())
-                        .on_click(cx.listener(|este, _, window, cx| este.envia(false, window, cx))),
-                )
-            })
+            .child(adjunta)
+            .children(self.cuanta_mano(cx))
+            .child(self.con_quien(cx));
+        escribir::ajustes(cx).child(izquierda).child(derecha)
     }
 }
 

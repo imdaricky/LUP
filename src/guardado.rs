@@ -104,28 +104,29 @@ pub enum Tema {
     Blanco,
     Sistema,
     /// Los de Mr. Lup, cada uno con el color del ojo del lobo.
+    #[serde(alias = "Ambar")]
+    Brasa,
     Fosforo,
-    Ambar,
     Arch,
 }
 
 impl Tema {
     pub fn de_serie() -> Self {
-        if edicion::es_mr() { Tema::Fosforo } else { Tema::Negro }
+        if edicion::es_mr() { Tema::Brasa } else { Tema::Negro }
     }
 
     /// Los que se pueden elegir en esta edición.
     pub fn los_que_hay() -> [Self; 3] {
-        if edicion::es_mr() { [Tema::Fosforo, Tema::Ambar, Tema::Arch] } else { [Tema::Negro, Tema::Blanco, Tema::Sistema] }
+        if edicion::es_mr() { [Tema::Brasa, Tema::Fosforo, Tema::Arch] } else { [Tema::Negro, Tema::Blanco, Tema::Sistema] }
     }
 
     pub fn nombre(self) -> &'static str {
         match self {
-            Tema::Negro => "Negro",
+            Tema::Negro => "Noche",
             Tema::Blanco => "Blanco",
             Tema::Sistema => "El que tenga Windows",
             Tema::Fosforo => "Fósforo",
-            Tema::Ambar => "Ámbar",
+            Tema::Brasa => "Brasa",
             Tema::Arch => "Arch",
         }
     }

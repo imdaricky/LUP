@@ -38,8 +38,8 @@ pub fn de(ruta: &str) -> Option<(&'static str, &'static [u8])> {
         "/noble-hashes/utils.js" => js!("noble-hashes/utils.js"),
         "/lobo-noche.svg" => (SVG, include_bytes!("../../recursos/marca/noche-pequeno.svg")),
         "/lobo-dia.svg" => (SVG, include_bytes!("../../recursos/marca/dia-pequeno.svg")),
-        "/letra.ttf" => (LETRA, include_bytes!("../../recursos/letras/WixMadeforText-normal-400.ttf")),
-        "/letra-fuerte.ttf" => (LETRA, include_bytes!("../../recursos/letras/WixMadeforText-normal-600.ttf")),
+        "/letra.ttf" => (LETRA, include_bytes!("../../recursos/letras/MonaSans-Regular.ttf")),
+        "/letra-fuerte.ttf" => (LETRA, include_bytes!("../../recursos/letras/MonaSans-SemiBold.ttf")),
         _ => return None,
     })
 }

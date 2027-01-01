@@ -16,7 +16,7 @@ impl Conversacion {
     pub(super) fn tarjeta_de_ordenar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let letras = self.entrada.read(cx).value().chars().count();
         let tarjeta = Preparador::tarjeta(&self.preparador, letras, cx)?;
-        Some(div().w_full().max_w(ANCHO).mx_auto().pt_1().pb_2().child(tarjeta).into_any_element())
+        Some(div().w_full().max_w(ANCHO).pt_1().pb_2().child(tarjeta).into_any_element())
     }
 
     fn que_lo_ordene(&mut self, cx: &mut Context<Self>) {

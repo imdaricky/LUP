@@ -1,6 +1,6 @@
 // Copyright 2026-2027 imdaricky. Code to look at, not to take: you may not modify, copy or publish it. See PERMISSIONS.md.
-//! La ventana va en dos capas. Debajo, lo quieto: se guarda pintado y solo se rehace si cambia algo suyo.
-//! Encima, lo que se mueve: se vuelve a pintar a cada paso, sin calcular nada de lo de debajo.
+//! La ventana va por capas. Al fondo, la duna. Encima, lo quieto: se guarda pintado y solo se rehace si cambia algo suyo.
+//! Y por delante, lo que se mueve: se vuelve a pintar a cada paso, sin calcular nada de lo de debajo.
 //!
 //! Quien lleva dentro algo que se mueve le guarda el sitio al colocarse, y sale encima con el recorte que tenía
 //! allí. Por delante de las dos va lo que se pinta con `deferred`: los menús, las listas y el buscador.
@@ -12,6 +12,9 @@ use std::rc::Rc;
 
 use gpui_kit::base::cached_unless_a11y;
 use gpui_kit::*;
+
+use crate::duna::Duna;
+use crate::tema::ConTintes as _;
 
 type Pinta = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -56,6 +59,12 @@ fn mandos(barra: Bounds<Pixels>, ancho: Pixels) -> [(WindowControlArea, Bounds<P
     ]
 }
 
+/// Si la ventana es la que tiene delante la persona. En las pruebas va fuera de la pantalla, y el guion puede decir
+/// que sí.
+pub fn esta_delante(window: &Window) -> bool {
+    window.is_window_active() || (cfg!(feature = "manejo") && std::env::var_os("LUP_DELANTE").is_some())
+}
+
 pub struct Capas {
     debajo: AnyView,
 }
@@ -67,7 +76,7 @@ impl Capas {
 }
 
 impl Render for Capas {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let entera = StyleRefinement::default().size_full();
         let coloca = |_, window: &mut Window, cx: &mut App| {
             let barra = cx.default_global::<Encima>().barra;
@@ -87,8 +96,11 @@ impl Render for Capas {
         div()
             .relative()
             .size_full()
+            .bg(cx.t().pano())
+            .children(cx.t().duna.map(|luces| Duna::fondo(luces, window, cx)))
             .child(cached_unless_a11y(self.debajo.clone(), entera, window))
             .child(canvas(coloca, pinta).absolute().inset_0())
+            .children(cx.t().duna.and_then(|luces| Duna::delante(luces, cx)))
     }
 }
 

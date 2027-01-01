@@ -20,6 +20,8 @@ use crate::tema::ConTintes as _;
 
 /// Lo mínimo para que en una columna se pueda leer y escribir.
 const COLUMNA: f32 = 300.;
+/// Cuánto tapan la duna los huecos, para que se lea bien lo que llevan.
+const TAPA: f32 = 0.86;
 
 impl Taller {
     pub(super) fn pinta_la_mesa(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -104,7 +106,10 @@ impl Taller {
             Puesto::Cambios(_, cambios) => cambios.clone().into_any_element(),
             Puesto::Esquema(_, esquema) => esquema.clone().into_any_element(),
             Puesto::Hilo(hilo) => match self.vivos.get(hilo) {
-                Some(Vivo::Charla(charla)) => charla.clone().into_any_element(),
+                Some(Vivo::Charla(charla)) => {
+                    charla.update(cx, |charla, cx| charla.esta_delante(activo, cx));
+                    charla.clone().into_any_element()
+                },
                 Some(Vivo::Terminal { ventana, .. }) => {
                     let acabado = ventana.read(cx).acabado;
                     div()
@@ -128,7 +133,16 @@ impl Taller {
             .id(("hueco", id))
             .v_flex()
             .size_full()
-            .bg(t.pano())
+            .map(|hueco| match (solo, puesto) {
+                // Al empezar, la noche se ve entera; con un chat, se va cerrando desde la lista.
+                (true, Puesto::Lanzador(_)) => hueco.bg(t.nada()),
+                (true, _) => hueco.bg(linear_gradient(
+                    90.,
+                    linear_color_stop(t.fondo(0.30), 0.),
+                    linear_color_stop(t.fondo(TAPA), 0.16),
+                )),
+                _ => hueco.bg(t.fondo(TAPA)),
+            })
             .capture_any_mouse_down(cx.listener(move |este, _, window, cx| este.activa_hueco(id, window, cx)))
             .children(arriba)
             .child(div().flex_1().min_h_0().child(dentro))

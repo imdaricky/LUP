@@ -15,12 +15,14 @@ use super::{AvisoHilo, Conversacion};
 use crate::charla::{Hecho, Pieza};
 use crate::cuentas::Paso as Gestion;
 use crate::marcar::Texto;
-use crate::tema::{ConTintes as _, FIJA, LETRA};
+use crate::tema::{ConTintes as _, FIJA, LETRA, titular};
 
 const DE_NUEVO: &str = "Desde aquí empieza de nuevo: de lo de arriba ya no se acuerda";
 
 /// El ancho a partir del cual una línea se hace larga de leer.
-pub const ANCHO: Pixels = px(800.);
+pub const ANCHO: Pixels = px(860.);
+/// Lo que se deja a los dos lados de la conversación y de lo que se escribe.
+pub const LADO: Pixels = px(28.);
 
 /// Mensajes de la persona más largos que esto se enseñan plegados.
 const LINEAS_PERSONA: usize = 14;
@@ -79,7 +81,7 @@ impl Conversacion {
             Pieza::DeNuevo => raya(DE_NUEVO, cx).into_any_element(),
             Pieza::Resumido(resumen) => self.resumido(ix, resumen, cx),
         };
-        let dentro = con_su_tono(div().relative().w_full().max_w(ANCHO).mx_auto(), self.ya_no_lo_recuerda(ix));
+        let dentro = con_su_tono(div().relative().w_full().max_w(ANCHO), self.ya_no_lo_recuerda(ix));
         div()
             .w_full()
             .pt(encima)
@@ -100,11 +102,12 @@ impl Conversacion {
         cx.notify();
     }
 
+    /// Lo que pide la persona es el titular de lo que viene debajo: cuanto más corto, más grande.
     fn persona(&self, ix: usize, texto: String, imagenes: usize, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.t();
         let mandadas = self.las_mandadas(ix, cx);
         let a_la_vista = mandadas.is_some();
-        let largo = texto.lines().count();
+        let (largo, letras) = (texto.lines().count(), texto.chars().count());
         let plegado = largo > LINEAS_PERSONA && !self.las_abiertas().contains(&ix);
         // Aunque esté plegado, se marca y se copia entero.
         let trozo = self.marcado.trozo(texto.clone());
@@ -113,16 +116,20 @@ impl Conversacion {
         } else {
             texto
         };
+        let estrecho = self.hueco.is_some_and(|hueco| hueco.size.width < px(620.));
+        let titular = |tamano: f32, renglon: f32| {
+            div().font_family(titular()).text_size(rems(tamano)).line_height(rems(tamano * renglon))
+        };
+        let escrito = match (largo, letras) {
+            (..=3, ..=110) if !estrecho => titular(1.85, 1.24),
+            (..=3, ..=110) => titular(1.35, 1.3),
+            (..=6, ..=320) => titular(1.25, 1.38),
+            _ => div().font_weight(FontWeight::MEDIUM).line_height(relative(1.55)),
+        };
         div()
             .v_flex()
             .gap_2()
-            .px_4()
-            .py_3()
-            .rounded(crate::tema::esquina(11.))
-            .bg(t.realce())
-            .when(!visible.is_empty(), |caja| {
-                caja.child(div().font_family(LETRA).font_weight(FontWeight::MEDIUM).child(trozo.pinta(0, visible, cx)))
-            })
+            .when(!visible.is_empty(), |caja| caja.child(escrito.text_color(t.lana()).child(trozo.pinta(0, visible, cx))))
             .when(largo > LINEAS_PERSONA, |caja| {
                 let texto = if plegado { format!("Ver las {largo} líneas") } else { "Plegar".into() };
                 caja.child(
@@ -139,15 +146,7 @@ impl Conversacion {
             .children(mandadas)
             .when(imagenes > 0 && !a_la_vista, |caja| {
                 let texto = if imagenes == 1 { "Una imagen".into() } else { format!("{imagenes} imágenes") };
-                caja.child(
-                    div()
-                        .h_flex()
-                        .gap_1p5()
-                        .text_sm()
-                        .text_color(t.lana_tenue())
-                        .child(Icon::new(Self::icono_de_adjunto()).small())
-                        .child(texto),
-                )
+                caja.child(div().text_sm().text_color(t.lana_tenue()).child(texto))
             })
             .into_any_element()
     }

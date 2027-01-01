@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -12,7 +12,7 @@ use super::{AvisoHilo, Conversacion, Recado, boton_de_modo, modos};
 use crate::flotante::Junto;
 use crate::guardado::{Gusto, HiloGuardado};
 use crate::ias::{Ia, Instaladas};
-use crate::logos::Casa;
+use crate::escribir::ajuste;
 use crate::modelos::{Uso, para_pedir};
 use crate::motor::{Capacidades, Orden, Suceso};
 use crate::selector::{AvisoSelector, Cual, Para, Percha, Selector, colgador};
@@ -24,7 +24,7 @@ use crate::tema::ConTintes as _;
 fn lo_que_quepa(ia: &'static str, modelo: Option<String>) -> Div {
     let Some(modelo) = modelo else { return div().truncate().child(ia) };
     // Uno justo, con la letra y el interlineado de los botones pequeños.
-    const RENGLON: Rems = rems(0.875 * 1.25);
+    const RENGLON: Rems = rems(1.25);
     // Van del revés para que lo que salte al renglón de abajo, que no se ve, sea la IA.
     div()
         .flex()
@@ -81,7 +81,7 @@ impl Conversacion {
     pub(super) fn cuanta_mano(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         (!modos(self.hilo.ia).is_empty()).then(|| {
             let percha = self.percha(Cual::Modo, cx);
-            let boton = boton_de_modo(&self.hilo.modo, percha.is_some())
+            let boton = boton_de_modo(&self.hilo.modo, percha.is_some(), cx)
                 .on_click(cx.listener(|este, _, window, cx| este.abre_o_cierra(Cual::Modo, window, cx)));
             colgador(percha, boton).flex_none()
         })
@@ -91,7 +91,6 @@ impl Conversacion {
     pub(super) fn con_quien(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (uso, sabe, ia) = (self.uso(), self.sabe(cx), self.hilo.ia.nombre());
         let modelo = uso.nombre(&sabe);
-        let casa = Casa::de(self.hilo.ia, modelo.as_deref());
         // En una columna estrecha no cabe, y ya lo dice al acercarse.
         let cabe = self.hueco.is_none_or(|hueco| hueco.size.width > px(560.));
         let nivel = uso.nivel(&sabe).filter(|_| cabe && modelo.is_some());
@@ -105,20 +104,18 @@ impl Conversacion {
         let cual = Cual::Modelo(self.hilo.ia);
         // De él cuelgan los modelos y, con «/ia», las demás.
         let percha = self.percha(cual, cx).or_else(|| self.percha(Cual::Otras, cx));
-        let boton = Button::new("con-quien")
-            .ghost()
-            .small()
+        let boton = ajuste("con-quien", false, cx)
             .flex_initial()
             .min_w_0()
             .accessibility_label({
                 let dicho = modelo.as_ref().map_or(ia.into(), |modelo| format!("{ia}, {modelo}"));
                 if por_uso.is_some() { format!("{dicho}, por uso") } else { dicho }
             })
-            .child(casa.logo(14., cx.t().lana()))
             .child(lo_que_quepa(ia, modelo))
             .children(nivel.map(|nivel| div().flex_none().text_color(cx.t().lana_tenue()).child(nivel)))
             // También en una columna estrecha: es dinero.
             .children(por_uso.map(|_| por_uso_dicho(cx)))
+            .child(Icon::new(IconName::ChevronDown).size(px(13.)).text_color(cx.t().lana_tenue()))
             .aria_expanded(percha.is_some())
             .when(percha.is_none(), |boton| boton.tooltip(explica))
             .on_click(cx.listener(move |este, _, window, cx| este.abre_o_cierra(cual, window, cx)));

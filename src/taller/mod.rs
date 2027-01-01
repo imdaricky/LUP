@@ -42,7 +42,7 @@ use crate::archivo::{Archivo, AvisoArchivo, Punto};
 use crate::ayuda::{Ayuda, PanelAyuda};
 use crate::cambios::{AvisoCambios, Cambios, Revision};
 use crate::claves::{Claves, VentanaDeClaves};
-use crate::capas;
+use crate::capas::{self, esta_delante};
 use crate::conversacion::{Aparte, AvisoHilo, Conversacion, Hoja, Recado, modo_para, modos};
 use crate::copias::{Copia, Copias};
 use crate::cuentas::Panel;
@@ -51,12 +51,13 @@ use crate::discord::Discord;
 use crate::esquema::Esquema;
 use crate::gasto;
 use crate::guardado::{self, Cuaderno, Gusto, HiloGuardado, HuecoGuardado, Memoria, Tema};
+use crate::duna::{Ambiente, Duna};
 use crate::hilo::Estado;
 use crate::historial::Vieja;
 use crate::ias::{Ia, Instaladas};
 use crate::lanzador::{AvisoLanzador, Lanzador};
 use crate::lleno::Tope;
-use crate::mesa::{Donde, Mesa, reparte};
+use crate::mesa::{self, Donde, Mesa, reparte};
 use crate::motor::Limite;
 use crate::paleta::{AvisoPaleta, Eleccion, Paleta};
 use crate::pestanas::{Juntos, Pestanas};
@@ -236,11 +237,6 @@ pub struct Taller {
     se_puede_cerrar: bool,
     foco: FocusHandle,
     suscripciones: Vec<Subscription>,
-}
-
-/// Si la ventana es la que tiene delante la persona. En las pruebas va fuera de la pantalla, y el guion puede decir que sí.
-fn esta_delante(window: &Window) -> bool {
-    window.is_window_active() || (cfg!(feature = "manejo") && std::env::var_os("LUP_DELANTE").is_some())
 }
 
 impl Taller {
@@ -1685,9 +1681,25 @@ fn pregunta(
     });
 }
 
+impl Taller {
+    /// Cómo está la noche: entera al empezar, y con más viento cuanto más se trabaja.
+    fn ambiente(&self, cx: &App) -> Ambiente {
+        let solo_el_lanzador = self.mesa.cuantos() == 1 && self.mesa.activo().is_some_and(|hueco| hueco.cosa.es_el_lanzador());
+        let trabaja = |hueco: &mesa::Hueco<Puesto>| matches!(hueco.cosa, Puesto::Hilo(id) if self.estado(id, cx) == Estado::Trabaja);
+        if solo_el_lanzador || (self.mesa.tapada() && self.comparando.is_none()) {
+            Ambiente::Principio
+        } else if self.mesa.huecos().any(trabaja) {
+            Ambiente::Trabaja
+        } else {
+            Ambiente::Espera
+        }
+    }
+}
+
 impl Render for Taller {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         capas::empieza(cx);
+        Duna::pon(self.ambiente(cx), cx);
         let t = cx.t();
         let delante = match (&self.comparando, self.lanzador.clone()) {
             (Some(comparar), _) if self.mesa.tapada() => self.pinta_lo_comparado(comparar, window, cx),
@@ -1699,7 +1711,6 @@ impl Render for Taller {
             .v_flex()
             .relative()
             .size_full()
-            .bg(t.pano())
             .text_color(t.lana())
             .key_context("Lup")
             .track_focus(&self.foco)

@@ -14,8 +14,6 @@ use super::suave;
 /// Lo que tarda la luz en dar la vuelta, en segundos, y cuánto borde ocupa.
 const TARDA: f32 = 1.7;
 const COLA: f32 = 0.34;
-/// Hasta dónde llega la luz del ratón.
-const ALCANCE: f32 = 150.;
 
 /// El borde de una caja redondeada en puntos seguidos, en el sentido del reloj y cerrado. Cada uno
 /// lleva lo andado hasta él, de 0 a 1.
@@ -96,24 +94,6 @@ fn alumbra(
             }
         }
         desde = hasta;
-    }
-}
-
-/// El borde de una caja, encendido cerca de donde está el ratón. `cuanto` va de 0 a 1.
-pub(super) fn junto_al_raton(
-    zona: Bounds<Pixels>,
-    donde: Point<f32>,
-    cuanto: f32,
-    radio: f32,
-    color: Hsla,
-    window: &mut Window,
-) {
-    if cuanto > 0. {
-        let luz = |en: Point<f32>, _| {
-            let lejos = (en.x - donde.x).hypot(en.y - donde.y) / ALCANCE;
-            cuanto * (-lejos * lejos * 2.).exp()
-        };
-        alumbra(zona, radio, 1., color, luz, window);
     }
 }
 

@@ -212,7 +212,7 @@ impl Taller {
         div()
             .v_flex()
             .size_full()
-            .bg(t.pano())
+            .bg(t.fondo(0.84))
             .key_context("Comparar")
             .track_focus(&comparar.foco)
             .on_action(cx.listener(|este, _: &Siguiente, _, cx| este.pasa_a_la_de_al_lado(1, cx)))

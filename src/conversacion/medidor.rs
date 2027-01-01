@@ -3,15 +3,13 @@
 
 use std::time::Instant;
 
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::globo::{AvisoGlobo, Datos, Globo, Momento};
 use super::{AvisoHilo, Conversacion, Recado};
 use crate::charla::Pieza;
-use crate::efectos::arco;
+use crate::escribir::ajuste;
 use crate::hilo::Estado;
 use crate::ias::{Ia, Instaladas};
 use crate::lleno::{Enterada, Lleno, Nivel, Tope};
@@ -44,10 +42,10 @@ fn nivel(lleno: Option<Lleno>, cx: &App) -> Nivel {
     lleno.map_or(Nivel::Bien, |lleno| lleno.nivel(Tope::puesto(cx)))
 }
 
-/// El arco siempre; detrás, el tanto por ciento y el aviso si caben: lo que no, salta al renglón de abajo, que no
+/// La cifra siempre; detrás, el tanto por ciento y el aviso si caben: lo que no, salta al renglón de abajo, que no
 /// se ve.
-fn lo_que_quepa(arco: impl IntoElement, dicho: impl IntoIterator<Item = SharedString>) -> Div {
-    const RENGLON: Rems = rems(0.875 * 1.25);
+fn lo_que_quepa(cifra: impl IntoElement, dicho: impl IntoIterator<Item = SharedString>) -> Div {
+    const RENGLON: Rems = rems(1.25);
     div()
         .flex()
         .flex_wrap()
@@ -56,7 +54,7 @@ fn lo_que_quepa(arco: impl IntoElement, dicho: impl IntoIterator<Item = SharedSt
         .min_w_0()
         .h(RENGLON)
         .overflow_hidden()
-        .child(div().flex().flex_none().items_center().h(RENGLON).child(arco))
+        .child(div().flex().flex_none().items_center().h(RENGLON).child(cifra))
         .children(dicho.into_iter().map(|dicho| div().flex_none().whitespace_nowrap().child(dicho)))
 }
 
@@ -119,32 +117,29 @@ impl Conversacion {
         let (lleno, t) = (self.hilo.lleno?, cx.t());
         let nivel = nivel(Some(lleno), cx);
         let aviso = lleno.aviso(nivel);
-        let (luz, letra) =
-            if nivel == Nivel::Bien { (t.lana_tenue(), t.lana_tenue()) } else { (t.azul(), t.azul_letra()) };
+        let letra = if nivel == Nivel::Bien { t.lana_media() } else { t.azul_letra() };
         let tanto = format!("{} %", lleno.tanto());
         let explica: Vec<String> = aviso.map(String::from).into_iter().chain([lleno.en_fichas()]).collect();
         let explica = explica.join(". ");
         let a_la_vista = aviso.filter(|_| self.medidor.enterada.falta_decirle(nivel));
         let percha = self.medidor.globo.as_ref().map(|(globo, _)| globo.read(cx).percha());
-        let boton = Button::new("medidor")
-            .ghost()
-            .small()
+        let boton = ajuste("medidor", false, cx)
             .flex_initial()
             .min_w_0()
             .accessibility_label(format!("Este chat va al {tanto}. {explica}"))
             .child(
                 lo_que_quepa(
-                    arco(lleno.parte(), luz, t.hebra_fuerte()),
-                    [tanto.into()].into_iter().chain(a_la_vista.map(SharedString::from)),
+                    SharedString::from(tanto),
+                    [SharedString::from("de memoria")].into_iter().chain(a_la_vista.map(SharedString::from)),
                 )
                 .text_color(letra),
             )
             .aria_expanded(percha.is_some())
             .when(percha.is_none(), |boton| boton.tooltip(explica))
             .on_click(cx.listener(|este, _, window, cx| este.abre_o_cierra_el_globo(window, cx)));
-        // Es lo primero que cede: antes se queda en el arco que se recorta el nombre del modelo.
-        const ARCO: Pixels = px(32.);
-        let mut hueco = colgador(percha, boton).flex().min_w(ARCO);
+        // Es lo primero que cede: antes se queda en la cifra que se recorta el nombre del modelo.
+        const CIFRA: Pixels = px(48.);
+        let mut hueco = colgador(percha, boton).flex().min_w(CIFRA);
         hueco.style().flex_shrink = Some(1000.);
         Some(hueco)
     }
@@ -249,7 +244,7 @@ impl Conversacion {
         if let Some(motor) = &self.motor {
             motor.dice(orden);
         }
-        self.hebra.update(cx, |hebra, cx| hebra.manda(cx));
+        self.linea.update(cx, |linea, cx| linea.manda(cx));
         self.medidor.al_dia = false;
         (self.desde, self.tardo) = (Some(Instant::now()), None);
         self.pasa_a(self.en_marcha(), cx);

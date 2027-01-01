@@ -10,28 +10,28 @@ use std::sync::Arc;
 use std::time::{Instant, UNIX_EPOCH};
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonRounded, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{
-    Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState,
+    Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, TextareaState,
 };
-use gpui_kit::component::{Disableable as _, Icon, Placement, Sizable as _, StyledExt as _};
+use gpui_kit::component::{Disableable as _, Icon, Sizable as _, StyledExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::ayuda::{Ayuda, Preparador};
 use crate::claves::Claves;
 use crate::conversacion::{
-    Adjunto, Recado, Tecla, a_la_izquierda, boton_de_modo, invita, modo_con, modo_para, modos_de, recupera,
+    Adjunto, Recado, Tecla, boton_de_modo, invita, modo_con, modo_para, modos_de, recupera,
 };
 use crate::cuentas::{Cuentas, Paso, Situacion};
 use crate::edicion;
-use crate::efectos::{self, Cifra, DESCIFRA, Hebras};
+use crate::efectos::{self, Linea, SITIO_DEL_LOBO, Titular};
+use crate::escribir::{self, Manda, ajuste};
 use crate::flotante::{Junto, ancho_en_un_cuadro};
 use crate::guardado::Gusto;
 use crate::historial::{self, Vieja};
 use crate::ias::{Ia, Instaladas};
 use crate::listas::Listas;
-use crate::marca::{self, Cara};
 use crate::modelos::{EL_DE_SIEMPRE, Uso};
 use crate::motor::Capacidades;
 use crate::piezas::{Pulsable as _, hace, nombre_de};
@@ -39,7 +39,6 @@ use crate::selector::{AvisoSelector, Cual, Para, Percha, Selector, colgador};
 use crate::sugerencias::{Contexto, Elegido, Sugerencias, nombra, nombrado, pon_aparte};
 use crate::tema::ConTintes as _;
 use copias::AlEmpezar;
-use pago::por_uso_en_macizo;
 
 /// Pone o quita la IA número tal de la fila, contando desde la izquierda.
 #[derive(Clone, PartialEq, Action)]
@@ -92,10 +91,10 @@ pub struct Lanzador {
     borde: Percha,
     tecla: Tecla,
     viejas: Vec<Vieja>,
-    hebras: Entity<Hebras>,
-    /// El fondo de Mr. Lup, y desde cuándo se está descifrando su nombre.
-    cifra: Entity<Cifra>,
-    descifra: Instant,
+    /// Se han pedido las conversaciones de Claude de otros días.
+    viejas_abiertas: bool,
+    linea: Entity<Linea>,
+    titular: Entity<Titular>,
     /// Tiene que entrar con todo su movimiento: es lo primero que se ve de Lup, o se acaba de volver al principio.
     estreno: bool,
     /// Cuándo han llegado las conversaciones de otros días.
@@ -116,9 +115,8 @@ impl Focusable for Lanzador {
 
 const VIEJAS: usize = 7;
 
-/// Lo que tarda en aparecer cada conversación de otro día, y lo que espera a la de encima, en segundos.
-const FILA: f32 = 0.22;
-const SIGUIENTE: f32 = 0.035;
+/// Lo que tarda en aparecer lo que llega tarde, en segundos.
+const FILA: f32 = 0.4;
 
 impl Lanzador {
     pub fn nuevo(
@@ -131,15 +129,14 @@ impl Lanzador {
     ) -> Self {
         let entrada = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .auto_grow(3, 14)
+                .auto_grow(1, 12)
                 .submit_on_enter(true)
         });
         recupera(borrador, &entrada, window, cx);
         let _oye = cx.subscribe_in(&entrada, window, |este, _, suceso: &InputEvent, window, cx| match suceso {
             InputEvent::PressEnter { shift: false, .. } => este.empieza(window, cx),
             InputEvent::Change => {
-                este.hebras.update(cx, |hebras, cx| hebras.corren(1., cx));
-                este.cifra.update(cx, |cifra, cx| cifra.corre(cx));
+                este.pellizca(cx);
                 cx.notify();
             }
             _ => {}
@@ -165,10 +162,10 @@ impl Lanzador {
         });
         let preparador = cx.new(|_| Preparador::default());
         let _oye_preparador = cx.subscribe_in(&preparador, window, Self::oye_al_preparador);
-        let hebras = cx.new(|_| Hebras::nuevas());
+        let linea = cx.new(|_| Linea::nueva(0, true));
         // Lo demás de la pantalla entra a su paso.
-        cx.observe(&hebras, |_, hebras, cx| {
-            if hebras.read(cx).entrando() {
+        cx.observe(&linea, |_, linea, cx| {
+            if linea.read(cx).entrado() < 1. {
                 cx.notify();
             }
         })
@@ -188,9 +185,11 @@ impl Lanzador {
             borde: Percha::default(),
             tecla: Tecla::default(),
             viejas: vec![],
-            hebras,
-            cifra: cx.new(|_| Cifra::nueva()),
-            descifra: Instant::now(),
+            viejas_abiertas: false,
+            linea,
+            titular: cx.new(|_| {
+                Titular::nuevo(if edicion::es_mr() { "¿Qué máquina toca hoy?" } else { "¿Qué hacemos esta noche?" })
+            }),
             estreno: true,
             llegaron: None,
             _oye,
@@ -208,6 +207,14 @@ impl Lanzador {
             antes_del_lobo: None,
             antes_de_la_clave: vec![],
         }
+    }
+
+    /// La línea nota cada letra, a la altura del cursor.
+    fn pellizca(&mut self, cx: &mut Context<Self>) {
+        let entrada = self.entrada.read(cx);
+        let algo = !entrada.value().trim().is_empty() || !self.adjuntos.is_empty();
+        let cursor = entrada.prepaint_caret_geometry().map(|sitio| f32::from(sitio.cursor_bounds().left()));
+        self.linea.update(cx, |linea, cx| linea.escribe(cursor, algo, cx));
     }
 
     /// Que llegue todo desde fuera otra vez, como al abrir Lup.
@@ -380,6 +387,7 @@ impl Lanzador {
         } else {
             self.vacia(window, cx);
         }
+        self.titular.update(cx, |titular, cx| titular.vuela(cx));
         cx.emit(AvisoLanzador::Empieza { ias, recado, en_copias });
     }
 
@@ -549,168 +557,123 @@ impl Lanzador {
         cx.notify();
     }
 
-    /// Una IA de la fila. Elegida son dos botones pegados: su nombre la quita y su modelo lo cambia.
+    /// Una IA de la fila. Las elegidas van encendidas, con su modelo detrás: su nombre la quita y su modelo lo cambia.
     fn una(&self, n: usize, ia: Ia, cx: &mut Context<Self>) -> AnyElement {
-        let esquina = crate::tema::esquina(7.);
         let t = cx.t();
         let elegida = self.elegidas.contains(&ia);
-        let grupo = SharedString::from(ia.nombre());
-        let dibujo = |icono| Icon::new(icono).size(px(14.)).flex_none();
-        // La que falta dice, al pasar el ratón, con qué número se pone: en el sitio de la marca, sin mover nada.
-        let encima = |dentro: AnyElement| div().absolute().inset_0().h_flex().justify_center().child(dentro);
-        let marca = if elegida {
-            dibujo(IconName::Check).into_any_element()
-        } else {
-            let circulo = encima(dibujo(IconName::Circle).into_any_element());
-            let numero = encima((n + 1).to_string().into_any_element()).invisible();
-            div()
-                .relative()
-                .flex_none()
-                .size(px(14.))
-                .child(circulo.group_hover(grupo.clone(), |s| s.invisible()))
-                .child(numero.group_hover(grupo.clone(), |s| s.visible()))
-                .into_any_element()
-        };
         let que = if elegida { "Quitar" } else { "Añadir" };
-        let nombre = Button::new(("ia", n))
-            .group(grupo)
-            .child(marca)
+        let luz = div().absolute().left(px(8.)).right(px(8.)).bottom_0().h(px(1.5)).bg(t.azul());
+        let nombre = ajuste(("ia", n), elegida, cx)
             .child(ia.nombre())
             .toggled(elegida)
             .accessibility_label(ia.nombre())
             .tooltip(format!("{que} a {} (Alt {})", ia.nombre(), n + 1))
-            // Encima taparía la pregunta de arriba.
-            .tooltip_placement(Placement::Bottom)
             .on_click(cx.listener(move |este, _, window, cx| este.elige(ia, window, cx)));
+        let nombre = div().relative().flex_none().child(nombre).when(elegida, |nombre| nombre.child(luz));
         if !elegida {
-            return nombre.outline().text_color(t.lana_media()).into_any_element();
+            return nombre.opacity(0.75).into_any_element();
         }
         let (percha, por_uso) = (self.percha(Some(ia), cx), self.por_uso(ia, cx));
-        let modelo = Button::new(("modelo-de", n))
-            .primary()
-            .rounded(ButtonRounded::None)
-            .rounded_r(esquina)
+        let modelo = ajuste(("modelo-de", n), false, cx)
             .label(self.modelo_de(ia, cx))
-            .children(self.uso(ia).nivel(&self.sabe(ia, cx)).map(|nivel| div().opacity(0.6).child(nivel)))
-            .children(por_uso.is_some().then(|| por_uso_en_macizo()))
-            .child(Icon::new(IconName::ChevronDown).size(px(13.)))
+            .children(self.uso(ia).nivel(&self.sabe(ia, cx)).map(|nivel| div().opacity(0.7).child(nivel)))
+            .children(por_uso.is_some().then(|| div().text_xs().text_color(t.azul_letra()).child("Por uso")))
+            .child(Icon::new(IconName::ChevronDown).size(px(13.)).text_color(t.lana_tenue()))
             .aria_expanded(percha.is_some())
             .when(percha.is_none(), |boton| boton.tooltip(por_uso.unwrap_or_else(|| "Cambiar el modelo y cuánto piensa".into())))
-            .tooltip_placement(Placement::Bottom)
             .disabled(self.proyecto.is_none())
             .on_click(cx.listener(move |este, _, window, cx| este.abre(Some(ia), "", window, cx)));
-        let nombre = nombre.primary().rounded(ButtonRounded::None).rounded_l(esquina);
-        let pareja = div().h_flex().gap(px(1.)).child(nombre).child(modelo);
-        colgador(percha, pareja).flex_none().into_any_element()
+        div().h_flex().flex_none().child(nombre).child(colgador(percha, modelo)).into_any_element()
     }
 
     fn quien(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let percha = self.percha(None, cx);
-        let todas = Button::new("mas-ia")
-            .ghost()
+        let todas = ajuste("mas-ia", false, cx)
             .icon(Icon::new(IconName::Plus))
-            .label("Otra IA")
+            .accessibility_label("Otra IA")
             .aria_expanded(percha.is_some())
+            .when(percha.is_none(), |boton| boton.tooltip("Otra IA"))
             .on_click(cx.listener(|este, _, window, cx| este.abre(None, "", window, cx)));
         div()
             .h_flex()
             .flex_wrap()
-            .gap_2()
-            .min_h(px(30.))
-            .opacity(efectos::frena((self.hebras.read(cx).entrado() - 0.25) / 0.4))
+            .justify_end()
             .children(Instaladas::cuales(cx).into_iter().enumerate().map(|(n, ia)| self.una(n, ia, cx)))
             .when(Instaladas::se_sabe(cx), |fila| fila.child(colgador(percha, todas)))
     }
 
     fn pon_la_invitacion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        /// Lo que deja el cuadro a los dos lados de la letra.
-        const LADOS: Pixels = px(34.);
-        let cabe = self.borde.sitio().map_or(Pixels::MAX, |cuadro| cuadro.size.width - LADOS);
+        let cabe = self.borde.sitio().map_or(Pixels::MAX, |linea| linea.size.width - px(SITIO_DEL_LOBO));
         let con_agentes = self.quienes(cx).iter().any(|ia| !self.sabe(*ia, cx).agentes.is_empty());
-        let dice = invita(if edicion::es_mr() { "¿Qué toca hoy?" } else { "Cuéntalo con tus palabras" }, con_agentes, cabe, |texto| ancho_en_un_cuadro(texto, window));
+        let pide = if edicion::es_mr() { "Pon la IP, o pega lo que te ha salido" } else { "Pide algo, o arrastra un archivo" };
+        let dice = invita(pide, con_agentes, cabe, |texto| ancho_en_un_cuadro(texto, window));
         if self.dice != dice {
             self.dice = dice.clone();
             self.entrada.update(cx, |entrada, cx| entrada.set_placeholder(dice, window, cx));
         }
     }
 
-    fn cuadro(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.t();
-        let enfocado = self.entrada.focus_handle(cx).is_focused(window);
-        let quienes = self.quienes(cx);
-        let letrero = match self.copias.en_ello() {
-            Some(en_ello) => en_ello.to_string(),
-            None if quienes.len() > 1 => format!("Empezar con {}", quienes.len()),
-            None => "Empezar".into(),
+    fn cuadro(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let cuantas = self.quienes(cx).len();
+        let algo = !self.entrada.read(cx).value().trim().is_empty() || !self.adjuntos.is_empty();
+        let (nombre, dice) = match self.copias.en_ello() {
+            Some(en_ello) => (en_ello.to_string(), Some(en_ello.to_string())),
+            None if cuantas > 1 => (format!("Empezar con {cuantas}"), Some(format!("Empezar con {cuantas}"))),
+            None => ("Empezar".into(), algo.then(|| "Intro".to_string())),
         };
+        let este = cx.entity().downgrade();
+        let pega = move |cosa: &ClipboardItem, _: &mut Window, cx: &mut App| {
+            este.update(cx, |este, cx| {
+                let imagenes = Adjunto::del_portapapeles(cosa);
+                let hay = !imagenes.is_empty();
+                este.adjuntos.extend(imagenes);
+                cx.notify();
+                hay
+            })
+            .unwrap_or(false)
+        };
+        let adjuntos = (!self.adjuntos.is_empty()).then(|| {
+            div().h_flex().flex_wrap().gap_2().pb_2().children(self.adjuntos.iter().enumerate().map(|(ix, adjunto)| {
+                adjunto.miniatura(ix, cx).cursor_pointer().on_click(cx.listener(move |este, _, _, cx| {
+                    if ix < este.adjuntos.len() {
+                        este.adjuntos.remove(ix);
+                        cx.notify();
+                    }
+                }))
+            }))
+        });
+        let manda = Manda {
+            explica: nombre.clone().into(),
+            nombre: nombre.into(),
+            dice: dice.map(Into::into),
+            puede: self.puede(cx),
+        };
+        let texto = escribir::texto(&self.entrada).disabled(self.copias.en_ello().is_some()).on_paste(pega);
+        let empieza = cx.listener(|este, _, window, cx| este.empieza(window, cx));
+        div().v_flex().children(adjuntos).child(manda.renglon(texto, &self.linea, empieza, cx))
+    }
+
+    /// Dónde, cuánta mano y con quién: debajo de la línea.
+    fn los_ajustes(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let modo = self.tiene_boton(Cual::Modo, cx).then(|| {
             let percha = self.percha(Cual::Modo, cx);
-            let boton = boton_de_modo(&self.modo, percha.is_some())
+            let boton = boton_de_modo(&self.modo, percha.is_some(), cx)
                 .on_click(cx.listener(|este, _, window, cx| este.abre(Cual::Modo, "", window, cx)));
             colgador(percha, boton).flex_none()
         });
-        div()
-            .v_flex()
-            .rounded(crate::tema::esquina(11.))
-            .border_1()
-            .border_color(if enfocado { t.hebra_fuerte() } else { t.hebra() })
-            .bg(t.hondo())
-            .when(!self.adjuntos.is_empty(), |caja| {
-                caja.child(div().h_flex().flex_wrap().gap_2().px_3().pt_3().children(
-                    self.adjuntos.iter().enumerate().map(|(ix, adjunto)| {
-                        adjunto.miniatura(ix, cx).cursor_pointer().on_click(cx.listener(move |este, _, _, cx| {
-                            if ix < este.adjuntos.len() {
-                                este.adjuntos.remove(ix);
-                                cx.notify();
-                            }
-                        }))
-                    }),
-                ))
-            })
-            .child(div().px_1p5().pt_1().child(Textarea::new(&self.entrada).appearance(false).disabled(self.copias.en_ello().is_some()).on_paste({
-                let este = cx.entity().downgrade();
-                move |cosa, _, cx| {
-                    este.update(cx, |este, cx| {
-                        let imagenes = Adjunto::del_portapapeles(cosa);
-                        let hay = !imagenes.is_empty();
-                        este.adjuntos.extend(imagenes);
-                        cx.notify();
-                        hay
-                    })
-                    .unwrap_or(false)
-                }
-            })))
-            .child(
-                div()
-                    .h_flex()
-                    .gap_1()
-                    .px_2()
-                    .pb_2()
-                    .pt_1()
-                    .child(a_la_izquierda().child(self.donde(cx)).children(modo))
-                    .children(self.boton_de_ordenar(cx))
-                    .child(
-                        Button::new("empieza").primary()
-                            .small()
-                            .label(letrero)
-                            .disabled(!self.puede(cx))
-                            .on_click(cx.listener(|este, _, window, cx| este.empieza(window, cx))),
-                    ),
-            )
+        let izquierda = div().h_flex().min_w_0().ml(px(-8.)).child(self.donde(cx)).children(modo).children(self.boton_de_ordenar(cx));
+        escribir::ajustes(cx).justify_between().child(izquierda).child(self.quien(cx))
     }
 
-    fn donde(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn donde(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         const EXPLICA: &str = "En qué carpeta trabaja";
         let percha = self.percha(Cual::Carpeta, cx);
         let nombre = self.proyecto.as_deref().map_or("Elige una carpeta".into(), nombre_de);
         // En una columna estrecha cede el nombre de la carpeta, y no cuánta mano se le da.
-        let boton = Button::new("donde")
-            .ghost()
-            .small()
+        let boton = ajuste("donde", true, cx)
             .flex_initial()
             .min_w_0()
-            .icon(Icon::new(IconName::Folder))
-            .child(div().max_w(px(220.)).truncate().child(nombre))
+            .child(div().max_w(px(260.)).truncate().child(nombre))
             .accessibility_label(EXPLICA)
             .aria_expanded(percha.is_some())
             .when(percha.is_none(), |boton| boton.tooltip(EXPLICA))
@@ -780,100 +743,72 @@ impl Lanzador {
         })
     }
 
+    /// Las de Claude de otros días. Están recogidas en una frase hasta que se piden: la noche se ve entera.
     fn seguir(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (t, llegaron) = (cx.t(), self.llegaron);
-        // La primera vez, además, esperan a que el lobo esté en su sitio.
-        let entrado = (self.hebras.read(cx).entrado() - 0.6) / 0.4;
-        let se_ve = move |ix: usize| {
-            let lleva = llegaron.map_or(f32::MAX, |llegaron| llegaron.elapsed().as_secs_f32());
-            efectos::frena(((lleva - ix as f32 * SIGUIENTE) / FILA).min(entrado))
-        };
-        (!self.viejas.is_empty()).then(|| {
-            div()
-                .v_flex()
-                .pt_6()
-                .child(
-                    div()
-                        .pb_1()
-                        .text_sm()
-                        .text_color(t.lana_tenue())
-                        .opacity(se_ve(0))
-                        .child("O sigue una conversación de Claude"),
-                )
-                .children(self.viejas.iter().enumerate().map(|(ix, vieja)| {
-                    let cuando = vieja.cuando.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-                    let vieja = vieja.clone();
-                    div()
-                        .id(("vieja", ix))
-                        .pulsable(vieja.titulo.clone())
-                        .h_flex()
-                        .gap_3()
-                        .h(px(36.))
-                        .mx(px(-10.))
-                        .px(px(10.))
-                        .rounded(crate::tema::esquina(7.))
-                        .opacity(se_ve(ix + 1))
-                        .cursor_pointer()
-                        .hover(|fila| fila.bg(t.roce()))
-                        .child(div().flex_1().min_w_0().truncate().child(vieja.titulo.clone()))
-                        .child(div().flex_none().text_sm().text_color(t.lana_tenue()).child(hace(cuando)))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(AvisoLanzador::Sigue(vieja.clone()))))
-                }))
-                .into_any_element()
-        })
+        if self.viejas.is_empty() {
+            return None;
+        }
+        let (t, abiertas) = (cx.t(), self.viejas_abiertas);
+        let se_ve = self.llegaron.map_or(1., |llegaron| efectos::frena(llegaron.elapsed().as_secs_f32() / FILA));
+        let boton = ajuste("viejas", false, cx)
+            .ml(px(-8.))
+            .child("Seguir una conversación de Claude")
+            .child(Icon::new(if abiertas { IconName::ChevronDown } else { IconName::ChevronRight }).size(px(13.)))
+            .aria_expanded(abiertas)
+            .on_click(cx.listener(|este, _, _, cx| {
+                este.viejas_abiertas = !este.viejas_abiertas;
+                cx.notify();
+            }));
+        let filas = abiertas.then(|| {
+            self.viejas.iter().enumerate().map(|(ix, vieja)| {
+                let cuando = vieja.cuando.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                let vieja = vieja.clone();
+                div()
+                    .id(("vieja", ix))
+                    .pulsable(vieja.titulo.clone())
+                    .h_flex()
+                    .gap_4()
+                    .h(px(34.))
+                    .max_w(px(720.))
+                    .cursor_pointer()
+                    .text_color(t.lana_media())
+                    .hover(|fila| fila.text_color(t.lana()))
+                    .child(div().min_w_0().truncate().child(vieja.titulo.clone()))
+                    .child(div().flex_none().text_sm().text_color(t.lana_tenue()).child(hace(cuando)))
+                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(AvisoLanzador::Sigue(vieja.clone()))))
+            })
+        });
+        Some(div().v_flex().items_start().opacity(se_ve).child(boton).children(filas.into_iter().flatten()).into_any_element())
     }
 }
 
 impl Lanzador {
-    fn de_siempre(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let titulo = efectos::se_enciende("¿Qué hacemos?", (self.hebras.read(cx).entrado() - 0.08) / 0.55, cx);
+    /// De abajo arriba: los ajustes, la línea, el titular y, si hay algo que decir, encima. Lo demás es la noche.
+    fn portada(&mut self, cx: &mut Context<Self>) -> Div {
+        let entrado = efectos::frena((self.linea.read(cx).entrado() - 0.3) / 0.6);
         div()
             .v_flex()
+            .justify_end()
             .w_full()
-            .max_w(px(680.))
-            .mx_auto()
-            .px_6()
-            .pt(relative(0.1))
-            .pb_8()
+            .min_h_full()
+            .px(relative(0.03))
+            .pt_8()
+            .pb_3()
             .gap_4()
-            .child(div().text_size(rems(1.85)).line_height(rems(2.3)).font_weight(FontWeight::SEMIBOLD).child(titulo))
-            .child(div().pr(px(124.)).child(self.quien(cx)))
-            .child(colgador(Some(self.borde.clone()), Hebras::en_su_sitio(&self.hebras)).child(self.cuadro(window, cx)))
-            .children(self.tarjeta_de_ordenar(cx))
-            .children(self.las_copias(cx))
-            .children(self.aviso(cx))
-            .children(self.seguir(cx))
+            .child(
+                div()
+                    .v_flex()
+                    .gap_3()
+                    .opacity(entrado)
+                    .children(self.seguir(cx))
+                    .children(self.aviso(cx))
+                    .children(self.tarjeta_de_ordenar(cx).map(|tarjeta| div().max_w(px(760.)).child(tarjeta))),
+            )
+            .child(Titular::en_su_sitio(&self.titular, cx))
+            .child(colgador(Some(self.borde.clone()), self.cuadro(cx)))
+            .child(div().v_flex().gap_1().mt(px(-14.)).opacity(entrado).child(self.los_ajustes(cx)).children(self.las_copias(cx)))
     }
 
-    /// La portada de Mr. Lup: el lobo de frente, su nombre descifrándose y las letras alrededor.
-    fn de_mr(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let lleva = if cx.reduce_motion() { f32::MAX } else { self.descifra.elapsed().as_secs_f32() };
-        if lleva < DESCIFRA {
-            window.request_animation_frame();
-        }
-        let nombre = div()
-            .text_size(rems(3.1))
-            .line_height(rems(3.4))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(efectos::se_descifra(edicion::nombre(), 4, lleva, &cx.t()));
-        // Con el ojo abierto en cuanto hay algo que mandar.
-        let algo = !self.entrada.read(cx).value().trim().is_empty() || !self.adjuntos.is_empty();
-        let cara = if algo { Cara::Atenta } else { Cara::Tranquila };
-        let dentro = div()
-            .relative()
-            .v_flex()
-            .w_full()
-            .gap_4()
-            .child(Cifra::alrededor(&self.cifra))
-            .child(div().v_flex().items_center().gap_3().pb_3().child(marca::lobo(164., cara, cx)).child(nombre))
-            .child(div().h_flex().justify_center().child(self.quien(cx)))
-            .child(colgador(Some(self.borde.clone()), div()).child(self.cuadro(window, cx)))
-            .children(self.tarjeta_de_ordenar(cx))
-            .children(self.las_copias(cx))
-            .children(self.aviso(cx))
-            .children(self.seguir(cx));
-        div().v_flex().w_full().max_w(px(708.)).mx_auto().px_6().pt(relative(0.055)).pb_8().child(dentro)
-    }
 }
 
 /// Lo elegido no lo siguen todas: que nadie crea que sí.
@@ -892,28 +827,18 @@ fn no_lo_siguen(modo: &str, quienes: &[Ia]) -> Option<String> {
 impl Render for Lanzador {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let algo = !self.entrada.read(cx).value().trim().is_empty() || !self.adjuntos.is_empty();
-        let elegidas: Vec<bool> = Instaladas::cuales(cx).iter().map(|ia| self.elegidas.contains(ia)).collect();
-        self.hebras.update(cx, |hebras, cx| {
-            hebras.hay_algo(algo);
-            hebras.elige(elegidas, cx);
-        });
+        self.linea.update(cx, |linea, _| linea.hay_algo(algo));
         if std::mem::take(&mut self.estreno) {
-            if edicion::es_mr() {
-                self.descifra = Instant::now();
-                self.cifra.update(cx, |cifra, cx| cifra.entra(cx));
-            } else {
-                self.hebras.update(cx, |hebras, cx| hebras.entran(cx));
-            }
+            self.linea.update(cx, |linea, cx| linea.entra(cx));
+            self.titular.update(cx, |titular, cx| titular.entra(cx));
         }
-        let todas = FILA + SIGUIENTE * (VIEJAS + 1) as f32;
-        self.llegaron = self.llegaron.filter(|llegaron| llegaron.elapsed().as_secs_f32() < todas);
+        self.llegaron = self.llegaron.filter(|llegaron| llegaron.elapsed().as_secs_f32() < FILA);
         if self.llegaron.is_some() {
             window.request_animation_frame();
         }
         let selector = self.selector_abierto(cx);
         self.pon_la_invitacion(window, cx);
-        let de_siempre = (!edicion::es_mr()).then(|| self.de_siempre(window, cx));
-        let de_mr = edicion::es_mr().then(|| self.de_mr(window, cx));
+        let portada = self.portada(cx);
         div()
             .id("lanzador")
             .key_context("Lanzador")
@@ -927,8 +852,7 @@ impl Render for Lanzador {
             .capture_action(cx.listener(Self::tabulador))
             .capture_action(cx.listener(|este, _: &Escape, window, cx| este.escapa(window, cx)))
             .on_key_up(cx.listener(|este, _, _, _| este.tecla.suelta()))
-            .children(de_siempre)
-            .children(de_mr)
+            .child(portada)
             .child(self.sugerencias.clone())
             .children(selector)
     }

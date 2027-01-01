@@ -84,6 +84,6 @@ impl Conversacion {
             .child(div().min_w_0().truncate().child(dicho))
             .child(Icon::new(IconName::ChevronRight).xsmall())
             .on_click(cx.listener(|_, _, _, cx| cx.emit(AvisoHilo::VeCambios)));
-        Some(div().h_flex().w_full().max_w(ANCHO).mx_auto().pb_1().child(linea))
+        Some(div().h_flex().w_full().max_w(ANCHO).pb_1().child(linea))
     }
 }

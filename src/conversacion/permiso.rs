@@ -320,7 +320,7 @@ impl Conversacion {
             )
             .child(cuerpo)
             .child(self.botones(&permiso, cx));
-        let zona = self.marcado.zona(Zona::Fija).w_full().max_w(ANCHO).mx_auto().mb_2().child(tarjeta).children(luz);
+        let zona = self.marcado.zona(Zona::Fija).w_full().max_w(ANCHO).mb_2().child(tarjeta).children(luz);
         Some(self.se_copia(zona, cx).into_any_element())
     }
 

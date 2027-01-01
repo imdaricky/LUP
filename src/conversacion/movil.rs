@@ -100,7 +100,7 @@ impl Conversacion {
         self.enviado = if imagenes == 0 { Recado { texto, adjuntos: vec![] } } else { Recado::default() };
         self.se_ha_enterado(cx);
         self.lista.update(cx, |lista, cx| lista.scroll_to_end(cx));
-        self.hebra.update(cx, |hebra, cx| hebra.manda(cx));
+        self.linea.update(cx, |linea, cx| linea.manda(cx));
         self.desde.get_or_insert_with(Instant::now);
         self.tardo = None;
         self.pasa_a(self.en_marcha(), cx);

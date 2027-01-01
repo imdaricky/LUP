@@ -6,34 +6,26 @@
 //! Todos cuentan lo mismo: la luz corre por la hebra. Lo que se mueve siempre va al paso de un solo reloj y se
 //! para si no se ve; ninguno se mueve si Windows pide menos movimiento.
 
-mod arco;
 mod borde;
-mod cifra;
 mod codigo;
 mod fibra;
-mod haz;
-mod hebras;
-mod letras;
+mod linea;
 mod lobo;
 mod luces;
 mod mantener;
-mod nudo;
 mod reloj;
 mod reluce;
 mod tendida;
-mod viva;
+mod titular;
 
-pub use arco::{arco, corre_hasta};
 pub use borde::vuelta;
-pub use cifra::{Cifra, DESCIFRA, se_descifra};
 pub use codigo::Codigo;
-pub use hebras::Hebras;
-pub use letras::se_enciende;
+pub use linea::{LOBO, Linea, SITIO_DEL_LOBO};
 pub use mantener::Mantener;
-pub use reloj::{SeMueve, pon};
+pub use reloj::{SeMueve, apunta, mueve, pon};
 pub use reluce::reluce;
-pub use tendida::tendida;
-pub use viva::{FRANJA, FRANJA_BAJA, Viva};
+pub use tendida::{corre_hasta, tendida};
+pub use titular::Titular;
 
 use std::time::Duration;
 

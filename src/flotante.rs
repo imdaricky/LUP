@@ -237,7 +237,9 @@ fn hasta_el_borde(boton: Bounds<Pixels>, cuadro: Bounds<Pixels>) -> Bounds<Pixel
 }
 
 /// El tamaño de la letra de los cuadros de escribir, que es el del `Textarea`.
-pub const LETRA_DEL_CUADRO: Rems = rems(0.875);
+pub const LETRA_DEL_CUADRO: Rems = rems(1.2);
+/// Y lo que hay de un renglón al siguiente.
+pub const LINEA_DEL_CUADRO: Rems = rems(1.65);
 
 pub fn ancho_en_un_cuadro(texto: &SharedString, window: &Window) -> Pixels {
     let letra = LETRA_DEL_CUADRO.to_pixels(window.rem_size());

@@ -98,7 +98,7 @@ impl Global for Reloj {}
 
 /// Se llama cada vez que se pinta algo que se mueve. Si la ventana se pinta por otra cosa y ya casi le toca,
 /// se mueve en esa misma pasada: así no hay que pintarla otra vez para ella.
-fn apunta<T: SeMueve>(cosa: &Entity<T>, cx: &mut App) {
+pub fn apunta<T: SeMueve>(cosa: &Entity<T>, cx: &mut App) {
     let (id, ahora, reloj) = (cosa.entity_id(), Instant::now(), cx.default_global::<Reloj>());
     if let Some(ix) = reloj.apuntadas.iter().position(|otra| otra.id == id) {
         let turno = &mut reloj.apuntadas[ix].turno;

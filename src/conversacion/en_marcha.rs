@@ -268,7 +268,6 @@ impl Conversacion {
             div()
                 .w_full()
                 .max_w(ANCHO)
-                .mx_auto()
                 .pt_1()
                 .pb_2()
                 .child(
@@ -497,7 +496,6 @@ impl Conversacion {
                         .h_flex()
                         .w_full()
                         .max_w(ANCHO)
-                        .mx_auto()
                         .gap_2()
                         .h(px(44.))
                         .text_sm()

@@ -1,6 +1,6 @@
 /* Los colores son los de `src/tema.rs`: negro o blanco según el móvil, y un azul que solo señala lo que te espera. */
-@font-face { font-family: Wix; src: url("/letra.ttf"); font-weight: 400; font-display: swap; }
-@font-face { font-family: Wix; src: url("/letra-fuerte.ttf"); font-weight: 600; font-display: swap; }
+@font-face { font-family: Mona; src: url("/letra.ttf"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Mona; src: url("/letra-fuerte.ttf"); font-weight: 600; font-display: swap; }
 
 :root {
   color-scheme: dark;
@@ -28,7 +28,7 @@
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--pano); }
 body {
   color: var(--lana);
-  font: 400 16px/1.5 Wix, system-ui, sans-serif;
+  font: 400 16px/1.5 Mona, system-ui, sans-serif;
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
 }
 h1 { font-size: 17px; line-height: 1.3; font-weight: 600; }
@@ -185,7 +185,7 @@ button.paso:active { background: var(--pulsado); }
 .lineas p::before { content: attr(data-signo); display: inline-block; width: 24px; text-align: center; color: var(--lana-tenue); }
 .lineas p.pone { background: var(--pone); color: var(--lana); }
 .lineas p.quita { background: var(--quita); color: var(--lana-tenue); }
-.lineas p.archivo { padding: 6px 12px; font-family: Wix, system-ui, sans-serif; color: var(--lana); }
+.lineas p.archivo { padding: 6px 12px; font-family: Mona, system-ui, sans-serif; color: var(--lana); }
 .lineas p.archivo::before { content: none; }
 
 /* Lo de abajo */

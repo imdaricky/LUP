@@ -127,7 +127,7 @@ impl Conversacion {
                 let id = uuid::Uuid::new_v4().to_string();
                 motor.dice(Orden::AMitad { id: id.clone(), texto, imagenes, ya });
                 self.de_camino.sale(id, recado, ya);
-                self.hebra.update(cx, |hebra, cx| hebra.manda(cx));
+                self.linea.update(cx, |linea, cx| linea.manda(cx));
             }
             (Sale::Parando, _) => {
                 self.cola.push_front(recado);
@@ -231,7 +231,7 @@ impl Conversacion {
             let prisa = trabaja && n == 0 && primero.is_none();
             filas.push(self.uno_sin_leer(recado, cuando, ancha, prisa, Some(quita), cx));
         }
-        let caja = div().v_flex().w_full().max_w(ANCHO).mx_auto().pb_2().gap_1().text_color(t.lana());
+        let caja = div().v_flex().w_full().max_w(ANCHO).pb_2().gap_1().text_color(t.lana());
         Some(caja.children(filas).into_any_element())
     }
 

@@ -49,7 +49,7 @@ use crate::charla::{Charla, Pieza, Toque};
 use crate::claves::{Claves, Lleva};
 use crate::copias::Copias;
 use crate::cuentas::{Cuentas, Paso};
-use crate::efectos::Viva;
+use crate::efectos::Linea;
 use crate::guardado::{self, Gusto, HiloGuardado};
 use crate::hilo::Estado;
 use crate::historial;
@@ -82,7 +82,7 @@ pub use permiso::Tecla;
 pub use permiso::{Dejar, Permitir};
 pub use retrato::{AgenteAnterior, AgenteSiguiente, Retrato, Suyo};
 pub use redactar::{
-    Adjunto, Modo, SIN_PREGUNTAR, a_la_izquierda, boton_de_modo, invita, modo_con, modo_para, modos, modos_de, recupera,
+    Adjunto, Modo, SIN_PREGUNTAR, boton_de_modo, invita, modo_con, modo_para, modos, modos_de, recupera,
 };
 
 pub(crate) const FALTA_PROGRAMA: &str = "No está instalado en este ordenador.";
@@ -158,7 +158,9 @@ pub struct Conversacion {
     /// El mensaje al que se va desde el buscador.
     ida: ir::Ida,
     /// El hilo de la conversación, dibujado, y el hueco en el que está, desde que se coloca por primera vez.
-    hebra: Entity<Viva>,
+    linea: Entity<Linea>,
+    /// Es el que se tiene delante: los demás, en la mesa, dejan los ajustes recogidos.
+    delante: bool,
     hueco: Option<Bounds<Pixels>>,
     entrada: Entity<TextareaState>,
     /// Lo que dice el cuadro cuando está vacío.
@@ -272,7 +274,7 @@ impl Conversacion {
         Listas::recuerda(hilo.ia, &hilo.proyecto, cx);
         let lista = cx.new(|cx| MessageScrollerState::new(0, cx));
         cx.observe(&lista, |_, _, cx| cx.notify()).detach();
-        let hebra = cx.new(|_| Viva::nueva(hilo.id, !de_antes));
+        let linea = cx.new(|_| Linea::nueva(hilo.id, !de_antes));
         let mut este = Self {
             estado: if de_antes { Estado::Duerme } else { Estado::Quieta },
             charla: Charla::default(),
@@ -286,7 +288,8 @@ impl Conversacion {
             hojas: hojas::Hojas::default(),
             lista,
             ida: ir::Ida::default(),
-            hebra,
+            linea,
+            delante: true,
             hueco: None,
             entrada,
             dice: "".into(),
@@ -436,7 +439,7 @@ impl Conversacion {
     fn pasa_a(&mut self, estado: Estado, cx: &mut Context<Self>) {
         if self.estado != estado {
             self.estado = estado;
-            self.hebra.update(cx, |hebra, cx| hebra.pasa_a(estado, cx));
+            self.linea.update(cx, |linea, cx| linea.pasa_a(estado, cx));
             cx.emit(AvisoHilo::Estado(estado));
             cx.notify();
         }
@@ -559,7 +562,7 @@ impl Conversacion {
         Turnos::hace(self.hilo.id, &suceso, cx);
         let toque = self.charla.aplica(&suceso);
         if toque != Toque::Nada {
-            self.hebra.update(cx, |hebra, cx| hebra.llega(cx));
+            self.linea.update(cx, |linea, cx| linea.llega(cx));
         }
         self.repinta(toque, cx);
         if let Some((id, toque)) = self.agentes.aplica(&suceso) {
@@ -821,7 +824,7 @@ impl Conversacion {
 
     fn vacia_el_cuadro(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.entrada.update(cx, |entrada, cx| entrada.set_value("", window, cx));
-        self.hebra.update(cx, |hebra, cx| hebra.escribe(None, false, cx));
+        self.linea.update(cx, |linea, cx| linea.escribe(None, false, cx));
     }
 
     fn manda(&mut self, recado: Recado, cx: &mut Context<Self>) {
@@ -1024,9 +1027,9 @@ impl Conversacion {
         MessageScroller::new(("charla", self.la_lista().entity_id()), self.la_lista().clone(), move |ix, window, cx| {
             este.update(cx, |este, cx| este.fila(ix, window, cx)).unwrap_or_else(|_| Empty.into_any_element())
         })
-        .with_row_style(StyleRefinement::default().px_4().pb_0())
+        .with_row_style(StyleRefinement::default().px(piezas::LADO).pb_0())
         .with_jump_button_label("Ir al final")
-        .with_bottom_fade(cx.t().pano())
+        .with_bottom_fade(cx.t().fondo(0.85))
         .into_any_element()
     }
 
@@ -1058,7 +1061,4 @@ impl Conversacion {
             )
     }
 
-    fn icono_de_adjunto() -> IconName {
-        IconName::Image
-    }
 }
